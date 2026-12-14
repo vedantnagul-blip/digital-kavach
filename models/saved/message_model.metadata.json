@@ -1,0 +1,63 @@
+{
+  "name": "message_model",
+  "version": "msg-2026-12-14-s42",
+  "algorithm": "tfidf_word_linear_svm",
+  "training_rows": 4248,
+  "test_rows": 1063,
+  "holdout_rows": 14,
+  "split": "stratified 80/20 random split + separate untouched synthetic holdout",
+  "sources": {
+    "real_english_sms": 5159,
+    "synthetic_indian": 152
+  },
+  "selected_metrics": {
+    "model": "tfidf_word_linear_svm",
+    "test_accuracy": 0.9897,
+    "test_precision": 0.9671,
+    "test_recall": 0.9608,
+    "test_f1": 0.9639,
+    "test_false_positive_rate": 0.0055,
+    "test_false_negative_rate": 0.0392,
+    "test_tn": 905,
+    "test_fp": 5,
+    "test_fn": 6,
+    "test_tp": 147,
+    "test_support": 1063,
+    "test_confusion_matrix": [
+      [
+        905,
+        5
+      ],
+      [
+        6,
+        147
+      ]
+    ],
+    "holdout_accuracy": 0.8571,
+    "holdout_precision": 0.6667,
+    "holdout_recall": 1.0,
+    "holdout_f1": 0.8,
+    "holdout_false_positive_rate": 0.2,
+    "holdout_false_negative_rate": 0.0,
+    "holdout_tn": 8,
+    "holdout_fp": 2,
+    "holdout_fn": 0,
+    "holdout_tp": 4,
+    "holdout_support": 14,
+    "holdout_confusion_matrix": [
+      [
+        8,
+        2
+      ],
+      [
+        0,
+        4
+      ]
+    ],
+    "training_seconds": 0.18,
+    "inference_ms_per_1000": 25.07,
+    "model_size_bytes": 172879
+  },
+  "trained_at": "2026-12-14T19:18:23+00:00",
+  "warning": "Majority of Indian-language examples are synthetic. This model must NOT be used to claim real-world accuracy."
+}

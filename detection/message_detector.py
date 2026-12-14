@@ -1,0 +1,97 @@
+"""Message classification engine (Phase 7): English, Hindi, Marathi.
+
+Content risk is kept separate from sender authenticity and from any URL/domain
+evidence found inside the message.
+"""
+from __future__ import annotations
+import re
+from typing import Any
+
+from detection import Signal, DetectionResult
+from detection.scam_patterns import ScamPatternEngine
+from detection.url_detector import URLDetector
+from features.text_features import match_indicators
+from models.prediction import load_model, load_metadata, predict_proba
+
+URL_RE = re.compile(r"(?:https?://|www\.|bit\.ly/|tinyurl\.|cutt\.ly/|lnkd\.in/)[^\s<>\)\"']+", re.I)
+UPI_ID_RE = re.compile(r"\b[\w.\-]{2,}@[a-z]{2,}\b", re.I)
+
+
+def _sender_assessment(sender: str | None) -> tuple[str, list[Signal]]:
+    """Informational only: NEVER folded into message-content risk."""
+    if not sender:
+        return "unknown", []
+    s = sender.strip()
+    if re.fullmatch(r"[A-Z]{2,6}[0-9]?[A-Z]{0,2}", s):
+        return "unverified_sender_id", [Signal("sender_id_unverified", "sender_authenticity", "weak",
+                                              f"Sender ID '{s}' cannot be authenticated offline (SMS sender IDs are spoofable).",
+                                              "Sender assessment", 0.4, 0)]
+    if re.fullmatch(r"\+?\d{8,15}", s):
+        return "personal_number", [Signal("sender_personal_number", "sender_authenticity", "weak",
+                                         "Sender is a raw phone number; verify independently before trusting any request.",
+                                         "Sender assessment", 0.4, 0)]
+    return "unverified", [Signal("sender_unverified", "sender_authenticity", "weak",
+                                 "Sender identity cannot be verified offline.", "Sender assessment", 0.4, 0)]
+
+
+class MessageDetector:
+    def __init__(self, patterns: ScamPatternEngine | None = None,
+                 url_detector: URLDetector | None = None, model_name: str = "message_model"):
+        self.patterns = patterns or ScamPatternEngine()
+        self.urls = url_detector or URLDetector()
+        self.model = load_model(model_name)
+        self.model_meta = load_metadata(model_name)
+        self.model_version = self.model_meta.get("version", "none") if self.model else "none"
+
+    def analyse(self, text: str, sender: str | None = None) -> DetectionResult:
+        raw = text or ""
+        signals: list[Signal] = []
+        details: dict[str, Any] = {"valid": bool(raw.strip())}
+        if not raw.strip():
+            signals.append(Signal("empty_input", "input", "weak",
+                                  "Empty message; nothing to analyse.", "Input validator", 1.0, 0))
+            return DetectionResult("message", "", signals, details)
+
+        # 1) Behavioural pattern evidence.
+        pat_signals, hits, guards = self.patterns.analyse(raw)
+        signals.extend(pat_signals)
+        details["pattern_matches"] = [p["pattern_id"] for p in hits]
+        details["legitimate_context_guards"] = guards
+
+        inds = match_indicators(raw)
+        details["indicator_groups"] = sorted({i.group for i in inds})
+        high_risk_groups = {"credential", "payment", "remote_access"}
+        details["high_risk_group_present"] = any(i.group in high_risk_groups for i in inds)
+
+        # 2) Optional offline text model.
+        if self.model is not None:
+            p = predict_proba(self.model, [raw])
+            details["ml_score"] = round(float(p[0]), 4)
+            details["ml_note"] = "Model output is a risk signal, not a guaranteed probability of fraud."
+            if details["ml_score"] >= 0.75:
+                signals.append(Signal("ml_message_high", "ml", "moderate",
+                                      "The offline message model rates this text as scam-like.",
+                                      f"Offline message model {self.model_version}", 0.6, 20))
+        else:
+            details["ml_score"] = None
+
+        # 3) Links embedded in the message: separate URL/domain evidence.
+        found = URL_RE.findall(raw)
+        details["embedded_urls"] = found
+        for u in found[:5]:
+            target = u if u.startswith("http") else "http://" + u
+            r = self.urls.analyse(target)
+            for s in r.signals:
+                signals.append(Signal(f"embedded_{s.id}", "embedded_url", s.severity,
+                                      f"[link in message] {s.description}", s.source,
+                                      s.confidence, s.weight))
+        if UPI_ID_RE.search(raw) and any(i.group == "payment" for i in inds):
+            signals.append(Signal("upi_id_with_payment_pressure", "message_behaviour", "weak",
+                                  "A UPI ID appears together with payment-related pressure.",
+                                  "Message analysis", 0.6, 5))
+
+        # 4) Sender authenticity: kept as its own dimension, never scored as content.
+        auth, auth_signals = _sender_assessment(sender)
+        details["sender_authenticity"] = auth
+        details["sender_evidence"] = [s.as_dict() for s in auth_signals]
+        return DetectionResult("message", raw, signals, details)

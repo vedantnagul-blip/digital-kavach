@@ -1,0 +1,32 @@
+# Data directory
+
+| Path | Contents |
+|---|---|
+| `raw/*.zip` | **Unmodified** downloaded source archives (PhiUSIIL, UCI SMS Spam Collection, Tranco). |
+| `raw/phishtank_online_valid.csv`, `raw/openphish_feed.txt` | Public threat-feed snapshots collected on 2026-12-14. |
+| `raw/*.html`, `raw/readme` | Saved government advisory page and UCI dataset readme. |
+| `processed/url_dataset.csv` | Deduplicated, leakage-controlled PhiUSIIL URL training set. |
+| `processed/*.csv` | Cleaned feeds, messages, popularity baseline, holdout sets, test predictions. |
+| `processed/digital_kavach.db` | Generated SQLite database (rebuild with `scripts/update_intelligence.py`). |
+| `synthetic/*.csv` | Clearly-labelled synthetic en/hi/mr messages and hard negatives. |
+| `reports/*.json` | Machine-readable execution results. |
+
+## Regenerable files
+
+These are deliberately **not** kept in the snapshot; each script recreates them
+offline from the immutable source ZIPs, so raw sources stay unchanged:
+
+| File | Recreate with |
+|---|---|
+| `raw/PhiUSIIL_Phishing_URL_Dataset.csv` | `python scripts/clean_data.py` (or `collect_data.py`) |
+| `raw/top-1m.csv` | `python scripts/clean_data.py` (or `collect_data.py`) |
+| `processed/url_features.npz` | `python scripts/train_models.py all` |
+| `processed/url_test_predictions.csv` | `python scripts/train_models.py all` |
+| `processed/digital_kavach.db` | `python scripts/update_intelligence.py --version YYYYMMDD.N` |
+| `models/saved/*.joblib` | `python scripts/train_models.py all` |
+
+`ThreatIndex` and `tranco.load_ranks()` fall back to the processed top-100k
+popularity baseline when `raw/top-1m.csv` is absent, so **offline scanning works
+immediately without regenerating anything**.
+
+No API keys, passwords or private user data are stored here.

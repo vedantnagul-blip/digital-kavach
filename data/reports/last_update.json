@@ -1,0 +1,92 @@
+{
+  "version": "20261214.7",
+  "started_at": "2026-12-14T20:41:40+00:00",
+  "validation_ok": true,
+  "validation_errors": [],
+  "source_info": {
+    "phishtank_verified.csv": {
+      "bytes": 9846838,
+      "sha256": "377245aafc15505a296fac83dde4e1679920ed873ff230be8c7bd95bdac75eb6",
+      "columns": [
+        "id",
+        "url",
+        "domain",
+        "submission_time",
+        "verification_time",
+        "target",
+        "category",
+        "verification_status",
+        "confidence",
+        "phish_detail_url"
+      ]
+    },
+    "url_dataset.csv": {
+      "bytes": 33355995,
+      "sha256": "0ee34985e58cd03494e5cbe2a3828bbe9c47634d5ef1dc2ccb1e2121bda4b6db",
+      "columns": [
+        "url",
+        "label",
+        "domain_group",
+        "source",
+        "origin",
+        "sha256"
+      ]
+    },
+    "sms_messages.csv": {
+      "bytes": 622929,
+      "sha256": "0ccdf6c8fe19e743ca7fe9d56058924299b52778f9227695cada9b191df2cef9",
+      "columns": [
+        "text",
+        "label",
+        "language",
+        "source",
+        "origin"
+      ]
+    },
+    "indian_messages.csv": {
+      "bytes": 40712,
+      "sha256": "a663e2e44d1268e6de233500d90ae33b753271ead45969b0214e0830048eae09",
+      "columns": [
+        "text",
+        "language",
+        "category",
+        "pattern_id",
+        "origin",
+        "label",
+        "source"
+      ]
+    },
+    "tranco_domains.csv": {
+      "bytes": 1944944,
+      "sha256": "d6dc5e79df19bdee0a25c9b8d2f3028920db5821d0b3afb8a6e13b4abae59d3a",
+      "columns": [
+        "rank",
+        "domain"
+      ]
+    },
+    "url_label_counts": {
+      "0": 134671,
+      "1": 98653
+    },
+    "patterns": 20
+  },
+  "status": "success",
+  "completed_at": "2026-12-14T20:41:43+00:00",
+  "previous_version": "1.0",
+  "counts": {
+    "datasets": 5,
+    "phishing_urls": 41793,
+    "threat_indicators": 42093,
+    "malware_urls": 0,
+    "verified_domains": 18,
+    "brand_domains": 18,
+    "scam_patterns": 20,
+    "scam_messages": 152,
+    "dataset_records": 5000,
+    "model_versions": 3,
+    "update_history": 1
+  },
+  "build_seconds": 3.4,
+  "database_bytes": 48336896,
+  "strategy": "build-new-then-atomically-swap; previous DB untouched on failure"
+}
