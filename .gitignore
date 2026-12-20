@@ -12,4 +12,5 @@ data/processed/*.db
 data/external/*
 models/saved/*.joblib
 reports/*.png
+digital-kavach-updated.zip
 !**/.gitkeep
