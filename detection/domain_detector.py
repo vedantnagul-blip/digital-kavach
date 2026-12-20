@@ -3,7 +3,9 @@
 Popularity is a weak bounded signal. An unknown domain is NOT suspicious.
 """
 from __future__ import annotations
+import re
 from typing import Any
+from urllib.parse import urlsplit
 
 from database.repository import ThreatIndex
 from datasets.preprocessing import domain_parts, registered_domain, host_of
@@ -22,6 +24,19 @@ class DomainDetector:
         self.brand_model_version = load_metadata("brand_model").get("version", "none") if self.brand_model else "none"
 
     def analyse(self, url_or_domain: str) -> DetectionResult:
+        """Analyse a hostname without letting malformed input escape."""
+        try:
+            return self._analyse(url_or_domain)
+        except Exception as exc:  # noqa: BLE001 - domain input is untrusted
+            return DetectionResult(
+                "domain", url_or_domain if isinstance(url_or_domain, str) else "",
+                [Signal("ERROR_HANDLED", "input_error", "info",
+                        f"Domain analysis could not complete ({type(exc).__name__}).",
+                        "Domain analysis exception boundary", 0.0, 0.0)],
+                {"valid": False, "error_type": type(exc).__name__},
+            )
+
+    def _analyse(self, url_or_domain: str) -> DetectionResult:
         host = host_of(url_or_domain) if "://" in url_or_domain else (url_or_domain or "").lower().split("/")[0]
         reg = registered_domain(host)
         signals: list[Signal] = []
@@ -67,11 +82,53 @@ class DomainDetector:
 
         f = extract_url_features("http://" + host + "/")
         if f["has_ip_host"]:
-            signals.append(Signal("ip_literal_host", "domain_reputation", "moderate",
-                                  "The hostname is a raw IP address, uncommon for genuine banking/login pages.",
-                                  "URL structure", 0.6, 15))
+            signals.append(Signal("ip_literal_host", "domain_reputation", "strong",
+                                  "The hostname is a raw IP address; treat unexpected login/payment destinations cautiously.",
+                                  "URL structure", 0.75, 35))
         if f["has_punycode"] or f["non_ascii_host"]:
             signals.append(Signal("punycode_host", "domain_reputation", "moderate",
                                   "Internationalised/punycode hostname; used in homoglyph lookalikes.",
                                   "URL structure", 0.6, 8))
+
+        parsed = urlsplit(url_or_domain if "://" in url_or_domain else "http://" + url_or_domain)
+        labels = [part for part in re.split(r"[.\-_]", host.lower()) if part]
+        path_parts = [part for part in re.split(r"[^a-z0-9]+", parsed.path.lower()) if part]
+        all_tokens = labels + path_parts
+        fake_gov_tokens = {"gov", "govt", "parivahan", "echallan", "uidai", "incometax",
+                           "epfo", "digilocker", "gst"}
+        trusted_gov_suffix = host.endswith((".gov.in", ".nic.in"))
+        fake_gov = bool(fake_gov_tokens.intersection(labels)) and not trusted_gov_suffix
+        details["fake_government_domain"] = fake_gov
+        details["positive_allowlist"] = bool(reg in self.index.verified_domains
+                                               or any(m.kind == "official" for m in matches)
+                                               or trusted_gov_suffix)
+        if fake_gov:
+            signals.append(Signal("fake_government_domain", "domain_reputation", "strong",
+                                  "Government-service wording appears in a hostname that does not end in .gov.in or .nic.in.",
+                                  "Offline government-domain suffix rule", 0.9, 80))
+
+        lure_words = {
+            "free", "gift", "claim", "prize", "reward", "bonus", "offer", "offers", "kyc",
+            "verify", "update", "refund", "challan", "echallan", "otp", "login", "secure",
+            "support", "lottery", "billing", "cashback", "win", "winner", "urgent",
+            "inaam", "inaami", "muft", "uphaar", "puraskar", "inaam", "bakshis",
+            "paritoshik", "inaam", "lavkar", "tatkal", "inaamjinka",
+        }
+        lures = sorted(set(all_tokens).intersection(lure_words))
+        details["lure_tokens"] = lures
+        if lures:
+            signals.append(Signal("domain_lure_vocabulary", "domain_reputation", "weak",
+                                  "Lure/credential wording appears in the hostname or path: " + ", ".join(lures[:5]) + ".",
+                                  "Offline multilingual lure lexicon", 0.65, 14))
+        if len(lures) >= 2:
+            signals.append(Signal("multiple_domain_lures", "domain_reputation", "moderate",
+                                  "Multiple independent lure tokens appear together in the hostname/path.",
+                                  "Offline multilingual lure lexicon", 0.7, 18))
+
+        random_labels = [label for label in labels if len(label) >= 6
+                         and re.search(r"[a-z]", label) and re.search(r"[0-9]", label)]
+        if random_labels:
+            signals.append(Signal("random_mixed_domain_label", "domain_reputation", "weak",
+                                  "Hostname contains a mixed letter/digit label consistent with generated domains.",
+                                  "Offline hostname structure", 0.55, 12))
         return DetectionResult("domain", url_or_domain, signals, details)

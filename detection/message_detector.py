@@ -13,8 +13,23 @@ from detection.url_detector import URLDetector
 from features.text_features import match_indicators
 from models.prediction import load_model, load_metadata, predict_proba
 
-URL_RE = re.compile(r"(?:https?://|www\.|bit\.ly/|tinyurl\.|cutt\.ly/|lnkd\.in/)[^\s<>\)\"']+", re.I)
+URL_RE = re.compile(r"(?:https?://|www\.|bit\.ly/|tinyurl\.|cutt\.ly/|lnkd\.in/)[^\s<>\[\]\)\}\"']+", re.I)
+URL_TRAILING_PUNCTUATION = ".,;:!?"
 UPI_ID_RE = re.compile(r"\b[\w.\-]{2,}@[a-z]{2,}\b", re.I)
+
+
+def extract_message_urls(text: str) -> list[str]:
+    """Extract links from plain, bracketed, angle-bracket and Markdown text.
+
+    Closing wrappers and sentence punctuation are excluded so malformed link
+    suffixes such as ``]Note`` never reach URL parsing.
+    """
+    found: list[str] = []
+    for match in URL_RE.finditer(text or ""):
+        candidate = match.group(0).rstrip(URL_TRAILING_PUNCTUATION)
+        if candidate and candidate not in found:
+            found.append(candidate)
+    return found
 
 
 def _sender_assessment(sender: str | None) -> tuple[str, list[Signal]]:
@@ -44,6 +59,19 @@ class MessageDetector:
         self.model_version = self.model_meta.get("version", "none") if self.model else "none"
 
     def analyse(self, text: str, sender: str | None = None) -> DetectionResult:
+        """Analyse message content without allowing malformed input to escape."""
+        try:
+            return self._analyse(text, sender=sender)
+        except Exception as exc:  # noqa: BLE001 - untrusted text must never crash analysis
+            return DetectionResult(
+                "message", text if isinstance(text, str) else "",
+                [Signal("ERROR_HANDLED", "input_error", "info",
+                        f"Message analysis could not complete ({type(exc).__name__}).",
+                        "Message analysis exception boundary", 0.0, 0.0)],
+                {"valid": False, "error_type": type(exc).__name__},
+            )
+
+    def _analyse(self, text: str, sender: str | None = None) -> DetectionResult:
         raw = text or ""
         signals: list[Signal] = []
         details: dict[str, Any] = {"valid": bool(raw.strip())}
@@ -76,7 +104,7 @@ class MessageDetector:
             details["ml_score"] = None
 
         # 3) Links embedded in the message: separate URL/domain evidence.
-        found = URL_RE.findall(raw)
+        found = extract_message_urls(raw)
         details["embedded_urls"] = found
         for u in found[:5]:
             target = u if u.startswith("http") else "http://" + u
@@ -85,6 +113,24 @@ class MessageDetector:
                 signals.append(Signal(f"embedded_{s.id}", "embedded_url", s.severity,
                                       f"[link in message] {s.description}", s.source,
                                       s.confidence, s.weight))
+
+        # Narrow e-challan convergence rule: only fires when traffic/challan
+        # impersonation, legal/payment pressure, and a fake-government link all
+        # occur together. This is a synthetic regression rule, not a verified
+        # incident signature or a blanket rule against genuine challan notices.
+        text_low = raw.lower()
+        challan_context = bool(re.search(r"e[- ]?challan|traffic police|traffic fine|vehicle challan", text_low))
+        legal_pressure = bool(re.search(r"final legal notice|legal action|court action|arrest warrant", text_low))
+        payment_pressure = bool(re.search(r"pay (?:immediately|now|the challan|the fine)|pending challan", text_low))
+        fake_gov_link = any(s.id == "embedded_fake_government_domain" for s in signals)
+        if challan_context and legal_pressure and payment_pressure and fake_gov_link:
+            signals.append(Signal("pattern_IN-ECHALLAN-001", "message_behaviour", "strong",
+                                  "E-challan authority wording, legal/payment pressure, and a non-government link converge.",
+                                  "Synthetic regression rule from the user-provided template; unverified",
+                                  0.9, 50))
+            details["indicator_groups"] = sorted(set(details["indicator_groups"])
+                                                  | {"impersonation", "pressure", "payment", "link"})
+
         if UPI_ID_RE.search(raw) and any(i.group == "payment" for i in inds):
             signals.append(Signal("upi_id_with_payment_pressure", "message_behaviour", "weak",
                                   "A UPI ID appears together with payment-related pressure.",

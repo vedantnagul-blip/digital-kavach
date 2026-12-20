@@ -80,6 +80,19 @@ class URLDetector:
         self.model_version = self.model_meta.get("version", "none") if self.model else "none"
 
     def analyse(self, url: str) -> DetectionResult:
+        """Analyse locally; malformed input and parser failures become evidence."""
+        try:
+            return self._analyse(url)
+        except Exception as exc:  # noqa: BLE001 - untrusted URL must never crash analysis
+            return DetectionResult(
+                "url", url if isinstance(url, str) else "",
+                [Signal("ERROR_HANDLED", "input_error", "info",
+                        f"URL analysis could not complete ({type(exc).__name__}).",
+                        "URL analysis exception boundary", 0.0, 0.0)],
+                {"valid": False, "error_type": type(exc).__name__},
+            )
+
+    def _analyse(self, url: str) -> DetectionResult:
         raw = (url or "").strip()
         if not raw:
             return DetectionResult("url", "", [Signal("empty_input", "input", "weak",
@@ -120,7 +133,11 @@ class URLDetector:
         signals.extend(dom.signals)
         details.update({f"domain_{k}": v for k, v in dom.details.items()})
 
-        # 3) URL structure (weak evidence only).
+        # 3) URL structure (weak evidence only). HTTP is not proof of fraud.
+        if norm.lower().startswith("http://"):
+            signals.append(Signal("http_without_tls", "url_structure", "weak",
+                                  "The URL does not use HTTPS; HTTP alone is not evidence of fraud.",
+                                  "URL scheme", 0.4, 5))
         f = extract_url_features(norm)
         signals.extend(_structural_signals(f))
         details["url_features"] = {k: f[k] for k in ("url_length", "num_subdomains", "has_ip_host",

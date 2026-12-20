@@ -86,7 +86,9 @@ def analyse_brand(url_or_host: str, official_domains: list[dict[str, Any]]) -> l
         off = (rec["domain"] if isinstance(rec, dict) else str(rec)).lower()
         brand = rec.get("brand", off) if isinstance(rec, dict) else off
         off_reg = registered_domain(off)
-        if host == off or host.endswith("." + off) or reg == off_reg:
+        reviewed = (not isinstance(rec, dict)
+                    or rec.get("verification_status") in {"curated_official_reference", "reviewed_official"})
+        if (host == off or host.endswith("." + off) or reg == off_reg) and reviewed:
             out.append(BrandMatch("official", brand, off, reg, 1.0, "info",
                                   f"Exact match with curated official domain '{off}'.", 0.8))
             continue
@@ -137,12 +139,13 @@ def analyse_brand(url_or_host: str, official_domains: list[dict[str, Any]]) -> l
                                   f"Brand token '{token}' appears as a hostname label of unrelated domain '{host}'.", 0.85))
             continue
 
-        # 3) Brand token fused with a lure keyword in a label.
+        # 3) Combosquatting: brand and lure may be separate labels or fused.
         lure = next((k for k in BRAND_KEYWORDS if k in labels), "")
         fused = next((lbl for lbl in labels if token in lbl and lbl != token), "")
-        if lure and fused:
+        if lure and (fused or token in labels):
+            evidence_label = fused or token
             out.append(BrandMatch("brand_plus_keyword", brand, off, reg, 0.75, "moderate",
-                                  f"Brand token inside '{fused}' combined with lure keyword '{lure}'.", 0.7))
+                                  f"Brand token '{evidence_label}' combined with lure keyword '{lure}'.", 0.7))
     if "xn--" in host:
         out.append(BrandMatch("punycode", "", "", reg, 0.0, "moderate",
                              "Hostname uses punycode; internationalised domains are used for homoglyph lookalikes.", 0.6))
