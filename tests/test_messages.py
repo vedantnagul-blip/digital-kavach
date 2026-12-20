@@ -61,6 +61,21 @@ def test_pattern_requires_multiple_indicator_groups():
     assert pattern_hits("Share your OTP and pay the processing fee now.") != []
 
 
+def test_hdfc_impersonation_with_mismatched_login_link_is_scam(engine):
+    text = ("ALERT from HDFC Bank: Unusual activity of ₹14,500 detected on your debit card. "
+            "If this was not you, verify your identity immediately to prevent permanent account "
+            "suspension: [https://hdfc-security-login.net](https://hdfc-security-login.net)")
+    result = engine.scan_message(text)
+    assert result.verdict == "SCAM", f"missed brand/link convergence: {result.risk_score} {result.matched_indicators}"
+    assert any(i["id"] == "pattern_BRAND-LINK-001" for i in result.matched_indicators)
+
+
+def test_hdfc_official_link_and_anti_fraud_warning_are_not_scam(engine):
+    text = ("HDFC Bank alert: We detected unusual activity. Never share your OTP. "
+            "Open the HDFC Bank app or type https://www.hdfcbank.com yourself.")
+    assert engine.scan_message(text).verdict == "SAFE"
+
+
 def test_empty_message(engine):
     r = engine.scan_message("")
     assert r.verdict == "SAFE" and r.risk_score == 0

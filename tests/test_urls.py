@@ -40,6 +40,10 @@ def test_lookalike_domains_are_not_safe(engine, url):
     assert engine.scan_url(url).verdict != "SAFE"
 
 
+def test_hdfc_lookalike_login_domain_is_not_safe(engine):
+    assert engine.scan_url("https://hdfc-security-login.net").verdict == "SUSPICIOUS"
+
+
 def test_brand_in_path_is_not_impersonation(engine):
     r = engine.scan_url("https://news.example/sbi-results")
     assert r.verdict == "UNVERIFIED"

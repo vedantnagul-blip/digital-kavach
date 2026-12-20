@@ -45,7 +45,11 @@
       "created_at": "2026-12-14T20:40:45+00:00",
       "last_verified_at": "2026-12-14",
       "expires_at": "",
-      "version": "1.0"
+      "version": "1.0",
+      "aliases": [
+        "HDFC",
+        "HDFC Bank"
+      ]
     },
     {
       "id": "brand-icicibank.com",

@@ -10,6 +10,7 @@ from typing import Any
 from detection import Signal, DetectionResult
 from detection.scam_patterns import ScamPatternEngine
 from detection.url_detector import URLDetector
+from datasets.preprocessing import host_of
 from features.text_features import match_indicators
 from models.prediction import load_model, load_metadata, predict_proba
 
@@ -130,6 +131,42 @@ class MessageDetector:
                                   0.9, 50))
             details["indicator_groups"] = sorted(set(details["indicator_groups"])
                                                   | {"impersonation", "pressure", "payment", "link"})
+
+        # Cross-check named-brand claims against the destination. A claim plus
+        # pressure/identity verification and a hostname outside that brand's
+        # curated domains is a high-risk convergence rule (not a brand-only hit).
+        records = self.urls.domains.brands.official_domains
+        claimed_records = []
+        for record in records:
+            if not isinstance(record, dict) or record.get("verification_status") != "curated_official_reference":
+                continue
+            aliases = [str(a).lower() for a in record.get("aliases", [])]
+            brand_name = str(record.get("brand", "")).lower()
+            candidates = aliases + ([brand_name] if brand_name else [])
+            if any(re.search(r"(?<![a-z0-9])" + re.escape(alias) + r"(?![a-z0-9])", text_low)
+                   for alias in candidates if len(alias.strip()) >= 3):
+                claimed_records.append(record)
+        mismatched_brand_link = False
+        for link in found[:5]:
+            host = host_of(link)
+            if not host:
+                continue
+            if any(not (host == str(record.get("domain", "")).lower()
+                        or host.endswith("." + str(record.get("domain", "")).lower()))
+                   for record in claimed_records):
+                mismatched_brand_link = bool(claimed_records)
+                if mismatched_brand_link:
+                    break
+        behavior_groups = {hit.group for hit in inds}
+        pressured_verification = ("pressure" in behavior_groups and "verification" in behavior_groups)
+        anti_fraud_warning = bool(guards) and not any(hit.group in {"payment", "credential"} for hit in inds)
+        if mismatched_brand_link and pressured_verification and not anti_fraud_warning:
+            signals.append(Signal("pattern_BRAND-LINK-001", "message_behaviour", "strong",
+                                  "A named brand is paired with pressure/identity verification and a link outside its curated official domain.",
+                                  "Offline brand-domain cross-check; curated reference, not a feed verdict",
+                                  0.92, 55))
+            details["indicator_groups"] = sorted(set(details["indicator_groups"])
+                                                  | {"impersonation", "pressure", "verification", "link"})
 
         if UPI_ID_RE.search(raw) and any(i.group == "payment" for i in inds):
             signals.append(Signal("upi_id_with_payment_pressure", "message_behaviour", "weak",
