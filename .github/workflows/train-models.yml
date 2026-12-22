@@ -52,6 +52,9 @@ jobs:
       - name: Train selected model
         run: python scripts/train_models.py '${{ inputs.task || 'all' }}'
 
+      - name: Build and verify offline intelligence database
+        run: python scripts/update_intelligence.py
+
       - name: Run regression tests
         run: python -m pytest -q tests
 
