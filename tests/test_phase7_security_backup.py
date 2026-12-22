@@ -65,3 +65,13 @@ def test_scan_rejects_non_string_values():
     engine = RiskEngine(log_predictions=False)
     with pytest.raises(TypeError, match="Message"):
         engine.scan_message(123)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("name", ["../outside", "folder/model", "..", "model.joblib", ""])
+def test_model_loader_rejects_path_traversal_names(name):
+    from models.prediction import load_model, load_metadata
+
+    with pytest.raises(ValueError, match="Invalid model name"):
+        load_model(name)
+    with pytest.raises(ValueError, match="Invalid model name"):
+        load_metadata(name)
