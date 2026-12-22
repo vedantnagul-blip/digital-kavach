@@ -129,6 +129,16 @@ def validate_update_sources() -> tuple[bool, list[str], dict]:
     return (not errors), errors, info
 
 
+def _read_optional_feed_csv(path: Path, **kwargs) -> pd.DataFrame:
+    """Read an optional feed snapshot; empty/header-only feeds are valid no-data states."""
+    if not path.exists() or not path.read_bytes().strip():
+        return pd.DataFrame()
+    try:
+        return pd.read_csv(path, **kwargs)
+    except pd.errors.EmptyDataError:
+        return pd.DataFrame()
+
+
 def insert_rows(con: sqlite3.Connection, table: str, rows: list[dict]) -> int:
     if not rows:
         return 0
@@ -204,7 +214,7 @@ def build_staging(version: str) -> dict[str, int]:
 
         op_path = PROC / "openphish_suspicious.csv"
         if op_path.exists() and op_path.stat().st_size:
-            op = pd.read_csv(op_path, encoding="utf-8", dtype=str).fillna("")
+            op = _read_optional_feed_csv(op_path, encoding="utf-8", dtype=str).fillna("")
             op_feed = [{
                 "url": r.get("url", ""), "domain": r.get("domain", ""),
                 "category": "suspicious_unverified",
@@ -217,7 +227,7 @@ def build_staging(version: str) -> dict[str, int]:
         urlhaus_path = DATA / "raw" / "urlhaus_recent.csv"
         malware_rows = []
         if urlhaus_path.exists() and urlhaus_path.stat().st_size:
-            uh = pd.read_csv(urlhaus_path, comment="#", dtype=str).fillna("")
+            uh = _read_optional_feed_csv(urlhaus_path, comment="#", dtype=str).fillna("")
             uh_feed = [{
                 "url": r.get("url", ""), "domain": r.get("host", r.get("domain", "")),
                 "category": "malware_urls", "verification_status": "feed_reported",
