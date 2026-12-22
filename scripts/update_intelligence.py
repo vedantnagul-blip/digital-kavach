@@ -185,23 +185,67 @@ def build_staging(version: str) -> dict[str, int]:
                                     pt.get("phish_detail_url", [""] * len(pt)))]
         counts["phishing_urls"] = insert_rows(con, "phishing_urls", ph)
 
-        ti = [{"id": stable_id("ti", r["url"]), "indicator_type": "url", "value": r["url"],
-               "normalized_value": normalize_url(r["url"]), "category": "verified_phishing",
-               "domain": r["domain"], "source": "PhishTank online-valid", "confidence": 0.95,
-               "verification_status": "community_verified", "evidence_url": r.get("evidence_url", ""),
-               "extra_json": json.dumps({"target": r.get("target", "")}), "version": version}
-              for r in ph]
+        # Phase 5: use the same publisher-aware validation before inserting
+        # threat indicators into the staged database. Each feed keeps its own
+        # evidence category and verification semantics.
+        from datasets.threat_intel_ingestion import normalize_publisher_feed
+
+        feed_rows = []
+        pt_feed = [{
+            "url": r["url"], "domain": r.get("domain", ""),
+            "category": "verified_phishing",
+            "verification_status": "community_verified",
+            "confidence": 0.95, "source": "PhishTank online-valid",
+            "evidence_url": r.get("evidence_url", ""),
+            "target": r.get("target", ""),
+        } for r in ph]
+        if pt_feed:
+            feed_rows.extend(normalize_publisher_feed("phishtank", pt_feed)["records"])
+
         op_path = PROC / "openphish_suspicious.csv"
-        if op_path.exists():
+        if op_path.exists() and op_path.stat().st_size:
             op = pd.read_csv(op_path, encoding="utf-8", dtype=str).fillna("")
-            ti += [{"id": stable_id("ti", r["url"]), "indicator_type": "url", "value": r["url"],
-                    "normalized_value": normalize_url(r["url"]), "category": "suspicious_unverified",
-                    "domain": r["domain"], "source": "OpenPhish community feed", "confidence": 0.6,
-                    "verification_status": "unverified_automated", "evidence_url": "",
-                    "extra_json": "{}", "version": version}
-                   for r in op.to_dict("records")]
+            op_feed = [{
+                "url": r.get("url", ""), "domain": r.get("domain", ""),
+                "category": "suspicious_unverified",
+                "verification_status": "unverified_automated",
+                "confidence": 0.6, "source": "OpenPhish community feed",
+            } for r in op.to_dict("records")]
+            if op_feed:
+                feed_rows.extend(normalize_publisher_feed("openphish", op_feed)["records"])
+
+        urlhaus_path = DATA / "raw" / "urlhaus_recent.csv"
+        malware_rows = []
+        if urlhaus_path.exists() and urlhaus_path.stat().st_size:
+            uh = pd.read_csv(urlhaus_path, comment="#", dtype=str).fillna("")
+            uh_feed = [{
+                "url": r.get("url", ""), "domain": r.get("host", r.get("domain", "")),
+                "category": "malware_urls", "verification_status": "feed_reported",
+                "confidence": 0.90, "source": "URLhaus",
+                "threat": r.get("threat", ""), "url_status": r.get("url_status", ""),
+            } for r in uh.to_dict("records")]
+            if uh_feed:
+                normalized_uh = normalize_publisher_feed("urlhaus", uh_feed)["records"]
+                feed_rows.extend(normalized_uh)
+                malware_rows = [{
+                    "id": r["id"], "url": r["url"], "domain": r["domain"],
+                    "source": r["source"], "confidence": r["confidence"],
+                    "verification_status": r["verification_status"],
+                    "threat": "", "url_status": "", "version": version,
+                } for r in normalized_uh]
+
+        ti = [{
+            "id": r["id"], "indicator_type": r["indicator_type"],
+            "value": r["value"], "normalized_value": r["normalized_value"],
+            "category": r["category"], "domain": r["domain"],
+            "source": r["source"], "confidence": r["confidence"],
+            "verification_status": r["verification_status"],
+            "evidence_url": r.get("evidence_url", ""),
+            "extra_json": json.dumps({"sources": r.get("sources", [])}),
+            "version": version,
+        } for r in feed_rows]
         counts["threat_indicators"] = insert_rows(con, "threat_indicators", ti)
-        counts["malware_urls"] = 0       # URLhaus disabled: no key, no data collected
+        counts["malware_urls"] = insert_rows(con, "malware_urls", malware_rows)
 
         vd = json.loads((KB / "verified_domains.json").read_text(encoding="utf-8"))["records"]
         bd = json.loads((KB / "brand_domains.json").read_text(encoding="utf-8"))["records"]
