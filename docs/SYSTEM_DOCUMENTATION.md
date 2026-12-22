@@ -121,7 +121,7 @@ The CLI's supported command names and flags are defined in `main.py`. Check the 
 
 ## Phase 3 training and evaluation controls
 
-- Message-model partitions are grouped by synthetic language/category family. Real UCI SMS rows are isolated by normalized message text. A group must not cross train, validation, or test partitions.
+- Message-model partitions group synthetic examples by source and `template_id` when available, keeping wording variants from the same template family together even across language variants. Older rows without template IDs use normalized-text grouping; real UCI SMS rows are isolated by normalized message text. A group must not cross train, validation, or test partitions.
 - Candidate model selection uses the validation partition only. The test partition and separate synthetic holdout are evaluation-only and do not select the model.
 - Brand-lookalike training groups generated variants by official brand family, so variants of one brand cannot appear in both train and test partitions.
 - Per-language holdout metrics are reported when the holdout file contains language labels. These remain synthetic diagnostic metrics, not estimates of real-world performance.
