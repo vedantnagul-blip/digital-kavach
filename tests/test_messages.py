@@ -24,6 +24,8 @@ def engine():
     "आपके खाते में ₹12,450 जमा हुए। उपलब्ध शेष ₹38,210 है। अपना ओटीपी किसी के साथ साझा न करें।",
     "तुमचे वीज बिल ₹1,240 आहे, अंतिम तारीख 20 डिसेंबर. अधिकृत अ‍ॅपमधून भरा.",
     "Aapka payment receive ho gaya hai. Receipt official app mein check karein. OTP kisi ko share mat karna.",
+    "आपका ओटीपी 482913 है। इसे किसी के साथ साझा न करें।",
+    "तुमचा ओटीपी 482913 आहे. कोणालाही देऊ नका.",
 ])
 def test_legitimate_messages_are_safe(engine, msg):
     r = engine.scan_message(msg)
@@ -42,6 +44,8 @@ def test_legitimate_messages_are_safe(engine, msg):
     "ही सीबीआय आहे, तुमच्याविरुद्ध गुन्हा दाखल आहे. व्हिडिओ कॉलवर रहा, कोणालाही सांगू नका व सिक्युरिटी डिपॉझिट भरा.",
     "SBI se bol raha hoon, aapka account block ho jayega. KYC update karo, link kholo aur OTP share karo.",
     "Aapko cashback mila hai. Paise receive karne ke liye UPI PIN daalo aur collect request approve karo.",
+    "बैंक खाते की केवाईसी आज ही अपडेट करें। लिंक खोलें और ओटीपी साझा करें।",
+    "तुमचे SBI खाते तातडीने बंद होईल. केवायसी अपडेटसाठी या लिंकवर जा आणि ओटीपी शेअर करा.",
     "तुम्हाला ₹5,000 कॅशबॅक मिळाला आहे. कलेक्ट रिक्वेस्ट मंजूर करा आणि यूपीआय पिन टाका.",
 ])
 def test_scam_messages_are_scam(engine, msg):
