@@ -6,9 +6,9 @@ concurrency:
 
 on:
   push:
-    branches: [main, "improve/**", "phase-3/**", "phase-4/**", "phase-5/**", "phase-6/**"]
+    branches: [main, "improve/**", "phase-3/**", "phase-4/**", "phase-5/**", "phase-6/**", "phase-7/**"]
   pull_request:
-    branches: [main, "phase-4/**", "phase-5/**", "phase-6/**"]
+    branches: [main, "phase-4/**", "phase-5/**", "phase-6/**", "phase-7/**"]
   workflow_dispatch:
 
 permissions:
@@ -34,10 +34,7 @@ jobs:
           cache-dependency-path: requirements.txt
       - name: Install dependencies
         run: python -m pip install -r requirements.txt
-      # The model-artifact and populated-database integration tests are kept
-      # separate because those local artifacts are intentionally git-ignored.
-      # Run all deterministic rule-engine and end-to-end regression tests on
-      # clean clones across both operating systems.
+      # Model-artifact and populated-database integration tests require local artifacts.
       - name: Run complete available test suite
         run: python -m pytest -q tests
       - name: Audit committed message datasets
