@@ -92,6 +92,41 @@ def _extract(zip_name: str, member_suffix: str, out_name: str) -> Path:
     return dest
 
 
+def _split_tranco_controls(
+    frame: pd.DataFrame,
+    excluded_domains: set[str] | None = None,
+    seed: int = 42,
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Create disjoint Tranco train, validation and untouched control partitions.
+
+    Tranco is a popularity list, not a safety certification. These rows are
+    weak legitimate-looking controls and remain labelled as such in reports.
+    Domains already present in the phishing dataset or verified PhishTank feed
+    are excluded to avoid assigning contradictory labels.
+    """
+    if "domain" not in frame.columns:
+        raise ValueError("Tranco control input must contain a domain column")
+    controls = frame.copy()
+    controls["domain"] = controls["domain"].astype(str).str.strip().str.lower()
+    controls["domain_group"] = controls["domain"].map(registered_domain)
+    controls = controls[(controls["domain"] != "") & (controls["domain_group"] != "")]
+    excluded = {str(domain).strip().lower() for domain in (excluded_domains or set()) if str(domain).strip()}
+    controls = controls[~controls["domain_group"].isin(excluded)]
+    controls = controls.drop_duplicates("domain_group").sample(frac=1, random_state=seed).reset_index(drop=True)
+    if len(controls) < 3:
+        raise ValueError("At least three non-overlapping Tranco domains are required for control partitions")
+    train_end = max(1, int(len(controls) * 0.60))
+    validation_end = train_end + max(1, int(len(controls) * 0.20))
+    if validation_end >= len(controls):
+        validation_end = len(controls) - 1
+        train_end = max(1, validation_end - 1)
+    return (
+        controls.iloc[:train_end].reset_index(drop=True),
+        controls.iloc[train_end:validation_end].reset_index(drop=True),
+        controls.iloc[validation_end:].reset_index(drop=True),
+    )
+
+
 def clean() -> dict:
     started = utcnow()
     PROC.mkdir(parents=True, exist_ok=True)
@@ -226,6 +261,34 @@ def clean() -> dict:
     report["steps"].append({"name": "tranco_popularity", "raw_rows": len(tr),
                             "processed_rows": min(100_000, len(tr)),
                             "note": "Popularity is not proof of safety. " + source_note})
+
+    # Add a disjoint Tranco control partition to URL training. A separate
+    # validation partition guides model selection; an untouched partition is
+    # reserved for the final false-positive diagnostic.
+    excluded_domains = set(df["domain_group"].astype(str)) | set(pt["domain"].dropna().astype(str))
+    tr_train, tr_validation, tr_holdout = _split_tranco_controls(tr, excluded_domains)
+    tranco_hash = sha256_file(RAW / "tranco_top1m.csv.zip")
+    tranco_rows = pd.DataFrame({
+        "url": [f"https://{domain}/" for domain in tr_train["domain"]],
+        "label": 0,
+        "domain_group": tr_train["domain_group"].tolist(),
+        "source": "Tranco popularity control (not verified safe)",
+        "origin": "control",
+        "sha256": tranco_hash,
+    })
+    df = pd.concat([df, tranco_rows], ignore_index=True)
+    df.to_csv(PROC / "url_dataset.csv", index=False, encoding="utf-8")
+    tr_validation.to_csv(PROC / "tranco_validation_domains.csv", index=False, encoding="utf-8")
+    tr_holdout.to_csv(PROC / "tranco_holdout_domains.csv", index=False, encoding="utf-8")
+    report["steps"].append({
+        "name": "tranco_url_controls",
+        "training_control_rows_added": int(len(tr_train)),
+        "validation_control_rows": int(len(tr_validation)),
+        "untouched_control_rows": int(len(tr_holdout)),
+        "overlapping_domains_excluded": int(len(tr) - len(tr_train) - len(tr_validation) - len(tr_holdout)),
+        "url_training_rows_after_controls": int(len(df)),
+        "note": "Popularity is a weak benign-looking control only, not verified ground truth or proof of safety.",
+    })
 
     report["completed_at"] = utcnow()
     DATA_REPORTS.mkdir(parents=True, exist_ok=True)
