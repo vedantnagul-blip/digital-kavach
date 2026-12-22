@@ -24,13 +24,15 @@ def main() -> None:
         print(f"\n=== training {t} ===", flush=True)
         r = fns[t]()
         if t == "brand":
-            print(f"  {t}: F1={r['f1']} FPR={r['false_positive_rate']} rows={r['support']}")
-            summary[t] = {"f1": r["f1"], "fpr": r["false_positive_rate"]}
+            print(f"  {t}: F1={r['f1']} PR-AUC={r['pr_auc']} FPR={r['false_positive_rate']} rows={r['support']}")
+            summary[t] = {"f1": r["f1"], "pr_auc": r["pr_auc"], "fpr": r["false_positive_rate"]}
         else:
             b = r["selected"]
             print(f"  selected={b['model']} F1={b.get('f1', b.get('test_f1'))} "
+                  f"PR-AUC={b.get('pr_auc', b.get('test_pr_auc'))} "
                   f"FPR={b.get('false_positive_rate', b.get('test_false_positive_rate'))}")
             summary[t] = {"selected": b["model"], "f1": b.get("f1", b.get("test_f1")),
+                          "pr_auc": b.get("pr_auc", b.get("test_pr_auc")),
                           "fpr": b.get("false_positive_rate", b.get("test_false_positive_rate"))}
     (DATA_REPORTS / "training_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     print("\nTraining complete. Metrics written to data/reports/")
