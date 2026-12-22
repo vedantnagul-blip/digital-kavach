@@ -83,3 +83,24 @@ def test_url_audit_preserves_case_sensitive_path_differences(tmp_path):
     ])
     result = audit.audit_csv(path)
     assert result["duplicate_normalized_record_rows"] == 0
+
+
+def test_build_audit_includes_hard_negative_file_in_holdout_overlap_check(tmp_path):
+    synthetic = tmp_path / "synthetic"
+    _write_csv(synthetic / "indian_scam_messages.csv", [
+        {"text": "training scam text", "label": "scam", "language": "en", "pattern_id": "A"},
+    ])
+    _write_csv(synthetic / "indian_hard_negatives.csv", [
+        {"text": "legitimate banking hard negative", "label": "safe",
+         "language": "en", "pattern_id": "HN-1"},
+    ])
+    _write_csv(synthetic / "indian_holdout_eval.csv", [
+        {"text": "legitimate banking hard negative", "label": "safe",
+         "language": "en", "pattern_id": ""},
+    ])
+
+    result = audit.build_audit(tmp_path)
+
+    assert result["holdout_overlap"]["exact_text_overlap_rows"] == 1
+    assert "indian_hard_negatives.csv" in result["holdout_overlap"]["training_files_checked"]
+    assert result["status"] == "review_required"
