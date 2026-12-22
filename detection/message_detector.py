@@ -13,7 +13,7 @@ from detection.url_detector import URLDetector
 from features.text_features import match_indicators
 from models.prediction import load_model, load_metadata, predict_proba
 
-URL_RE = re.compile(r"(?:https?://|www\.|bit\.ly/|tinyurl\.|cutt\.ly/|lnkd\.in/)[^\s<>"']+", re.I)
+URL_RE = re.compile(r"(?:https?://|www\.|bit\.ly/|tinyurl\.|cutt\.ly/|lnkd\.in/)[^\s<>\"']+", re.I)
 UPI_ID_RE = re.compile(r"\b[\w.\-]{2,}@[a-z]{2,}\b", re.I)
 
 
