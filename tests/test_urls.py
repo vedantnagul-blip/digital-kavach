@@ -93,3 +93,10 @@ def test_offline_operation_no_network(monkeypatch):
     e = RiskEngine(log_predictions=False)
     assert e.scan_url("https://sbi.co.in/").verdict == "SAFE"
     assert e.scan_message("Your OTP is 482913. Never share this code.").verdict == "SAFE"
+
+
+def test_userinfo_url_cannot_be_classified_safe(engine):
+    # The host is attacker.example; trusted.example is merely user-info before @.
+    r = engine.scan_url("https://trusted.example@attacker.example/login")
+    assert r.verdict == "SUSPICIOUS"
+    assert any(i["id"] == "at_symbol_in_url" for i in r.matched_indicators)
