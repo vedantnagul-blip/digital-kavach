@@ -1,5 +1,9 @@
 name: Train offline Digital Kavach models
 
+concurrency:
+  group: digital-kavach-training-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: ["phase-6/**"]
