@@ -51,12 +51,13 @@ def check_models(directory: Path) -> dict:
         if metadata.is_file():
             try:
                 doc = json.loads(metadata.read_text(encoding="utf-8"))
+                if not isinstance(doc, dict):
+                    raise ValueError("model metadata must be a JSON object")
                 item["model_hash_recorded"] = bool(doc.get("model_sha256"))
                 item["dataset_hashes_recorded"] = bool(doc.get("dataset_sha256"))
-            except (OSError, json.JSONDecodeError):
+                item["metadata_valid"] = True
+            except (OSError, json.JSONDecodeError, ValueError):
                 item["metadata_valid"] = False
-            else:
-                item["metadata_valid"] = isinstance(doc, dict)
         else:
             item["metadata_valid"] = False
         entries.append(item)
