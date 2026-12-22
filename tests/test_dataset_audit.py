@@ -73,3 +73,13 @@ def test_audit_supports_url_datasets_without_language_column(tmp_path):
     assert result["label_counts"] == {"0": 1, "1": 1}
     assert result["language_counts"] == {"unknown": 2}
     assert result["status"] == "ok"
+
+
+def test_url_audit_preserves_case_sensitive_path_differences(tmp_path):
+    path = tmp_path / "processed" / "urls.csv"
+    _write_csv(path, [
+        {"url": "https://example.com/Login", "label": "0", "domain_group": "example.com"},
+        {"url": "https://example.com/login", "label": "0", "domain_group": "example.com"},
+    ])
+    result = audit.audit_csv(path)
+    assert result["duplicate_normalized_record_rows"] == 0
