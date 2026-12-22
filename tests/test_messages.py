@@ -104,3 +104,43 @@ def test_legitimate_government_and_utility_messages_are_safe(engine):
                 "Dear customer, your electricity bill of Rs 1,240 is due on 20 Dec. "
                 "Pay through the official app or at any authorised centre."):
         assert engine.scan_message(msg).verdict == "SAFE"
+
+
+
+def test_embedded_url_scheme_is_case_insensitive_and_punctuation_is_trimmed():
+    from detection import DetectionResult
+    from detection.message_detector import MessageDetector
+
+    class RecordingURLDetector:
+        def __init__(self):
+            self.seen = []
+
+        def analyse(self, url):
+            self.seen.append(url)
+            return DetectionResult("url", url, [], {"valid": True})
+
+    detector = RecordingURLDetector()
+    message_detector = MessageDetector(url_detector=detector)
+    message_detector.analyse("Please review HTTPS://example.com/login.")
+
+    assert detector.seen == ["HTTPS://example.com/login"]
+
+
+def test_embedded_url_keeps_balanced_parenthesis():
+    from detection import DetectionResult
+    from detection.message_detector import MessageDetector
+
+    class RecordingURLDetector:
+        def __init__(self):
+            self.seen = []
+
+        def analyse(self, url):
+            self.seen.append(url)
+            return DetectionResult("url", url, [], {"valid": True})
+
+    detector = RecordingURLDetector()
+    MessageDetector(url_detector=detector).analyse(
+        "Reference (https://example.com/path(foo))."
+    )
+
+    assert detector.seen == ["https://example.com/path(foo)"]
