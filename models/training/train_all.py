@@ -336,7 +336,9 @@ def _filter_message_holdout_overlap(train_frame: pd.DataFrame, holdout_frame: pd
 
 def train_message_models() -> dict:
     sms = pd.read_csv(PROC / "sms_messages.csv", encoding="utf-8")
-    sms = sms[["text", "label"]].copy()
+    sms = sms[[column for column in ("text", "label", "language") if column in sms.columns]].copy()
+    if "language" not in sms.columns:
+        sms["language"] = "en"
     sms["source"] = "UCI SMS Spam Collection (real, English, ~2011)"
     sms["origin"] = "real"
     ind = pd.read_csv(PROC / "indian_messages.csv", encoding="utf-8")
@@ -396,6 +398,12 @@ def train_message_models() -> dict:
     final_model.fit(X[fit_indices], y[fit_indices])
     test_pred = final_model.predict(X[te])
     test_metrics = compute_metrics(y[te], test_pred)
+    test_by_language = {}
+    test_frame = df.iloc[te].copy()
+    test_frame["_prediction"] = test_pred
+    for language, part in test_frame.groupby("language"):
+        test_by_language[str(language)] = compute_metrics(
+            part["label"].to_numpy(dtype=int), part["_prediction"].to_numpy(dtype=int))
     hold_metrics = {}
     holdout_by_language = {}
     if len(Xh):
@@ -427,7 +435,7 @@ def train_message_models() -> dict:
             "holdout_rows_removed_overlap": holdout_overlap_removed,
             "split": split_meta,
             "sources": {"real_english_sms": int(len(sms)), "synthetic_indian": int(len(ind))},
-            "selected_metrics": best, "holdout_by_language": holdout_by_language,
+            "selected_metrics": best, "test_by_language": test_by_language,\n            "holdout_by_language": holdout_by_language,
             "holdout_evaluation_status": ("available_after_overlap_filtering" if len(Xh)
                                           else "unavailable_after_leakage_filtering"),
             "trained_at": utcnow(),
@@ -439,7 +447,7 @@ def train_message_models() -> dict:
            "train_rows": int(len(tr)), "validation_rows": int(len(va)),
            "test_rows": int(len(te)), "holdout_rows": int(len(Xh)),
            "holdout_rows_removed_overlap": holdout_overlap_removed,
-           "comparison": results, "selected": best, "holdout_by_language": holdout_by_language,
+           "comparison": results, "selected": best, "test_by_language": test_by_language,\n           "holdout_by_language": holdout_by_language,
            "holdout_evaluation_status": ("available_after_overlap_filtering" if len(Xh)
                                          else "unavailable_after_leakage_filtering"),
            "caveats": ["UCI SMS corpus is English, ~2011 and not scam-specific",
