@@ -149,3 +149,58 @@ def test_embedded_url_preserves_balanced_parentheses_and_trims_sentence_punctuat
         "Reference (HTTPS://example.com/path(foo))."
     )
     assert detector.seen == ["HTTPS://example.com/path(foo)"]
+
+def test_embedded_bare_domain_is_extracted_and_analysed():
+    from detection import DetectionResult
+    from detection.message_detector import MessageDetector
+
+    class RecordingURLDetector:
+        def __init__(self):
+            self.seen = []
+
+        def analyse(self, url):
+            self.seen.append(url)
+            return DetectionResult("url", url, [], {"valid": True})
+
+    detector = RecordingURLDetector()
+    MessageDetector(url_detector=detector).analyse(
+        "HDFC alert: verify your account at hdfc-security-login.net/verify now."
+    )
+    assert detector.seen == ["http://hdfc-security-login.net/verify"]
+
+
+def test_bare_domain_extraction_does_not_treat_email_address_as_url():
+    from detection import DetectionResult
+    from detection.message_detector import MessageDetector
+
+    class RecordingURLDetector:
+        def __init__(self):
+            self.seen = []
+
+        def analyse(self, url):
+            self.seen.append(url)
+            return DetectionResult("url", url, [], {"valid": True})
+
+    detector = RecordingURLDetector()
+    MessageDetector(url_detector=detector).analyse(
+        "Contact help@example.com, or visit hdfc-security-login.net/verify."
+    )
+    assert detector.seen == ["http://hdfc-security-login.net/verify"]
+
+
+def test_bare_shortener_domain_is_extracted_from_message():
+    from detection import DetectionResult
+    from detection.message_detector import MessageDetector
+
+    class RecordingURLDetector:
+        def __init__(self):
+            self.seen = []
+
+        def analyse(self, url):
+            self.seen.append(url)
+            return DetectionResult("url", url, [], {"valid": True})
+
+    detector = RecordingURLDetector()
+    MessageDetector(url_detector=detector).analyse("Open bit.ly/kyc-check to continue.")
+    assert detector.seen == ["http://bit.ly/kyc-check"]
+
