@@ -8,7 +8,7 @@
 | `processed/url_dataset.csv` | Deduplicated PhiUSIIL URLs plus disjoint Tranco popularity controls; Tranco is not verified safe ground truth. |
 | `processed/*.csv` | Cleaned feeds, messages, popularity baseline, holdout sets, test predictions. |
 | `processed/digital_kavach.db` | Generated SQLite database (rebuild with `scripts/update_intelligence.py`). |
-| `synthetic/*.csv` | Clearly-labelled synthetic en/hi/mr/hi-en messages, including 60 financial hard negatives. |
+| `synthetic/*.csv` | Clearly-labelled synthetic en/hi/mr/hi-en messages, including 60 safe financial hard negatives and 20 Hinglish scam examples; the separate holdout adds 8 Hinglish scam/safe examples. |
 | `reports/*.json` | Machine-readable execution results. |
 
 ## Dataset quality audit
