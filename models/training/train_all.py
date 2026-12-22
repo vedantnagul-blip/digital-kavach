@@ -298,6 +298,42 @@ def _select_message_candidate(results: list[dict]) -> dict:
                                         -r["validation_false_negative_rate"]))
 
 
+def _filter_message_holdout_overlap(train_frame: pd.DataFrame, holdout_frame: pd.DataFrame) -> tuple[pd.DataFrame, int]:
+    """Remove exact-text and identifiable synthetic-family overlap from holdout."""
+    from datasets.preprocessing import dedup_key_message
+
+    if holdout_frame.empty:
+        return holdout_frame.copy(), 0
+    if "text" not in train_frame.columns or "text" not in holdout_frame.columns:
+        raise ValueError("Training and holdout message frames must contain a text column")
+
+    train_texts = {
+        dedup_key_message(str(value))
+        for value in train_frame["text"].fillna("").tolist()
+        if dedup_key_message(str(value))
+    }
+    overlap = holdout_frame["text"].fillna("").map(
+        lambda value: bool(dedup_key_message(str(value))) and
+        dedup_key_message(str(value)) in train_texts
+    )
+
+    # If both datasets expose a family identifier, remove any family already
+    # represented in training, even when its wording differs.
+    if "pattern_id" in train_frame.columns and "pattern_id" in holdout_frame.columns:
+        train_families = {
+            str(value).strip().casefold()
+            for value in train_frame["pattern_id"].dropna().tolist()
+            if str(value).strip()
+        }
+        family_overlap = holdout_frame["pattern_id"].fillna("").map(
+            lambda value: bool(str(value).strip()) and str(value).strip().casefold() in train_families
+        )
+        overlap = overlap | family_overlap
+
+    removed = int(overlap.sum())
+    return holdout_frame.loc[~overlap].copy().reset_index(drop=True), removed
+
+
 def train_message_models() -> dict:
     sms = pd.read_csv(PROC / "sms_messages.csv", encoding="utf-8")
     sms = sms[["text", "label"]].copy()
@@ -320,6 +356,7 @@ def train_message_models() -> dict:
     tr, va, te = _grouped_message_splits(y, groups)
 
     hold = pd.read_csv(PROC / "holdout_eval.csv", encoding="utf-8")
+    hold, holdout_overlap_removed = _filter_message_holdout_overlap(df, hold)
     Xh, yh = hold["text"].astype(str).to_numpy(), hold["label_bin"].to_numpy(dtype=int)
 
     candidates = {
@@ -407,7 +444,7 @@ def train_message_models() -> dict:
                        "Synthetic Indian template families are grouped by template_id when available; legacy rows use normalized-text fallback",
                        "Model selection uses validation data only; test and holdout are not used for selection",
                        "Holdout is synthetic and cannot estimate deployed performance",
-                       "Holdout rows sharing training template families or exact messages are removed; metrics are omitted if none remain",
+                       "Holdout rows sharing exact training messages or identifiable synthetic pattern families are removed; metrics are omitted if none remain",
                        "Independent, human-labelled Indian-language traffic is required before production claims"]}
     (DATA_REPORTS / "message_model_comparison.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
     return out
