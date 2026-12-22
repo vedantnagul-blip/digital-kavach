@@ -62,6 +62,42 @@ def collect(force: bool = False) -> dict:
     gov = i4c_research.collect()
     feeds.append(gov.as_dict())
 
+    # Phase 5: quality-gate each publisher feed and persist accepted indicators.
+    # Disabled/failed feeds are not treated as empty snapshots and never erase
+    # previously stored indicators. Feed-specific evidence classes stay separate.
+    from datasets.threat_intel_ingestion import ingest_publisher_feed
+    from database.repository import Repository
+    feed_repository = Repository()
+    feed_repository.init()
+    feed_ingestion = []
+    for feed_name, feed_result in (("phishtank", pt), ("urlhaus", uh), ("openphish", op)):
+        if feed_result.status != "ok" or not feed_result.records:
+            feed_ingestion.append({
+                "source": feed_name, "status": feed_result.status,
+                "accepted_count": 0, "saved_count": 0,
+                "errors": list(feed_result.errors),
+                "note": "No database write; disabled, failed, or empty feed.",
+            })
+            continue
+        try:
+            outcome = ingest_publisher_feed(feed_name, feed_result.records, repository=feed_repository)
+            feed_ingestion.append({
+                "source": feed_name, "status": "ingested",
+                "input_count": outcome["input_count"],
+                "accepted_count": outcome["accepted_count"],
+                "invalid_count": outcome["invalid_count"],
+                "deduplicated_count": outcome["deduplicated_count"],
+                "saved_count": outcome["saved_count"],
+                "errors": outcome["errors"],
+            })
+        except Exception as exc:  # noqa: BLE001 - report feed-specific failure, keep other feeds running
+            log.exception("Phase 5 ingestion rejected %s feed", feed_name)
+            feed_ingestion.append({
+                "source": feed_name, "status": "rejected",
+                "accepted_count": 0, "saved_count": 0,
+                "errors": [f"{type(exc).__name__}: {exc}"],
+            })
+
     # Extract working CSV copies from the source ZIPs (raw ZIPs stay unchanged).
     import zipfile
     for zname, suffix, out in [("phiusiil.zip", ".csv", "PhiUSIIL_Phishing_URL_Dataset.csv"),
@@ -102,6 +138,7 @@ def collect(force: bool = False) -> dict:
         "downloads": downloads,
         "validations": validations,
         "feeds": feeds,
+        "feed_ingestion": feed_ingestion,
         "feed_record_counts": {f["name"]: f["record_count"] for f in feeds},
         "categories_kept_separate": ["verified_phishing", "malware_urls", "suspicious_unverified",
                                       "popularity_baseline", "government_advisory"],
@@ -124,6 +161,13 @@ def write_markdown(r: dict) -> str:
               "| Feed | Category | Status | Records | Verification |", "|---|---|---|---:|---|"]
     for f in r["feeds"]:
         lines.append(f"| {f['name']} | {f['category']} | {f['status']} | {f['record_count']:,} | {f['verification_status']} |")
+    lines += ["", "## Phase 5 database ingestion", "",
+              "| Feed | Status | Input | Accepted | Invalid | Saved |",
+              "|---|---|---:|---:|---:|---:|"]
+    for item in r.get("feed_ingestion", []):
+        lines.append(f"| {item.get('source','?')} | {item.get('status','?')} | "
+                     f"{item.get('input_count',0):,} | {item.get('accepted_count',0):,} | "
+                     f"{item.get('invalid_count',0):,} | {item.get('saved_count',0):,} |")
     lines += ["", "## Validation", "", "| Source | OK | Rows | Format | Issues |", "|---|---|---:|---|---|"]
     for v in r["validations"]:
         lines.append(f"| {v.get('source','?')} | {v.get('ok','?')} | {v.get('rows',0):,} | {v.get('fmt','')} | "
