@@ -2,6 +2,7 @@
 the rule/knowledge-base engines still work fully offline."""
 from __future__ import annotations
 import json
+import math
 from pathlib import Path
 from typing import Any
 
@@ -11,7 +12,7 @@ from config.settings import MODELS
 from config.logging_config import get_logger
 
 log = get_logger("models.prediction")
-
+\ndef _sigmoid(value: float) -> float:\n    \"\"\"Numerically stable sigmoid for uncalibrated decision-function margins.\"\"\"\n    if value >= 0:\n        z = math.exp(-value)\n        return 1.0 / (1.0 + z)\n    z = math.exp(value)\n    return z / (1.0 + z)\n\n\n
 
 def available_models() -> list[str]:
     return sorted(p.stem for p in MODELS.glob("*.joblib"))
@@ -52,8 +53,7 @@ def predict_proba(model: Any, values: list[str]) -> list[float]:
             pos = classes.index(1) if 1 in classes else len(classes) - 1
             return [float(p[pos]) for p in model.predict_proba(values)]
         if hasattr(model, "decision_function"):
-            import math
-            return [1.0 / (1.0 + math.exp(-float(v))) for v in model.decision_function(values)]
+            return [_sigmoid(float(v)) for v in model.decision_function(values)]
     except Exception as exc:                                  # noqa: BLE001
         log.warning("prediction failed: %s", exc)
     return [0.0] * len(values)
@@ -69,8 +69,7 @@ def predict_proba_features(model: Any, X: Any) -> list[float]:
             pos = classes.index(1) if 1 in classes else len(classes) - 1
             return [float(row[pos]) for row in model.predict_proba(X)]
         if hasattr(model, "decision_function"):
-            import math
-            return [1.0 / (1.0 + math.exp(-float(v))) for v in model.decision_function(X)]
+            return [_sigmoid(float(v)) for v in model.decision_function(X)]
     except Exception as exc:                                  # noqa: BLE001
         log.warning("tabular prediction failed: %s", exc)
     return [0.0] * len(X)
