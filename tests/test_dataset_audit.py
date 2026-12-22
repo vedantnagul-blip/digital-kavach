@@ -31,6 +31,7 @@ def test_audit_counts_labels_languages_and_duplicate_rows(tmp_path):
     assert result["language_counts"] == {"en": 2, "hi": 1}
     assert result["pattern_family_count"] == 1
     assert result["exact_duplicate_rows"] == 1
+    assert result["duplicate_normalized_record_rows"] == 1
     assert result["status"] == "ok"
 
 
