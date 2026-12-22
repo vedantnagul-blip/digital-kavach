@@ -28,30 +28,34 @@ def _normalise_text(value: str) -> str:
 
 
 def audit_csv(path: Path) -> dict[str, Any]:
-    """Return row, label, language, duplicate and schema diagnostics for a CSV."""
+    """Audit a message or URL CSV for schema, labels, balance and duplicates."""
     with path.open("r", encoding="utf-8-sig", newline="") as stream:
         reader = csv.DictReader(stream)
         columns = reader.fieldnames or []
         rows = list(reader)
 
-    missing_columns = [name for name in ("text", "label") if name not in columns]
+    record_field = "text" if "text" in columns else "url" if "url" in columns else ""
+    label_field = "label" if "label" in columns else "label_bin" if "label_bin" in columns else ""
+    missing_columns = [name for name, present in (
+        ("text or url", bool(record_field)), ("label or label_bin", bool(label_field))
+    ) if not present]
     labels = Counter()
     languages = Counter()
     patterns = Counter()
-    empty_text = 0
+    empty_records = 0
     missing_label = 0
     invalid_labels = 0
-    exact_texts: dict[str, set[str]] = defaultdict(set)
+    exact_records: dict[str, set[str]] = defaultdict(set)
     duplicate_rows = 0
     seen_rows: set[tuple[tuple[str, str], ...]] = set()
 
     for row in rows:
-        text = (row.get("text") or "").strip()
-        label = (row.get("label") or "").strip().casefold()
+        record = (row.get(record_field) or "").strip() if record_field else ""
+        label = (row.get(label_field) or "").strip().casefold() if label_field else ""
         language = (row.get("language") or "unknown").strip().casefold() or "unknown"
-        pattern = (row.get("pattern_id") or "").strip()
-        if not text:
-            empty_text += 1
+        pattern = (row.get("pattern_id") or row.get("domain_group") or "").strip()
+        if not record:
+            empty_records += 1
         if not label:
             missing_label += 1
         else:
@@ -61,38 +65,43 @@ def audit_csv(path: Path) -> dict[str, Any]:
         languages[language] += 1
         if pattern:
             patterns[pattern] += 1
-        if text:
-            exact_texts[_normalise_text(text)].add(label)
+        if record:
+            exact_records[_normalise_text(record)].add(label)
         row_key = tuple(sorted((str(k), str(v or "")) for k, v in row.items()))
         if row_key in seen_rows:
             duplicate_rows += 1
         seen_rows.add(row_key)
 
-    conflicting_text_groups = sum(1 for values in exact_texts.values() if len(values) > 1)
+    conflicting_record_groups = sum(1 for values in exact_records.values() if len(values) > 1)
     return {
-        "file": (str(path.relative_to(ROOT)).replace("\\", "/") if path.is_relative_to(ROOT) else path.name),
+        "file": (str(path.relative_to(ROOT)).replace("\\\\", "/") if path.is_relative_to(ROOT) else path.name),
+        "record_field": record_field or None,
+        "label_field": label_field or None,
         "rows": len(rows),
         "columns": columns,
         "missing_required_columns": missing_columns,
         "label_counts": dict(sorted(labels.items())),
         "language_counts": dict(sorted(languages.items())),
-        "pattern_family_count": len(patterns),
-        "pattern_family_sizes": dict(sorted(patterns.items())),
-        "empty_text_rows": empty_text,
+        "pattern_or_domain_group_count": len(patterns),
+        "pattern_or_domain_group_sizes": dict(sorted(patterns.items())),
+        "empty_record_rows": empty_records,
         "missing_label_rows": missing_label,
         "invalid_label_rows": invalid_labels,
         "exact_duplicate_rows": duplicate_rows,
-        "conflicting_exact_text_groups": conflicting_text_groups,
-        "status": "ok" if not (missing_columns or empty_text or missing_label or invalid_labels) else "review_required",
+        "conflicting_exact_record_groups": conflicting_record_groups,
+        "status": "ok" if not (missing_columns or empty_records or missing_label or invalid_labels) else "review_required",
     }
-
 
 def build_audit(data_root: Path = DATA) -> dict[str, Any]:
     """Audit tracked synthetic datasets and identify exact holdout overlap."""
     synthetic_dir = data_root / "synthetic"
     files = sorted(synthetic_dir.glob("*.csv")) if synthetic_dir.exists() else []
+    processed_dir = data_root / "processed"
+    for name in ("url_dataset.csv", "sms_messages.csv", "indian_messages.csv", "holdout_eval.csv"):
+        candidate = processed_dir / name
+        if candidate.exists():
+            files.append(candidate)
     datasets = [audit_csv(path) for path in files]
-    by_name = {Path(item["file"]).name: item for item in datasets}
 
     train_path = synthetic_dir / "indian_scam_messages.csv"
     holdout_path = synthetic_dir / "indian_holdout_eval.csv"
