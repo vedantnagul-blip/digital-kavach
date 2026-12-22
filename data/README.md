@@ -5,15 +5,15 @@
 | `raw/*.zip` | **Unmodified** downloaded source archives (PhiUSIIL, UCI SMS Spam Collection, Tranco). |
 | `raw/phishtank_online_valid.csv`, `raw/openphish_feed.txt` | Public threat-feed snapshots collected on 2026-12-14. |
 | `raw/*.html`, `raw/readme` | Saved government advisory page and UCI dataset readme. |
-| `processed/url_dataset.csv` | Deduplicated, leakage-controlled PhiUSIIL URL training set. |
+| `processed/url_dataset.csv` | Deduplicated PhiUSIIL URLs plus disjoint Tranco popularity controls; Tranco is not verified safe ground truth. |
 | `processed/*.csv` | Cleaned feeds, messages, popularity baseline, holdout sets, test predictions. |
 | `processed/digital_kavach.db` | Generated SQLite database (rebuild with `scripts/update_intelligence.py`). |
-| `synthetic/*.csv` | Clearly-labelled synthetic en/hi/mr messages and hard negatives. |
+| `synthetic/*.csv` | Clearly-labelled synthetic en/hi/mr/hi-en messages, including 60 financial hard negatives. |
 | `reports/*.json` | Machine-readable execution results. |
 
 ## Dataset quality audit
 
-Run `python scripts/audit_datasets.py` to audit committed synthetic message CSVs and available processed URL/message training CSVs. The command reports row counts, label/language balance, pattern-family sizes, missing/invalid labels, exact duplicate rows, conflicting exact-text labels, exact train/holdout overlap, and the source registry's licence/usage metadata. It writes `data/reports/dataset_audit.json`. A clean audit is not proof of representative data: the Indian-language corpus is synthetic, and semantic/paraphrase leakage requires separate review.
+Run `python scripts/audit_datasets.py` to audit committed synthetic message CSVs and available processed URL/message training CSVs. The command reports row counts, label/language balance, pattern-family sizes, missing/invalid labels, exact duplicate rows, conflicting exact-text labels, exact train/holdout overlap, and the source registry's licence/usage metadata. It writes `data/reports/dataset_audit.json`. A clean audit is not proof of representative data: the Indian-language corpus and financial hard negatives are synthetic, and semantic/paraphrase leakage requires separate review. URL training uses disjoint Tranco train/validation/holdout controls to expose false positives on popular-looking domains; Tranco is not a verified safe list.
 
 ## Regenerable files
 
