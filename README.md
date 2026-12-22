@@ -104,6 +104,24 @@ See [System documentation](docs/SYSTEM_DOCUMENTATION.md) for architecture, limit
 ## Emergency reporting in India
 If money has been lost to cyber fraud, contact your bank immediately and call **1930**. You can also report at [https://cybercrime.gov.in](https://cybercrime.gov.in).
 
+## Prediction-log retention
+
+Prediction logs contain verdicts, scores, evidence summaries and model versions, not raw submitted messages or URLs. They are stored locally in SQLite. Retention is **operator-controlled** and no rows are deleted automatically.
+
+Preview records older than 90 days:
+
+```powershell
+python scripts/prune_prediction_logs.py --older-than-days 90
+```
+
+Delete the previewed expired records only after reviewing the count:
+
+```powershell
+python scripts/prune_prediction_logs.py --older-than-days 90 --apply
+```
+
+Choose a retention period that meets your legal, operational and incident-response requirements. Back up the database before destructive maintenance.
+
 ## Security and responsible use
 - Never use Digital Kavach as the sole basis for financial or law-enforcement decisions.
 - Treat submitted message text, URLs and QR payloads as untrusted input.
