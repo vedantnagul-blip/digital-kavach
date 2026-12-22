@@ -424,6 +424,7 @@ def train_message_models() -> dict:
                 message_model_path),
             "training_rows": int(len(fit_indices)), "validation_rows": int(len(va)),
             "test_rows": int(len(te)), "holdout_rows": int(len(Xh)),
+            "holdout_rows_removed_overlap": holdout_overlap_removed,
             "split": split_meta,
             "sources": {"real_english_sms": int(len(sms)), "synthetic_indian": int(len(ind))},
             "selected_metrics": best, "holdout_by_language": holdout_by_language,
@@ -437,6 +438,7 @@ def train_message_models() -> dict:
            "rows": int(len(df)), "dedup": st.as_dict(), "split": split_meta,
            "train_rows": int(len(tr)), "validation_rows": int(len(va)),
            "test_rows": int(len(te)), "holdout_rows": int(len(Xh)),
+           "holdout_rows_removed_overlap": holdout_overlap_removed,
            "comparison": results, "selected": best, "holdout_by_language": holdout_by_language,
            "holdout_evaluation_status": ("available_after_overlap_filtering" if len(Xh)
                                          else "unavailable_after_leakage_filtering"),
