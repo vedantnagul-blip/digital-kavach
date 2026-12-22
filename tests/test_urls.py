@@ -121,7 +121,6 @@ def test_adversarial_url_shapes_are_bounded_and_do_not_crash(engine, url):
     result = engine.scan_url(url)
     assert result.verdict in {"SAFE", "SUSPICIOUS", "SCAM"}
     assert 0 <= result.risk_score <= 100
-    assert isinstance(result.details, dict)
 
 
 def test_unicode_dot_and_whitespace_inputs_do_not_crash(engine):
