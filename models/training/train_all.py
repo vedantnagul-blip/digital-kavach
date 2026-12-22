@@ -101,6 +101,38 @@ def _phishing_flag_rate(predictions: np.ndarray) -> float:
     return float((values == 1).mean())
 
 
+def _select_url_candidate(results: list[dict]) -> dict:
+    """Prefer strong validation F1 only when URL and Tranco-control FPR pass."""
+    eligible = [
+        row for row in results
+        if row["validation_false_positive_rate"] <= 0.05
+        and row["validation_tranco_control_flag_rate"] <= 0.10
+    ]
+    if eligible:
+        return max(eligible, key=lambda row: (
+            row["validation_f1"],
+            -row["validation_false_positive_rate"],
+            -row["validation_tranco_control_flag_rate"],
+        ))
+    # Do not hide a failed guardrail: choose the least over-flagging candidate
+    # and preserve the failed rate in the report for review.
+    return min(results, key=lambda row: (
+        row["validation_tranco_control_flag_rate"],
+        row["validation_false_positive_rate"],
+        -row["validation_f1"],
+    ))
+
+
+def _positive_scores(model, X: np.ndarray) -> np.ndarray:
+    """Return continuous positive-class scores for PR-AUC evaluation."""
+    if hasattr(model, "predict_proba"):
+        probabilities = np.asarray(model.predict_proba(X), dtype=float)
+        return probabilities[:, 1]
+    if hasattr(model, "decision_function"):
+        return np.asarray(model.decision_function(X), dtype=float).reshape(-1)
+    return np.asarray(model.predict(X), dtype=float).reshape(-1)
+
+
 def _size_bytes(model) -> int:
     p = MODELS / ".size_probe.joblib"
     joblib.dump(model, p, compress=3)
@@ -132,9 +164,14 @@ def train_url_models() -> dict:
     y = df["label"].to_numpy(dtype=int)
     groups = df["domain_group"].astype(str).to_numpy()
     tr, va, te = _grouped_url_splits(y, groups)
-    log.info("URL split: train=%d validation=%d test=%d groups=%d/%d/%d",
+    tranco_validation = pd.read_csv(PROC / "tranco_validation_domains.csv", encoding="utf-8")
+    validation_control_urls = [f"https://{domain}/" for domain in tranco_validation["domain"].astype(str)]
+    X_tranco_validation = _url_feature_matrix(
+        validation_control_urls, PROC / "tranco_validation_features.npz"
+    )
+    log.info("URL split: train=%d validation=%d test=%d groups=%d/%d/%d; Tranco validation controls=%d",
              len(tr), len(va), len(te), len(set(groups[tr])),
-             len(set(groups[va])), len(set(groups[te])))
+             len(set(groups[va])), len(set(groups[te])), len(X_tranco_validation))
 
     candidates = {
         "logistic_regression": make_pipeline(StandardScaler(),
@@ -159,8 +196,10 @@ def train_url_models() -> dict:
         t1 = time.perf_counter()
         val_pred = model.predict(X[va])
         infer_ms = (time.perf_counter() - t1) / max(len(va), 1) * 1000
-        val_metrics = compute_metrics(y[va], val_pred)
+        val_metrics = compute_metrics(y[va], val_pred, y_score=_positive_scores(model, X[va]))
+        tranco_validation_flag_rate = _phishing_flag_rate(model.predict(X_tranco_validation))
         row = {"model": name, **{f"validation_{k}": v for k, v in val_metrics.items()},
+               "validation_tranco_control_flag_rate": round(tranco_validation_flag_rate, 4),
                "training_seconds": round(train_s, 2),
                "inference_ms_per_1000": round(infer_ms * 1000, 2),
                "model_size_bytes": _size_bytes(model)}
@@ -171,17 +210,15 @@ def train_url_models() -> dict:
                  val_metrics["false_negative_rate"], train_s)
 
     # Candidate selection uses validation only; the test set is touched once below.
-    eligible = [r for r in results if r["validation_false_positive_rate"] <= 0.05] or results
-    selected = max(eligible, key=lambda r: (r["validation_f1"],
-                                            -r["validation_false_positive_rate"],
-                                            -r["validation_false_negative_rate"]))
+    selected = _select_url_candidate(results)
     name = selected["model"]
     model = candidates[name]
     fit_indices = np.concatenate([tr, va])
     model.fit(X[fit_indices], y[fit_indices])
     test_pred = model.predict(X[te])
-    test_metrics = compute_metrics(y[te], test_pred)
+    test_metrics = compute_metrics(y[te], test_pred, y_score=_positive_scores(model, X[te]))
     best = {**selected, **{f"test_{k}": v for k, v in test_metrics.items()}}
+    tranco = pd.read_csv(PROC / "tranco_holdout_domains.csv", encoding="utf-8")
     url_model_path = MODELS / "url_model.joblib"
     joblib.dump(model, url_model_path, compress=3)
     meta = {"name": "url_model",
@@ -189,7 +226,7 @@ def train_url_models() -> dict:
             "feature_set": ML_FEATURES, "n_features": len(ML_FEATURES),
             "training_rows": int(len(fit_indices)), "validation_rows": int(len(va)),
             "test_rows": int(len(te)),
-            "split": "GroupShuffleSplit by registered domain: 20% test groups, then 25% of remaining groups for validation; seed=42",
+            "split": "GroupShuffleSplit by registered domain: 20% test groups, then 25% of remaining groups for validation; seed=42; disjoint Tranco 60/20/20 train/validation/holdout controls",
             "train_groups": int(len(set(groups[tr]))),
             "validation_groups": int(len(set(groups[va]))),
             "test_groups": int(len(set(groups[te]))), "group_overlap": False,
@@ -197,9 +234,12 @@ def train_url_models() -> dict:
                                  "excluded all HTML/page-derived PhiUSIIL columns",
                                  "deduplicated URLs", "dropped domains with conflicting labels",
                                  "grouped train/validation/test by registered domain",
-                                 "candidate selection uses validation only; test is evaluation-only"],
+                                 "Tranco training, validation and untouched holdout controls are domain-disjoint",
+                                 "candidate selection uses URL validation and separate Tranco validation controls; test is evaluation-only"],
             "selected_metrics": best, "trained_at": utcnow(),
-            "note": "Trained on historical PhiUSIIL URLs. Model output is a signal, not proof of fraud."}
+            "tranco_validation_control_rows": int(len(tranco_validation)),
+            "tranco_holdout_control_rows": int(len(tranco)),
+            "note": "Trained on historical PhiUSIIL URLs plus Tranco popularity controls. Tranco is not verified safe ground truth; model output is a signal, not proof of fraud."}
     (MODELS / "url_model.metadata.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
 
     te_df = df.iloc[te][["url", "label", "domain_group"]].copy()
@@ -220,25 +260,31 @@ def train_url_models() -> dict:
     external["recent_phishtank_from"] = str(sample["submission_time"].min())
     external["recent_phishtank_to"] = str(sample["submission_time"].max())
     external["recent_phishtank_label_note"] = "Verified PhishTank rows are phishing positives; flag rate is a recall-like diagnostic, not a full benchmark."
-    tranco = pd.read_csv(PROC / "tranco_domains.csv", encoding="utf-8")
     legit = tranco.sample(min(4000, len(tranco)), random_state=SEED)["domain"].tolist()
     Xl = np.asarray([[extract_url_features("https://" + d + "/")[k] for k in ML_FEATURES]
                      for d in legit], dtype=np.float32)
     pred_l = model.predict(Xl)
+    tranco_holdout_flag_rate = _phishing_flag_rate(pred_l)
     external["tranco_control_sample"] = int(len(legit))
-    external["tranco_control_phishing_flag_rate"] = round(_phishing_flag_rate(pred_l), 4)
-    external["limitation"] = ("Tranco popularity is not proof of safety; this flag rate is an "
-                              "indicative false-positive check (internal label 1 is phishing), not a ground-truth FPR.")
+    external["tranco_control_phishing_flag_rate"] = round(tranco_holdout_flag_rate, 4)
+    external["tranco_control_guardrail_passed"] = bool(tranco_holdout_flag_rate <= 0.10)
+    external["limitation"] = ("Tranco popularity is not proof of safety. The held-out popularity list is a separate "
+                              "false-positive control, not a verified benign ground-truth benchmark.")
+    best["tranco_holdout_control_flag_rate"] = round(tranco_holdout_flag_rate, 4)
+    best["tranco_holdout_control_guardrail_passed"] = bool(tranco_holdout_flag_rate <= 0.10)
 
     out = {"task": "url_phishing_detection", "trained_at": utcnow(),
-           "dataset": "PhiUSIIL (UCI 967), CC BY 4.0",
+           "dataset": "PhiUSIIL (UCI 967), CC BY 4.0 + disjoint Tranco popularity controls (not verified safe)",
            "rows": int(len(df)), "train_rows": int(len(tr)), "validation_rows": int(len(va)),
            "test_rows": int(len(te)), "split": meta["split"], "comparison": results,
            "selected": best, "external_temporal_evaluation": external,
            "caveats": ["No timestamp in PhiUSIIL -> time-separated split impossible on that dataset",
                        "Grouped domain split reduces but does not eliminate all leakage",
                        "Candidate selection uses validation only; test is evaluation-only",
-                       "Real-world class balance differs from this dataset (42% phishing here)"]}
+                       "Real-world class balance differs from this dataset",
+                       "Tranco popularity controls are weak benign-looking examples, not verified safe ground truth",
+                       "Tranco validation and untouched holdout domains are disjoint from training domains",
+                       "A Tranco holdout flag rate above 10% fails the false-positive control guardrail"]}
     (DATA_REPORTS / "url_model_comparison.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
     return out
 
@@ -254,14 +300,20 @@ def _message_group_keys(frame: pd.DataFrame) -> np.ndarray:
             template_id = row.get("template_id")
             source = str(row.get("source", "synthetic")).strip().lower()
             if template_id is not None and not pd.isna(template_id) and str(template_id).strip():
-                # Template IDs identify the underlying message family even when
-                # generated examples have different amounts, URLs or wording.
+                # Explicit template IDs identify generated message families.
                 groups.append(f"synthetic:{source}:template:{str(template_id).strip().lower()}")
             else:
-                # Older processed datasets may not carry template_id. Fall back
-                # to exact normalized text rather than grouping every message
-                # in a language/category into one oversized group.
-                groups.append(f"synthetic:{source}:text:{dedup_key_message(str(row.get('text', '')))}")
+                # The committed Indian corpus predates template_id and carries
+                # pattern_id instead. Group all language/wording variants of a
+                # scam pattern together so near-duplicate templates cannot
+                # leak across train, validation and test partitions.
+                pattern_id = row.get("pattern_id")
+                if pattern_id is not None and not pd.isna(pattern_id) and str(pattern_id).strip():
+                    groups.append(f"synthetic:{source}:pattern:{str(pattern_id).strip().lower()}")
+                else:
+                    # Legitimate examples without a family identifier use an
+                    # exact normalized-text fallback.
+                    groups.append(f"synthetic:{source}:text:{dedup_key_message(str(row.get('text', '')))}")
         else:
             groups.append(f"real:{dedup_key_message(str(row.get('text', '')))}")
     return np.asarray(groups, dtype=object)
@@ -292,9 +344,47 @@ def _select_message_candidate(results: list[dict]) -> dict:
                                         -r["validation_false_negative_rate"]))
 
 
+def _filter_message_holdout_overlap(train_frame: pd.DataFrame, holdout_frame: pd.DataFrame) -> tuple[pd.DataFrame, int]:
+    """Remove exact-text and identifiable synthetic-family overlap from holdout."""
+    from datasets.preprocessing import dedup_key_message
+
+    if holdout_frame.empty:
+        return holdout_frame.copy(), 0
+    if "text" not in train_frame.columns or "text" not in holdout_frame.columns:
+        raise ValueError("Training and holdout message frames must contain a text column")
+
+    train_texts = {
+        dedup_key_message(str(value))
+        for value in train_frame["text"].fillna("").tolist()
+        if dedup_key_message(str(value))
+    }
+    overlap = holdout_frame["text"].fillna("").map(
+        lambda value: bool(dedup_key_message(str(value))) and
+        dedup_key_message(str(value)) in train_texts
+    )
+
+    # If both datasets expose a family identifier, remove any family already
+    # represented in training, even when its wording differs.
+    if "pattern_id" in train_frame.columns and "pattern_id" in holdout_frame.columns:
+        train_families = {
+            str(value).strip().casefold()
+            for value in train_frame["pattern_id"].dropna().tolist()
+            if str(value).strip()
+        }
+        family_overlap = holdout_frame["pattern_id"].fillna("").map(
+            lambda value: bool(str(value).strip()) and str(value).strip().casefold() in train_families
+        )
+        overlap = overlap | family_overlap
+
+    removed = int(overlap.sum())
+    return holdout_frame.loc[~overlap].copy().reset_index(drop=True), removed
+
+
 def train_message_models() -> dict:
     sms = pd.read_csv(PROC / "sms_messages.csv", encoding="utf-8")
-    sms = sms[["text", "label"]].copy()
+    sms = sms[[column for column in ("text", "label", "language") if column in sms.columns]].copy()
+    if "language" not in sms.columns:
+        sms["language"] = "en"
     sms["source"] = "UCI SMS Spam Collection (real, English, ~2011)"
     sms["origin"] = "real"
     ind = pd.read_csv(PROC / "indian_messages.csv", encoding="utf-8")
@@ -314,6 +404,7 @@ def train_message_models() -> dict:
     tr, va, te = _grouped_message_splits(y, groups)
 
     hold = pd.read_csv(PROC / "holdout_eval.csv", encoding="utf-8")
+    hold, holdout_overlap_removed = _filter_message_holdout_overlap(df, hold)
     Xh, yh = hold["text"].astype(str).to_numpy(), hold["label_bin"].to_numpy(dtype=int)
 
     candidates = {
@@ -335,7 +426,7 @@ def train_message_models() -> dict:
         t1 = time.perf_counter()
         val_pred = model.predict(X[va])
         infer_ms = (time.perf_counter() - t1) / max(len(va), 1) * 1000
-        val_m = compute_metrics(y[va], val_pred)
+        val_m = compute_metrics(y[va], val_pred, y_score=_positive_scores(model, X[va]))
         row = {"model": name, **{f"validation_{k}": v for k, v in val_m.items()},
                "training_seconds": round(train_s, 2),
                "inference_ms_per_1000": round(infer_ms * 1000, 2),
@@ -352,16 +443,28 @@ def train_message_models() -> dict:
     fit_indices = np.concatenate([tr, va])
     final_model.fit(X[fit_indices], y[fit_indices])
     test_pred = final_model.predict(X[te])
-    test_metrics = compute_metrics(y[te], test_pred)
+    test_scores = _positive_scores(final_model, X[te])
+    test_metrics = compute_metrics(y[te], test_pred, y_score=test_scores)
+    test_by_language = {}
+    test_frame = df.iloc[te].copy()
+    test_frame["_prediction"] = test_pred
+    test_frame["_score"] = test_scores
+    for language, part in test_frame.groupby("language"):
+        test_by_language[str(language)] = compute_metrics(
+            part["label"].to_numpy(dtype=int), part["_prediction"].to_numpy(dtype=int),
+            y_score=part["_score"].to_numpy(dtype=float))
     hold_metrics = {}
     holdout_by_language = {}
     if len(Xh):
         hold_pred = final_model.predict(Xh)
-        hold_metrics = compute_metrics(yh, hold_pred)
+        hold_scores = _positive_scores(final_model, Xh)
+        hold_metrics = compute_metrics(yh, hold_pred, y_score=hold_scores)
         if "language" in hold.columns:
-            for language, part in hold.assign(_pred=hold_pred).groupby("language"):
+            hold_scored = hold.assign(_pred=hold_pred, _score=hold_scores)
+            for language, part in hold_scored.groupby("language"):
                 holdout_by_language[str(language)] = compute_metrics(
-                    part["label_bin"].to_numpy(dtype=int), part["_pred"].to_numpy(dtype=int))
+                    part["label_bin"].to_numpy(dtype=int), part["_pred"].to_numpy(dtype=int),
+                    y_score=part["_score"].to_numpy(dtype=float))
 
     best = {**best, **{f"test_{k}": v for k, v in test_metrics.items()},
             **{f"holdout_{k}": v for k, v in hold_metrics.items()}}
@@ -369,7 +472,7 @@ def train_message_models() -> dict:
     joblib.dump(final_model, message_model_path, compress=3)
     split_meta = {
         "strategy": "StratifiedGroupKFold: 20% test groups, then 25% of remaining groups for validation",
-        "grouping": "synthetic rows grouped by source+template_id when available (normalized text fallback); real UCI SMS rows isolated by normalized text",
+        "grouping": "synthetic rows grouped by source+template_id, then source+pattern_id, then normalized text; real UCI SMS rows grouped by normalized text",
         "train_rows": int(len(tr)), "validation_rows": int(len(va)), "test_rows": int(len(te)),
         "train_groups": int(len(set(groups[tr]))), "validation_groups": int(len(set(groups[va]))),
         "test_groups": int(len(set(groups[te]))),
@@ -381,9 +484,11 @@ def train_message_models() -> dict:
                 message_model_path),
             "training_rows": int(len(fit_indices)), "validation_rows": int(len(va)),
             "test_rows": int(len(te)), "holdout_rows": int(len(Xh)),
+            "holdout_rows_removed_overlap": holdout_overlap_removed,
             "split": split_meta,
             "sources": {"real_english_sms": int(len(sms)), "synthetic_indian": int(len(ind))},
-            "selected_metrics": best, "holdout_by_language": holdout_by_language,
+            "selected_metrics": best, "test_by_language": test_by_language,
+            "holdout_by_language": holdout_by_language,
             "holdout_evaluation_status": ("available_after_overlap_filtering" if len(Xh)
                                           else "unavailable_after_leakage_filtering"),
             "trained_at": utcnow(),
@@ -394,14 +499,16 @@ def train_message_models() -> dict:
            "rows": int(len(df)), "dedup": st.as_dict(), "split": split_meta,
            "train_rows": int(len(tr)), "validation_rows": int(len(va)),
            "test_rows": int(len(te)), "holdout_rows": int(len(Xh)),
-           "comparison": results, "selected": best, "holdout_by_language": holdout_by_language,
+           "holdout_rows_removed_overlap": holdout_overlap_removed,
+           "comparison": results, "selected": best, "test_by_language": test_by_language,
+           "holdout_by_language": holdout_by_language,
            "holdout_evaluation_status": ("available_after_overlap_filtering" if len(Xh)
                                          else "unavailable_after_leakage_filtering"),
            "caveats": ["UCI SMS corpus is English, ~2011 and not scam-specific",
-                       "Synthetic Indian template families are grouped by template_id when available; legacy rows use normalized-text fallback",
+                       "Synthetic Indian template families are grouped by template_id, then pattern_id, then normalized-text fallback",
                        "Model selection uses validation data only; test and holdout are not used for selection",
                        "Holdout is synthetic and cannot estimate deployed performance",
-                       "Holdout rows sharing training template families or exact messages are removed; metrics are omitted if none remain",
+                       "Holdout rows sharing exact training messages or identifiable synthetic pattern families are removed; metrics are omitted if none remain",
                        "Independent, human-labelled Indian-language traffic is required before production claims"]}
     (DATA_REPORTS / "message_model_comparison.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
     return out
@@ -460,7 +567,8 @@ def train_brand_model() -> dict:
     t1 = time.perf_counter()
     pred = model.predict([X[i] for i in test_idx])
     infer_ms = (time.perf_counter() - t1) / max(len(test_idx), 1) * 1000
-    metrics = compute_metrics(y[test_idx], pred)
+    test_scores = _positive_scores(model, [X[i] for i in test_idx])
+    metrics = compute_metrics(y[test_idx], pred, y_score=test_scores)
     brand_model_path = MODELS / "brand_model.joblib"
     joblib.dump(model, brand_model_path, compress=3)
     meta = {"name": "brand_model",

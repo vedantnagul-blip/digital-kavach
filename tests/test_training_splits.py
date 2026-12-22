@@ -1,8 +1,9 @@
-"""Leakage-control tests for message-model training splits."""
+"""Leakage-control tests for message and URL model training splits."""
 import numpy as np
 import pandas as pd
 
 from models.training.train_all import (
+    _filter_message_holdout_overlap,
     _grouped_message_splits,
     _grouped_url_splits,
     _message_group_keys,
@@ -26,6 +27,24 @@ def test_synthetic_message_variants_are_grouped_by_template_id():
     assert groups[0] == groups[1]
     assert groups[0] != groups[2]
     assert groups[3].startswith("real:")
+
+
+def test_synthetic_rows_without_template_id_group_by_pattern_id():
+    frame = pd.DataFrame([
+        {"text": "KYC link scam English", "origin": "synthetic", "source": "generated",
+         "pattern_id": "IN-KYC-001"},
+        {"text": "केवाईसी लिंक स्कैम हिंदी", "origin": "synthetic", "source": "generated",
+         "pattern_id": "IN-KYC-001"},
+        {"text": "UPI collect request scam", "origin": "synthetic", "source": "generated",
+         "pattern_id": "IN-UPI-001"},
+        {"text": "Unique legitimate message", "origin": "synthetic", "source": "generated",
+         "pattern_id": ""},
+    ])
+    groups = _message_group_keys(frame)
+
+    assert groups[0] == groups[1]
+    assert groups[0] != groups[2]
+    assert groups[2] != groups[3]
 
 
 def test_synthetic_rows_without_template_id_use_normalized_text_fallback():
@@ -68,13 +87,12 @@ def test_grouped_message_split_has_no_group_leakage():
     assert set(y[test]) == {0, 1}
 
 
-
 def test_grouped_url_split_keeps_domains_disjoint_and_labels_present():
     labels = []
     groups = []
     for label, prefix in ((0, "legit"), (1, "phish")):
         for i in range(30):
-            for variant in range(2):
+            for _ in range(2):
                 labels.append(label)
                 groups.append(f"{prefix}-domain-{i}")
     y = np.asarray(labels, dtype=int)
@@ -88,7 +106,6 @@ def test_grouped_url_split_keeps_domains_disjoint_and_labels_present():
     assert set(y[train]) == {0, 1}
     assert set(y[validation]) == {0, 1}
     assert set(y[test]) == {0, 1}
-
 
 
 def test_message_model_selection_prefers_f1_within_validation_fpr_guardrail():
@@ -130,3 +147,46 @@ def test_url_feature_cache_rebuilds_when_url_input_changes(tmp_path, monkeypatch
 
     assert first.shape == second.shape == (1, len(training.ML_FEATURES))
     assert not np.array_equal(first, second)
+
+
+def test_message_holdout_removes_exact_text_and_known_pattern_overlap():
+    train = pd.DataFrame([
+        {"text": "KYC message from training", "pattern_id": "IN-KYC-001"},
+        {"text": "Another training message", "pattern_id": "IN-UPI-001"},
+    ])
+    holdout = pd.DataFrame([
+        {"text": "  KYC   message from training ", "pattern_id": ""},
+        {"text": "New wording for known family", "pattern_id": "IN-UPI-001"},
+        {"text": "Independent unseen message", "pattern_id": ""},
+    ])
+
+    filtered, removed = _filter_message_holdout_overlap(train, holdout)
+
+    assert removed == 2
+    assert filtered["text"].tolist() == ["Independent unseen message"]
+
+
+def test_url_candidate_selection_obeys_tranco_false_positive_guardrail():
+    from models.training.train_all import _select_url_candidate
+
+    candidates = [
+        {"model": "high_f1_but_overflags", "validation_f1": 0.99,
+         "validation_false_positive_rate": 0.01, "validation_tranco_control_flag_rate": 0.80},
+        {"model": "lower_f1_balanced", "validation_f1": 0.91,
+         "validation_false_positive_rate": 0.03, "validation_tranco_control_flag_rate": 0.04},
+    ]
+
+    assert _select_url_candidate(candidates)["model"] == "lower_f1_balanced"
+
+
+def test_url_candidate_selection_reports_best_control_when_guardrail_unmet():
+    from models.training.train_all import _select_url_candidate
+
+    candidates = [
+        {"model": "higher_f1", "validation_f1": 0.99,
+         "validation_false_positive_rate": 0.01, "validation_tranco_control_flag_rate": 0.70},
+        {"model": "lower_control_flag_rate", "validation_f1": 0.80,
+         "validation_false_positive_rate": 0.04, "validation_tranco_control_flag_rate": 0.25},
+    ]
+
+    assert _select_url_candidate(candidates)["model"] == "lower_control_flag_rate"

@@ -100,3 +100,8 @@ def test_userinfo_url_cannot_be_classified_safe(engine):
     r = engine.scan_url("https://trusted.example@attacker.example/login")
     assert r.verdict == "SUSPICIOUS"
     assert any(i["id"] == "at_symbol_in_url" for i in r.matched_indicators)
+
+
+def test_cyrillic_paypal_homoglyph_url_is_not_safe(engine):
+    result = engine.scan_url("https://раураl.example/login")
+    assert result.verdict != "SAFE"

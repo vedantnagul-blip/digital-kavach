@@ -129,6 +129,16 @@ def validate_update_sources() -> tuple[bool, list[str], dict]:
     return (not errors), errors, info
 
 
+def _read_optional_feed_csv(path: Path, **kwargs) -> pd.DataFrame:
+    """Read an optional feed snapshot; empty/header-only feeds are valid no-data states."""
+    if not path.exists() or not path.read_bytes().strip():
+        return pd.DataFrame()
+    try:
+        return pd.read_csv(path, **kwargs)
+    except pd.errors.EmptyDataError:
+        return pd.DataFrame()
+
+
 def insert_rows(con: sqlite3.Connection, table: str, rows: list[dict]) -> int:
     if not rows:
         return 0
@@ -204,7 +214,7 @@ def build_staging(version: str) -> dict[str, int]:
 
         op_path = PROC / "openphish_suspicious.csv"
         if op_path.exists() and op_path.stat().st_size:
-            op = pd.read_csv(op_path, encoding="utf-8", dtype=str).fillna("")
+            op = _read_optional_feed_csv(op_path, encoding="utf-8", dtype=str).fillna("")
             op_feed = [{
                 "url": r.get("url", ""), "domain": r.get("domain", ""),
                 "category": "suspicious_unverified",
@@ -217,7 +227,7 @@ def build_staging(version: str) -> dict[str, int]:
         urlhaus_path = DATA / "raw" / "urlhaus_recent.csv"
         malware_rows = []
         if urlhaus_path.exists() and urlhaus_path.stat().st_size:
-            uh = pd.read_csv(urlhaus_path, comment="#", dtype=str).fillna("")
+            uh = _read_optional_feed_csv(urlhaus_path, comment="#", dtype=str).fillna("")
             uh_feed = [{
                 "url": r.get("url", ""), "domain": r.get("host", r.get("domain", "")),
                 "category": "malware_urls", "verification_status": "feed_reported",
@@ -282,14 +292,26 @@ def build_staging(version: str) -> dict[str, int]:
              "confidence": 0.5, "verification_status": "synthetic", "version": version}
             for r in msgs.to_dict("records")])
         ud = pd.read_csv(PROC / "url_dataset.csv", encoding="utf-8",
-                         usecols=["url", "label", "domain_group"]).head(5000)
-        counts["dataset_records"] = insert_rows(con, "dataset_records", [
-            {"id": stable_id("dr", f"phiusiil-{i}-{r.url}"), "dataset_id": "phiusiil",
-             "record_type": "url", "content": r.url, "normalized_content": normalize_url(r.url),
-             "label": str(r.label), "split": "unassigned", "origin": "real",
-             "source": "PhiUSIIL (UCI 967)", "confidence": 0.9,
-             "verification_status": "labelled_dataset", "version": version}
-            for i, r in enumerate(ud.itertuples(index=False))])
+                         usecols=["url", "label", "domain_group", "source", "origin"])
+        phi_rows = ud[~ud["source"].astype(str).str.startswith("Tranco")].head(2500)
+        tranco_rows = ud[ud["source"].astype(str).str.startswith("Tranco")].head(2500)
+        ud_sample = pd.concat([phi_rows, tranco_rows], ignore_index=True)
+        dataset_records = []
+        for i, r in enumerate(ud_sample.itertuples(index=False)):
+            is_tranco = str(r.source).startswith("Tranco")
+            dataset_records.append({
+                "id": stable_id("dr", f"{'tranco' if is_tranco else 'phiusiil'}-{i}-{r.url}"),
+                "dataset_id": "tranco" if is_tranco else "phiusiil",
+                "record_type": "url", "content": r.url,
+                "normalized_content": normalize_url(r.url),
+                "label": str(r.label), "split": "unassigned",
+                "origin": str(r.origin), "source": str(r.source),
+                "confidence": 0.3 if is_tranco else 0.9,
+                "verification_status": ("popularity_control_not_verified_safe" if is_tranco
+                                        else "labelled_dataset"),
+                "version": version,
+            })
+        counts["dataset_records"] = insert_rows(con, "dataset_records", dataset_records)
         mv = []
         for name in ("url_model", "message_model", "brand_model"):
             mp = MODELS / f"{name}.metadata.json"

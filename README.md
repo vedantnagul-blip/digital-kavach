@@ -60,7 +60,7 @@ Each scan prints a JSON report containing the verdict, risk score, confidence, m
 ```bash
 pytest -q
 ```
-The repository includes unit and end-to-end evaluation cases. The latest Phase 3 GitHub Actions run passed on Windows and Ubuntu with Python 3.11 and 3.12: **150 passed, 10 skipped, 0 failed in each environment**. The skipped tests require local model/data/database artifacts that are not included in a clean checkout. See [the Phase 3 CI run](https://github.com/vedantnagul-blip/digital-kavach/actions/runs/51111613770).
+The repository includes unit and end-to-end evaluation cases. The latest Phase 6 GitHub Actions run passed on Windows and Ubuntu with Python 3.11 and 3.12: **203 passed, 10 skipped, 0 failed in each environment**. See [the latest Phase 6 CI run](https://github.com/vedantnagul-blip/digital-kavach/actions/runs/51140801716). The training workflow also ran the complete regression suite: **213 passed**.
 
 ## Training and data
 ```bash
@@ -73,7 +73,30 @@ python main.py report
 ```
 Review source terms and dataset licences before collecting, training on, or redistributing data. Public accessibility does not automatically grant commercial-use or redistribution rights.
 
+### Train from GitHub Actions (no local clone required)
+1. Open the repository's **Actions** tab.
+2. Select **Train offline Digital Kavach models**.
+3. Select **Run workflow**, choose `all` (or one model), and run it.
+4. When it completes, download the `digital-kavach-models-*` artifact. It contains the trained model files, metadata and evaluation reports; raw source archives are not uploaded.
+
+This workflow uses the project's local scikit-learn/LightGBM training code, not a paid AI API. It downloads public datasets and runs training on a temporary GitHub-hosted runner. Artifacts are retained for 14 days. Check the run's collection and audit output before trusting any model metrics.
+
 Synthetic examples are useful for development and hard-negative tests, but are not representative evidence of real-world scam prevalence. Never present synthetic-only metrics as deployed real-world accuracy. Review model metadata and reports alongside every metric.
+
+### Phase 6 fresh training snapshot
+The latest successful GitHub-hosted run trained URL, message and brand models, built the SQLite intelligence database, and uploaded model/report artifacts: [training run](https://github.com/vedantnagul-blip/digital-kavach/actions/runs/51140788892).
+
+| Model | Selected model | Test F1 | Test PR-AUC | Test FPR |
+|---|---|---:|---:|---:|
+| URL | LightGBM | 0.9832 | 0.9973 | 0.0016 |
+| Message | Character TF-IDF + logistic regression | 0.9651 | 0.9882 | 0.0065 |
+| Brand | Character TF-IDF + logistic regression | 1.0000 | 1.0000 | 0.0000 |
+
+The URL model's held-out Tranco control flag rate was 0.0010; a separate 4,000-row recent PhishTank phishing sample had a 0.9245 flag-rate estimate. These are dataset diagnostics, not guarantees of deployed accuracy. Tranco popularity does not prove a domain is safe.
+
+The message test split contains 1,079 rows. The 22-row synthetic holdout F1 was 0.8000 with a 0.2857 false-positive rate, so message holdout performance still needs improvement and independent human-labelled traffic. Hinglish test coverage is only six rows. Brand positives are synthetic lookalikes; the perfect brand score is not a real-world benchmark.
+
+The staged SQLite database update succeeded with 40,662 phishing URLs, 40,660 threat indicators, 20 scam patterns, 232 synthetic message records, 5,000 dataset records and 3 model-version records. No malware URL rows were ingested in this run.
 
 ## Project documentation
 See [System documentation](docs/SYSTEM_DOCUMENTATION.md) for architecture, limitations, safe operating assumptions and the production-readiness roadmap.

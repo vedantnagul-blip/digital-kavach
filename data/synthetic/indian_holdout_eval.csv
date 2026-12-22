@@ -13,3 +13,11 @@ Urgent: your office meeting starts in 10 minutes. Please join.,safe,en,holdout,,
 "ग्राहक सेवा: आपका ₹499 का रिफंड संसाधित हो गया है, किसी कार्रवाई की आवश्यकता नहीं।",safe,hi,holdout,,synthetic
 तुमचा ओटीपी 771204 आहे. हा कोड कोणालाही देऊ नका.,safe,mr,holdout,,synthetic
 "ग्राहक सेवा: तुमचा ₹499 चा रिफंड प्रक्रिया झाला आहे, कोणतीही कारवाई नको.",safe,mr,holdout,,synthetic
+"Aapka mobile recharge fail ho gaya hai. Refund lene ke liye UPI PIN enter karo aur request approve karo.","scam","hi-en","holdout","","synthetic"
+"Parcel aapke address par nahi pahucha. Re-delivery ke liye 25 rupaye pay karo aur card OTP submit karo.","scam","hi-en","holdout","","synthetic"
+"Part-time job ke liye selection ho gaya. ID verification ke naam par refundable deposit transfer karo.","scam","hi-en","holdout","","synthetic"
+"Electricity connection aaj cut hoga. Bill clear karne ke liye link open karke payment details verify karo.","scam","hi-en","holdout","","synthetic"
+"Aapka monthly mobile bill paid hai. Receipt official app me available hai.","safe","hi-en","holdout","","synthetic"
+"UPI payment successful hai. Rs 320 ka transaction history app me check kar lo.","safe","hi-en","holdout","","synthetic"
+"Bank branch appointment kal 11 baje confirm hai. Original ID saath lana.","safe","hi-en","holdout","","synthetic"
+"Aapka refund original payment method me credit ho gaya hai. Koi action required nahi hai.","safe","hi-en","holdout","","synthetic"

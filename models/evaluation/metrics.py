@@ -9,16 +9,16 @@ os.environ.setdefault("MPLCONFIGDIR", str(Path(tempfile.gettempdir()) / "digital
 from typing import Any
 
 import numpy as np
-from sklearn.metrics import (accuracy_score, confusion_matrix, f1_score,
+from sklearn.metrics import (accuracy_score, average_precision_score, confusion_matrix, f1_score,
                              precision_score, recall_score)
 
 
-def compute_metrics(y_true: Any, y_pred: Any) -> dict[str, Any]:
+def compute_metrics(y_true: Any, y_pred: Any, y_score: Any | None = None) -> dict[str, Any]:
     y_true, y_pred = np.asarray(y_true), np.asarray(y_pred)
     cm = confusion_matrix(y_true, y_pred, labels=[0, 1])
     tn, fp, fn, tp = (int(x) for x in cm.ravel())
     denom_neg, denom_pos = tn + fp, tp + fn
-    return {
+    metrics = {
         "accuracy": round(float(accuracy_score(y_true, y_pred)), 4),
         "precision": round(float(precision_score(y_true, y_pred, zero_division=0)), 4),
         "recall": round(float(recall_score(y_true, y_pred, zero_division=0)), 4),
@@ -29,6 +29,12 @@ def compute_metrics(y_true: Any, y_pred: Any) -> dict[str, Any]:
         "support": int(len(y_true)),
         "confusion_matrix": cm.tolist(),
     }
+    if y_score is not None:
+        scores = np.asarray(y_score, dtype=float).reshape(-1)
+        if len(scores) != len(y_true):
+            raise ValueError("y_score length must match y_true")
+        metrics["pr_auc"] = round(float(average_precision_score(y_true, scores)), 4)
+    return metrics
 
 
 def plot_confusion_matrix(cm: list[list[int]], path: Path, title: str) -> str:

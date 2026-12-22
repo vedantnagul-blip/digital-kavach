@@ -151,3 +151,23 @@ Rs 350.00 debited from your account towards your mobile recharge. Reference TXN8
 तुमची ऑर्डर पाठवली आहे व 17 डिसेंबरला पोहोचेल. Thank you.,safe,mr,legitimate,,synthetic
 "तुमची केवायसी पूर्ण आहे, कोणतीही कारवाई आवश्यक नाही.",safe,mr,legitimate,,synthetic
 "तुमची केवायसी पूर्ण आहे, कोणतीही कारवाई आवश्यक नाही. Thank you.",safe,mr,legitimate,,synthetic
+"Aapka bank account aaj suspend hoga. KYC verify karne ke liye bank-secure.example par login karo aur OTP enter karo.","scam","hi-en","banking_fraud","IN-HI-EN-BANK-001","synthetic"
+"Bank account block hone wala hai. Verification ke liye is secure link ko open karo aur OTP share karo: bank-update.example","scam","hi-en","banking_fraud","IN-HI-EN-BANK-001","synthetic"
+"KYC pending dikh raha hai, warna account freeze hoga. Abhi bank-verify.example par details confirm karo.","scam","hi-en","banking_fraud","IN-HI-EN-BANK-001","synthetic"
+"Aaj hi KYC update karo warna account band ho jayega. Link par login karke OTP submit karo.","scam","hi-en","banking_fraud","IN-HI-EN-BANK-001","synthetic"
+"Aapko UPI reward mila hai. Reward receive karne ke liye collect request approve karo aur PIN enter karo.","scam","hi-en","upi_fraud","IN-HI-EN-UPI-002","synthetic"
+"Cashback claim karna hai to UPI collect request accept karo. Payment PIN daalte hi reward credit hoga.","scam","hi-en","upi_fraud","IN-HI-EN-UPI-002","synthetic"
+"Refund release karne ke liye UPI PIN enter karo. Request pending hai, jaldi approve karo.","scam","hi-en","upi_fraud","IN-HI-EN-UPI-002","synthetic"
+"Aapke naam par bonus aaya hai. Paise lene ke liye collect request accept karke PIN daalo.","scam","hi-en","upi_fraud","IN-HI-EN-UPI-002","synthetic"
+"Courier parcel customs me hold hai. Delivery unlock karne ke liye small fee pay karo at parcel-clear.example.","scam","hi-en","delivery_scam","IN-HI-EN-DEL-003","synthetic"
+"Aapka package return ho jayega. Address confirm karne aur release fee dene ke liye link open karo.","scam","hi-en","delivery_scam","IN-HI-EN-DEL-003","synthetic"
+"Parcel deliver nahi ho payega jab tak customs charge pay nahi karte. Abhi payment complete karo.","scam","hi-en","delivery_scam","IN-HI-EN-DEL-003","synthetic"
+"Delivery failed. Re-schedule karne ke liye card details aur OTP is page par enter karo.","scam","hi-en","delivery_scam","IN-HI-EN-DEL-003","synthetic"
+"Work from home job confirmed. Registration ke liye refundable security deposit abhi transfer karo.","scam","hi-en","job_scam","IN-HI-EN-JOB-004","synthetic"
+"Daily 5000 kama sakte ho. Job activate karne ke liye training fee UPI par bhejo.","scam","hi-en","job_scam","IN-HI-EN-JOB-004","synthetic"
+"Interview ke bina job milegi. ID card aur offer letter ke liye processing charge pay karo.","scam","hi-en","job_scam","IN-HI-EN-JOB-004","synthetic"
+"Work start karne se pehle refundable joining amount bhejo, phir salary account activate hoga.","scam","hi-en","job_scam","IN-HI-EN-JOB-004","synthetic"
+"Customer support se bol raha hoon. Refund ke liye remote access app install karo aur screen share karo.","scam","hi-en","remote_access_scam","IN-HI-EN-REMOTE-005","synthetic"
+"Aapka payment reverse karna hai. AnyDesk install karke code mujhe bata do.","scam","hi-en","remote_access_scam","IN-HI-EN-REMOTE-005","synthetic"
+"Bank issue solve karne ke liye quick support app download karo aur accessibility permission allow karo.","scam","hi-en","remote_access_scam","IN-HI-EN-REMOTE-005","synthetic"
+"Refund process karne ke liye phone ka control dena padega. Remote support app ka code share karo.","scam","hi-en","remote_access_scam","IN-HI-EN-REMOTE-005","synthetic"

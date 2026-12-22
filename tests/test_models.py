@@ -82,6 +82,7 @@ def test_message_model_does_not_flag_plain_legit_text():
 def test_brand_model_is_marked_synthetic():
     meta = load_metadata("brand_model")
     assert "synthetic" in meta["warning"].lower()
+    assert "pr_auc" in meta["selected_metrics"]
     assert (DATA_REPORTS / "brand_model_comparison.json").exists()
 
 
@@ -94,7 +95,11 @@ def test_model_comparison_files_contain_real_metrics():
         assert obj
     u = json.loads((DATA_REPORTS / "url_model_comparison.json").read_text(encoding="utf-8"))
     assert len(u["comparison"]) >= 3
-    assert all("f1" in r and "false_positive_rate" in r for r in u["comparison"])
+    assert all("validation_f1" in r and "validation_false_positive_rate" in r
+               for r in u["comparison"])
+    assert all("validation_tranco_control_flag_rate" in r for r in u["comparison"])
+    assert all("validation_pr_auc" in r for r in u["comparison"])
+    assert "test_pr_auc" in u["selected"]
     assert all(r["model_size_bytes"] > 0 for r in u["comparison"])
 
 

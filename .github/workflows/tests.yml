@@ -6,9 +6,9 @@ concurrency:
 
 on:
   push:
-    branches: [main, "improve/**", "phase-3/**", "phase-4/**", "phase-5/**"]
+    branches: [main, "improve/**", "phase-3/**", "phase-4/**", "phase-5/**", "phase-6/**"]
   pull_request:
-    branches: [main, "phase-4/**", "phase-5/**"]
+    branches: [main, "phase-4/**", "phase-5/**", "phase-6/**"]
   workflow_dispatch:
 
 permissions:
@@ -40,3 +40,5 @@ jobs:
       # clean clones across both operating systems.
       - name: Run complete available test suite
         run: python -m pytest -q tests
+      - name: Audit committed message datasets
+        run: python scripts/audit_datasets.py
