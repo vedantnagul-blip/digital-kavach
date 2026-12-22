@@ -4,7 +4,7 @@
 
 Digital Kavach is an active Python codebase, not yet a certified production fraud-prevention service. Its implementation contains message, URL, domain, UPI-intent and risk aggregation modules, a local SQLite persistence layer, curated knowledge-base JSON, data ingestion/training scripts, and tests.
 
-The checked-in test output file records **73 passed**. This is a historical report, not proof that the present commit has been executed in every supported environment. Run `pytest -q` on the current checkout before relying on it.
+The checked-in test output file records **73 passed**; that is a historical report. The latest Phase 3 GitHub Actions run on this branch passed all four matrix jobs (Windows/Ubuntu × Python 3.11/3.12), each with **150 passed, 10 skipped and 0 failed**. The skipped tests require local model/data/database artifacts that are not provisioned in a clean checkout. See [the verified CI run](https://github.com/vedantnagul-blip/digital-kavach/actions/runs/51111613770).
 
 The repository contains metadata for locally trained models. The metadata reports:
 - URL model: trained on historical URL data, with a domain-grouped test split.
