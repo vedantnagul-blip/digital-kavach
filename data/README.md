@@ -13,7 +13,7 @@
 
 ## Dataset quality audit
 
-Run `python scripts/audit_datasets.py` to audit the committed synthetic message CSVs. The command reports row counts, label/language balance, pattern-family sizes, missing/invalid labels, exact duplicate rows, conflicting exact-text labels, exact train/holdout overlap, and the source registry's licence/usage metadata. It writes `data/reports/dataset_audit.json`. A clean audit is not proof of representative data: the Indian-language corpus is synthetic, and semantic/paraphrase leakage requires separate review.
+Run `python scripts/audit_datasets.py` to audit committed synthetic message CSVs and available processed URL/message training CSVs. The command reports row counts, label/language balance, pattern-family sizes, missing/invalid labels, exact duplicate rows, conflicting exact-text labels, exact train/holdout overlap, and the source registry's licence/usage metadata. It writes `data/reports/dataset_audit.json`. A clean audit is not proof of representative data: the Indian-language corpus is synthetic, and semantic/paraphrase leakage requires separate review.
 
 ## Regenerable files
 
