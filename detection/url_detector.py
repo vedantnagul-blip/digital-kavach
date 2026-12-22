@@ -123,6 +123,10 @@ class URLDetector:
         # 3) URL structure (weak evidence only).
         f = extract_url_features(norm)
         signals.extend(_structural_signals(f))
+        if f["has_ip_host"]:
+            signals.append(Signal("ip_literal_host", "url_structure", "moderate",
+                                  "The destination uses a raw IP address instead of a registered hostname; verify it before opening.",
+                                  "URL structure", 0.7, 35))
         details["url_features"] = {k: f[k] for k in ("url_length", "num_subdomains", "has_ip_host",
                                                      "has_punycode", "suspicious_extension")}
 
