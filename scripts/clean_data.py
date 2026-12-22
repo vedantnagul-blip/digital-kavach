@@ -26,6 +26,36 @@ log = get_logger("scripts.clean_data")
 RAW, PROC = DATA / "raw", DATA / "processed"
 
 
+def _binary_label(value) -> int:
+    """Map common synthetic label formats to internal 1=scam, 0=legitimate."""
+    try:
+        numeric = float(value)
+        if numeric in (0.0, 1.0):
+            return int(numeric)
+    except (TypeError, ValueError):
+        pass
+    token = str(value).strip().casefold()
+    labels = {
+        "scam": 1, "spam": 1, "phishing": 1, "fraud": 1, "malicious": 1,
+        "safe": 0, "ham": 0, "legitimate": 0, "benign": 0, "normal": 0,
+    }
+    if token not in labels:
+        raise ValueError(f"Unsupported message label {value!r}; expected scam/safe or binary 1/0.")
+    return labels[token]
+
+
+def _with_binary_labels(frame: pd.DataFrame, source_name: str) -> pd.DataFrame:
+    """Accept label, label_class or label_bin without silently mapping unknowns to safe."""
+    out = frame.copy()
+    label_col = next((c for c in ("label", "label_class", "label_bin") if c in out.columns), None)
+    if label_col is None:
+        raise ValueError(f"{source_name} must contain label, label_class or label_bin.")
+    out["label_bin"] = out[label_col].map(_binary_label)
+    if label_col != "label_bin":
+        out = out.drop(columns=[label_col])
+    return out
+
+
 def _extract(zip_name: str, member_suffix: str, out_name: str) -> Path:
     zp, dest = RAW / zip_name, RAW / out_name
     if dest.exists():
@@ -92,15 +122,16 @@ def clean() -> dict:
 
     # ---------------- Indian synthetic corpus ----------------
     syn = pd.read_csv(DATA / "synthetic" / "indian_scam_messages.csv", encoding="utf-8")
+    syn = _with_binary_labels(syn, "Indian synthetic message dataset")
     syn["text"] = syn["text"].map(normalize_message)
-    syn["label_bin"] = (syn["label"] == "scam").astype(int)
-    syn = syn.drop(columns=["label"]).rename(columns={"label_bin": "label"})
+    syn = syn.drop(columns=["label"], errors="ignore").rename(columns={"label_bin": "label"})
     syn, syst = dedupe_messages(syn, "text", "label")
     syn["source"] = "Digital Kavach synthetic corpus"
     syn.to_csv(PROC / "indian_messages.csv", index=False, encoding="utf-8")
     hold = pd.read_csv(DATA / "synthetic" / "indian_holdout_eval.csv", encoding="utf-8")
+    hold = _with_binary_labels(hold, "Indian synthetic holdout dataset")
     hold["text"] = hold["text"].map(normalize_message)
-    hold["label_bin"] = (hold["label"] == "scam").astype(int)
+    hold = hold.drop(columns=["label"], errors="ignore")
     hold.to_csv(PROC / "holdout_eval.csv", index=False, encoding="utf-8")
     overlap = set(syn["text"].map(dedup_key_message)) & set(hold["text"].map(dedup_key_message))
     report["steps"].append({"name": "indian_synthetic", "raw_rows": 152,
