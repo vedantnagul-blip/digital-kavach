@@ -74,7 +74,7 @@ def audit_csv(path: Path) -> dict[str, Any]:
 
     conflicting_record_groups = sum(1 for values in exact_records.values() if len(values) > 1)
     return {
-        "file": (str(path.relative_to(ROOT)).replace("\\\\", "/") if path.is_relative_to(ROOT) else path.name),
+        "file": (path.relative_to(ROOT).as_posix() if path.is_relative_to(ROOT) else path.name),
         "record_field": record_field or None,
         "label_field": label_field or None,
         "rows": len(rows),
