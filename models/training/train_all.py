@@ -123,6 +123,16 @@ def _select_url_candidate(results: list[dict]) -> dict:
     ))
 
 
+def _positive_scores(model, X: np.ndarray) -> np.ndarray:
+    """Return continuous positive-class scores for PR-AUC evaluation."""
+    if hasattr(model, "predict_proba"):
+        probabilities = np.asarray(model.predict_proba(X), dtype=float)
+        return probabilities[:, 1]
+    if hasattr(model, "decision_function"):
+        return np.asarray(model.decision_function(X), dtype=float).reshape(-1)
+    return np.asarray(model.predict(X), dtype=float).reshape(-1)
+
+
 def _size_bytes(model) -> int:
     p = MODELS / ".size_probe.joblib"
     joblib.dump(model, p, compress=3)
@@ -186,7 +196,7 @@ def train_url_models() -> dict:
         t1 = time.perf_counter()
         val_pred = model.predict(X[va])
         infer_ms = (time.perf_counter() - t1) / max(len(va), 1) * 1000
-        val_metrics = compute_metrics(y[va], val_pred)
+        val_metrics = compute_metrics(y[va], val_pred, y_score=_positive_scores(model, X[va]))
         tranco_validation_flag_rate = _phishing_flag_rate(model.predict(X_tranco_validation))
         row = {"model": name, **{f"validation_{k}": v for k, v in val_metrics.items()},
                "validation_tranco_control_flag_rate": round(tranco_validation_flag_rate, 4),
@@ -206,7 +216,7 @@ def train_url_models() -> dict:
     fit_indices = np.concatenate([tr, va])
     model.fit(X[fit_indices], y[fit_indices])
     test_pred = model.predict(X[te])
-    test_metrics = compute_metrics(y[te], test_pred)
+    test_metrics = compute_metrics(y[te], test_pred, y_score=_positive_scores(model, X[te]))
     best = {**selected, **{f"test_{k}": v for k, v in test_metrics.items()}}
     url_model_path = MODELS / "url_model.joblib"
     joblib.dump(model, url_model_path, compress=3)
@@ -416,7 +426,7 @@ def train_message_models() -> dict:
         t1 = time.perf_counter()
         val_pred = model.predict(X[va])
         infer_ms = (time.perf_counter() - t1) / max(len(va), 1) * 1000
-        val_m = compute_metrics(y[va], val_pred)
+        val_m = compute_metrics(y[va], val_pred, y_score=_positive_scores(model, X[va]))
         row = {"model": name, **{f"validation_{k}": v for k, v in val_m.items()},
                "training_seconds": round(train_s, 2),
                "inference_ms_per_1000": round(infer_ms * 1000, 2),
@@ -433,22 +443,28 @@ def train_message_models() -> dict:
     fit_indices = np.concatenate([tr, va])
     final_model.fit(X[fit_indices], y[fit_indices])
     test_pred = final_model.predict(X[te])
-    test_metrics = compute_metrics(y[te], test_pred)
+    test_scores = _positive_scores(final_model, X[te])
+    test_metrics = compute_metrics(y[te], test_pred, y_score=test_scores)
     test_by_language = {}
     test_frame = df.iloc[te].copy()
     test_frame["_prediction"] = test_pred
+    test_frame["_score"] = test_scores
     for language, part in test_frame.groupby("language"):
         test_by_language[str(language)] = compute_metrics(
-            part["label"].to_numpy(dtype=int), part["_prediction"].to_numpy(dtype=int))
+            part["label"].to_numpy(dtype=int), part["_prediction"].to_numpy(dtype=int),
+            y_score=part["_score"].to_numpy(dtype=float))
     hold_metrics = {}
     holdout_by_language = {}
     if len(Xh):
         hold_pred = final_model.predict(Xh)
-        hold_metrics = compute_metrics(yh, hold_pred)
+        hold_scores = _positive_scores(final_model, Xh)
+        hold_metrics = compute_metrics(yh, hold_pred, y_score=hold_scores)
         if "language" in hold.columns:
-            for language, part in hold.assign(_pred=hold_pred).groupby("language"):
+            hold_scored = hold.assign(_pred=hold_pred, _score=hold_scores)
+            for language, part in hold_scored.groupby("language"):
                 holdout_by_language[str(language)] = compute_metrics(
-                    part["label_bin"].to_numpy(dtype=int), part["_pred"].to_numpy(dtype=int))
+                    part["label_bin"].to_numpy(dtype=int), part["_pred"].to_numpy(dtype=int),
+                    y_score=part["_score"].to_numpy(dtype=float))
 
     best = {**best, **{f"test_{k}": v for k, v in test_metrics.items()},
             **{f"holdout_{k}": v for k, v in hold_metrics.items()}}
@@ -551,7 +567,8 @@ def train_brand_model() -> dict:
     t1 = time.perf_counter()
     pred = model.predict([X[i] for i in test_idx])
     infer_ms = (time.perf_counter() - t1) / max(len(test_idx), 1) * 1000
-    metrics = compute_metrics(y[test_idx], pred)
+    test_scores = _positive_scores(model, [X[i] for i in test_idx])
+    metrics = compute_metrics(y[test_idx], pred, y_score=test_scores)
     brand_model_path = MODELS / "brand_model.joblib"
     joblib.dump(model, brand_model_path, compress=3)
     meta = {"name": "brand_model",
