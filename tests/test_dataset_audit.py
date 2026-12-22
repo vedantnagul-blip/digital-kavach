@@ -42,7 +42,7 @@ def test_audit_flags_missing_text_and_invalid_labels(tmp_path):
         {"text": "valid text", "label": "", "language": "hi"},
     ])
     result = audit.audit_csv(path)
-    assert result["empty_text_rows"] == 1
+    assert result["empty_record_rows"] == 1
     assert result["missing_label_rows"] == 1
     assert result["invalid_label_rows"] == 1
     assert result["status"] == "review_required"
