@@ -47,3 +47,20 @@ def test_synthetic_holdout_removes_shared_template_families_and_exact_text():
     assert stats["overlapping_template_families_removed"] == 1
     assert stats["holdout_template_rows_removed"] == 1
     assert stats["holdout_exact_text_rows_removed"] == 1
+
+
+
+def test_blank_template_ids_fall_back_to_exact_text_overlap():
+    from scripts.clean_data import _remove_holdout_overlap
+
+    train = pd.DataFrame([{"text": "Training message", "template_id": ""}])
+    holdout = pd.DataFrame([
+        {"text": "Training message", "template_id": ""},
+        {"text": "Independent wording", "template_id": ""},
+    ])
+
+    remaining, stats = _remove_holdout_overlap(train, holdout)
+
+    assert remaining["text"].tolist() == ["Independent wording"]
+    assert stats["overlapping_template_families_removed"] == 0
+    assert stats["holdout_exact_text_rows_removed"] == 1
