@@ -184,6 +184,10 @@ def clean() -> dict:
     # ---------------- Indian synthetic corpus ----------------
     syn = pd.read_csv(DATA / "synthetic" / "indian_scam_messages.csv", encoding="utf-8")
     syn = _with_binary_labels(syn, "Indian synthetic message dataset")
+    hard_negatives = pd.read_csv(DATA / "synthetic" / "indian_hard_negatives.csv", encoding="utf-8")
+    hard_negatives = _with_binary_labels(hard_negatives, "Indian synthetic financial hard negatives")
+    syn = pd.concat([syn, hard_negatives], ignore_index=True, sort=False)
+    synthetic_message_rows = int(len(syn))
     syn["text"] = syn["text"].map(normalize_message)
     syn = syn.drop(columns=["label"], errors="ignore").rename(columns={"label_bin": "label"})
     syn, syst = dedupe_messages(syn, "text", "label")
@@ -195,7 +199,9 @@ def clean() -> dict:
     hold = hold.drop(columns=["label"], errors="ignore")
     hold, holdout_overlap = _remove_holdout_overlap(syn, hold)
     hold.to_csv(PROC / "holdout_eval.csv", index=False, encoding="utf-8")
-    report["steps"].append({"name": "indian_synthetic", "raw_rows": 152,
+    report["steps"].append({"name": "indian_synthetic", "raw_rows": synthetic_message_rows,
+                            "hard_negative_rows": int(len(hard_negatives)),
+                            "hard_negative_language_counts": {str(k): int(v) for k, v in hard_negatives["language"].value_counts().items()},
                             **syst.as_dict(), "holdout_rows": len(hold),
                             "train_holdout_overlap": 0, **holdout_overlap,
                             "warning": "Synthetic data cannot estimate deployed accuracy."})
