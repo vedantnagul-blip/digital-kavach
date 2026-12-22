@@ -90,6 +90,18 @@ class URLDetector:
         norm = normalize_url(raw)
         host = host_of(norm)
         signals: list[Signal] = []
+        # Inspect the original authority before canonicalisation removes user-info.
+        authority_input = raw if "://" in raw else "http://" + raw
+        try:
+            authority = urlsplit(authority_input).netloc
+        except ValueError:
+            authority = ""
+        if "@" in authority:
+            signals.append(Signal(
+                "at_symbol_in_url", "url_structure", "strong",
+                "The URL contains user-info before @; the actual destination host is after @.",
+                "URL structure", 0.9, 40,
+            ))
         details: dict[str, Any] = {"normalized_url": norm, "host": host,
                                    "registered_domain": registered_domain(norm), "valid": True}
         if not host or "." not in host or " " in host:
