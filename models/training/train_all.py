@@ -16,7 +16,7 @@ import numpy as np
 import pandas as pd
 from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
-from sklearn.model_selection import GroupShuffleSplit, train_test_split
+from sklearn.model_selection import GroupShuffleSplit, StratifiedGroupKFold, train_test_split
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
@@ -163,21 +163,59 @@ def train_url_models() -> dict:
 
 
 # ------------------------------------------------------------- message models
+def _message_group_keys(frame: pd.DataFrame) -> np.ndarray:
+    """Group synthetic template families together; isolate real SMS rows by exact text."""
+    from datasets.preprocessing import dedup_key_message
+
+    groups = []
+    for row in frame.to_dict("records"):
+        if row.get("origin") == "synthetic":
+            language = str(row.get("language", "unknown")).lower()
+            category = str(row.get("category", "uncategorized")).lower()
+            groups.append(f"synthetic:{language}:{category}")
+        else:
+            groups.append(f"real:{dedup_key_message(str(row.get('text', '')))}")
+    return np.asarray(groups, dtype=object)
+
+
+def _grouped_message_splits(y: np.ndarray, groups: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Create train/validation/test partitions with no group crossing."""
+    outer = StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=SEED)
+    train_val, test = next(outer.split(np.zeros(len(y)), y, groups))
+    inner = StratifiedGroupKFold(n_splits=4, shuffle=True, random_state=SEED + 1)
+    train_rel, val_rel = next(inner.split(np.zeros(len(train_val)), y[train_val], groups[train_val]))
+    train, val = train_val[train_rel], train_val[val_rel]
+    if len(set(y[train])) < 2 or len(set(y[val])) < 2 or len(set(y[test])) < 2:
+        raise ValueError("Grouped message split produced a partition without both classes; add labelled groups.")
+    if (set(groups[train]) & set(groups[val]) or set(groups[train]) & set(groups[test])
+            or set(groups[val]) & set(groups[test])):
+        raise AssertionError("message template group leakage across train/validation/test")
+    return train, val, test
+
+
 def train_message_models() -> dict:
-    sms = pd.read_csv(PROC / "sms_messages.csv", encoding="utf-8")[["text", "label"]]
+    sms = pd.read_csv(PROC / "sms_messages.csv", encoding="utf-8")
+    sms = sms[["text", "label"]].copy()
     sms["source"] = "UCI SMS Spam Collection (real, English, ~2011)"
     sms["origin"] = "real"
-    ind = pd.read_csv(PROC / "indian_messages.csv", encoding="utf-8")[["text", "label"]]
+    ind = pd.read_csv(PROC / "indian_messages.csv", encoding="utf-8")
+    required = {"text", "label"}
+    if not required.issubset(ind.columns):
+        raise ValueError("indian_messages.csv must contain text and label columns")
     ind["source"] = "Digital Kavach synthetic Indian corpus"
     ind["origin"] = "synthetic"
-    df = pd.concat([sms, ind], ignore_index=True)
+    df = pd.concat([sms, ind], ignore_index=True, sort=False)
     from datasets.deduplication import dedupe_messages
     df, st = dedupe_messages(df, "text", "label")
-    X = df["text"].astype(str).tolist()
+    df["language"] = df.get("language", pd.Series("unknown", index=df.index)).fillna("unknown")
+    df["category"] = df.get("category", pd.Series("uncategorized", index=df.index)).fillna("uncategorized")
+    X = df["text"].astype(str).to_numpy()
     y = df["label"].to_numpy(dtype=int)
-    Xtr, Xte, ytr, yte = train_test_split(X, y, test_size=0.2, random_state=SEED, stratify=y)
+    groups = _message_group_keys(df)
+    tr, va, te = _grouped_message_splits(y, groups)
+
     hold = pd.read_csv(PROC / "holdout_eval.csv", encoding="utf-8")
-    Xh, yh = hold["text"].astype(str).tolist(), hold["label_bin"].to_numpy(dtype=int)
+    Xh, yh = hold["text"].astype(str).to_numpy(), hold["label_bin"].to_numpy(dtype=int)
 
     candidates = {
         "tfidf_word_logistic_regression": build_word_pipeline(),
@@ -190,51 +228,75 @@ def train_message_models() -> dict:
                                            class_weight="balanced")),
         ]),
     }
-    results, fitted = [], {}
+    results, validation_fitted = [], {}
     for name, model in candidates.items():
         t0 = time.perf_counter()
-        model.fit(Xtr, ytr)
+        model.fit(X[tr], y[tr])
         train_s = time.perf_counter() - t0
         t1 = time.perf_counter()
-        pred = model.predict(Xte)
-        infer_ms = (time.perf_counter() - t1) / len(Xte) * 1000
-        test_m = compute_metrics(yte, pred)
-        hp = model.predict(Xh)
-        hold_m = compute_metrics(yh, hp)
-        row = {"model": name, **{f"test_{k}": v for k, v in test_m.items()},
-               **{f"holdout_{k}": v for k, v in hold_m.items()},
+        val_pred = model.predict(X[va])
+        infer_ms = (time.perf_counter() - t1) / max(len(va), 1) * 1000
+        val_m = compute_metrics(y[va], val_pred)
+        row = {"model": name, **{f"validation_{k}": v for k, v in val_m.items()},
                "training_seconds": round(train_s, 2),
                "inference_ms_per_1000": round(infer_ms * 1000, 2),
                "model_size_bytes": _size_bytes(model)}
         results.append(row)
-        fitted[name] = model
-        log.info("MSG %-32s test_F1=%.4f holdout_F1=%.4f holdout_FPR=%.4f", name,
-                 test_m["f1"], hold_m["f1"], hold_m["false_positive_rate"])
+        validation_fitted[name] = model
+        log.info("MSG %-32s validation_F1=%.4f validation_FPR=%.4f validation_FNR=%.4f",
+                 name, val_m["f1"], val_m["false_positive_rate"], val_m["false_negative_rate"])
 
-    # Select for LOW FALSE POSITIVES first, then F1 on the untouched holdout.
-    best = min(results, key=lambda r: (r["holdout_false_positive_rate"], -r["holdout_f1"], -r["test_f1"]))
-    name, model = best["model"], fitted[best["model"]]
-    joblib.dump(model, MODELS / "message_model.joblib", compress=3)
-    meta = {"name": "message_model", "version": f"msg-{utcnow()[:10]}-s42", "algorithm": name,
-            "training_rows": int(len(Xtr)), "test_rows": int(len(Xte)),
-            "holdout_rows": int(len(Xh)),
-            "split": "stratified 80/20 random split + separate untouched synthetic holdout",
+    # Model choice uses validation data only. Test and holdout remain evaluation-only.
+    best = min(results, key=lambda r: (r["validation_false_positive_rate"],
+                                       -r["validation_f1"], r["validation_false_negative_rate"]))
+    name = best["model"]
+    final_model = candidates[name]
+    fit_indices = np.concatenate([tr, va])
+    final_model.fit(X[fit_indices], y[fit_indices])
+    test_pred = final_model.predict(X[te])
+    test_metrics = compute_metrics(y[te], test_pred)
+    hold_pred = final_model.predict(Xh)
+    hold_metrics = compute_metrics(yh, hold_pred)
+
+    holdout_by_language = {}
+    if "language" in hold.columns:
+        for language, part in hold.assign(_pred=hold_pred).groupby("language"):
+            holdout_by_language[str(language)] = compute_metrics(
+                part["label_bin"].to_numpy(dtype=int), part["_pred"].to_numpy(dtype=int))
+
+    best = {**best, **{f"test_{k}": v for k, v in test_metrics.items()},
+            **{f"holdout_{k}": v for k, v in hold_metrics.items()}}
+    joblib.dump(final_model, MODELS / "message_model.joblib", compress=3)
+    split_meta = {
+        "strategy": "StratifiedGroupKFold: 20% test groups, then 25% of remaining groups for validation",
+        "grouping": "synthetic rows grouped by language+category; real UCI SMS rows isolated by normalized text",
+        "train_rows": int(len(tr)), "validation_rows": int(len(va)), "test_rows": int(len(te)),
+        "train_groups": int(len(set(groups[tr]))), "validation_groups": int(len(set(groups[va]))),
+        "test_groups": int(len(set(groups[te]))),
+        "group_overlap": False,
+    }
+    meta = {"name": "message_model", "version": f"msg-{utcnow()[:10]}-group42", "algorithm": name,
+            "training_rows": int(len(fit_indices)), "validation_rows": int(len(va)),
+            "test_rows": int(len(te)), "holdout_rows": int(len(Xh)),
+            "split": split_meta,
             "sources": {"real_english_sms": int(len(sms)), "synthetic_indian": int(len(ind))},
-            "selected_metrics": best, "trained_at": utcnow(),
-            "warning": "Majority of Indian-language examples are synthetic. This model must NOT be used to claim real-world accuracy."}
+            "selected_metrics": best, "holdout_by_language": holdout_by_language,
+            "trained_at": utcnow(),
+            "warning": "Indian-language data is synthetic. Holdout metrics are diagnostic only and do not establish real-world accuracy."}
     (MODELS / "message_model.metadata.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
 
     out = {"task": "scam_message_classification", "trained_at": utcnow(),
-           "rows": int(len(df)), "dedup": st.as_dict(),
-           "train_rows": int(len(Xtr)), "test_rows": int(len(Xte)),
-           "holdout_rows": int(len(Xh)), "comparison": results, "selected": best,
+           "rows": int(len(df)), "dedup": st.as_dict(), "split": split_meta,
+           "train_rows": int(len(tr)), "validation_rows": int(len(va)),
+           "test_rows": int(len(te)), "holdout_rows": int(len(Xh)),
+           "comparison": results, "selected": best, "holdout_by_language": holdout_by_language,
            "caveats": ["UCI SMS corpus is English, ~2011 and not scam-specific",
-                       "Indian en/hi/mr examples are synthetic and template-limited",
-                       "No time-separated split available for the message corpus",
-                       "Holdout is synthetic; real Indian traffic is required before production use"]}
+                       "Synthetic Indian template families are grouped across partitions",
+                       "Model selection uses validation data only; test and holdout are not used for selection",
+                       "Holdout is synthetic and cannot estimate deployed performance",
+                       "Independent, human-labelled Indian-language traffic is required before production claims"]}
     (DATA_REPORTS / "message_model_comparison.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
     return out
-
 
 # --------------------------------------------------------------- brand model
 def train_brand_model() -> dict:
