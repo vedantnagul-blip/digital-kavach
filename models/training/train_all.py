@@ -54,6 +54,14 @@ def _url_feature_matrix(urls: list[str], cache: Path) -> np.ndarray:
     return X
 
 
+def _phishing_flag_rate(predictions: np.ndarray) -> float:
+    """Return the fraction predicted as phishing (internal positive label is 1)."""
+    values = np.asarray(predictions, dtype=int)
+    if values.size == 0:
+        raise ValueError("Cannot calculate phishing flag rate for an empty prediction set")
+    return float((values == 1).mean())
+
+
 def _size_bytes(model) -> int:
     p = MODELS / ".size_probe.joblib"
     joblib.dump(model, p, compress=3)
@@ -167,7 +175,7 @@ def train_url_models() -> dict:
                      for u in sample["url"].tolist()], dtype=np.float32)
     pred_p = model.predict(Xp)
     external["recent_phishtank_sample"] = int(len(sample))
-    external["recent_phishtank_phishing_recall_estimate"] = round(float((pred_p == 1).mean()), 4)
+    external["recent_phishtank_phishing_recall_estimate"] = round(_phishing_flag_rate(pred_p), 4)
     external["recent_phishtank_from"] = str(sample["submission_time"].min())
     external["recent_phishtank_to"] = str(sample["submission_time"].max())
     external["recent_phishtank_label_note"] = "Verified PhishTank rows are phishing positives; flag rate is a recall-like diagnostic, not a full benchmark."
@@ -177,7 +185,7 @@ def train_url_models() -> dict:
                      for d in legit], dtype=np.float32)
     pred_l = model.predict(Xl)
     external["tranco_control_sample"] = int(len(legit))
-    external["tranco_control_phishing_flag_rate"] = round(float((pred_l == 1).mean()), 4)
+    external["tranco_control_phishing_flag_rate"] = round(_phishing_flag_rate(pred_l), 4)
     external["limitation"] = ("Tranco popularity is not proof of safety; this flag rate is an "
                               "indicative false-positive check (internal label 1 is phishing), not a ground-truth FPR.")
 
