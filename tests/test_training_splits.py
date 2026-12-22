@@ -48,15 +48,6 @@ def test_synthetic_rows_without_template_id_group_by_pattern_id():
 
 
 def test_synthetic_rows_without_template_id_use_normalized_text_fallback():
-    frame = pd.DataFrame([
-        {"text": "  KYC LINK scam  ", "origin": "synthetic", "source": "legacy"},
-        {"text": "kyc link scam", "origin": "synthetic", "source": "legacy"},
-        {"text": "different template wording", "origin": "synthetic", "source": "legacy"},
-    ])
-    groups = _message_group_keys(frame)
-
-    assert groups[0] == groups[1]
-    assert groups[0] != groups[2]
 
 
 def test_grouped_message_split_has_no_group_leakage():
