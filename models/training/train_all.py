@@ -300,7 +300,7 @@ def train_message_models() -> dict:
 
 # --------------------------------------------------------------- brand model
 def train_brand_model() -> dict:
-    """Synthetic lookalike detector. Trained on generated .example domains only."""
+    """Synthetic lookalike detector with brand-family grouped evaluation."""
     import re
     from sklearn.feature_extraction.text import TfidfVectorizer
     from sklearn.pipeline import Pipeline
@@ -308,56 +308,67 @@ def train_brand_model() -> dict:
     kb = json.loads((KB / "brand_domains.json").read_text(encoding="utf-8"))["records"]
     tokens = sorted({r["domain"].split(".")[0] for r in kb if len(r["domain"].split(".")[0]) >= 4})
     random.seed(SEED)
-    pos, neg = set(), set()
+    positive: dict[str, str] = {}
+    negative: dict[str, str] = {}
     subs = {"o": "0", "i": "1", "l": "1", "e": "3", "a": "4", "s": "5", "b": "8"}
-    keywords = ["verify", "secure", "update", "support", "login", "kyc", "care", "refund"]
-    for t in tokens:
-        pos.add(f"{t}-verify.example")
-        pos.add(f"{t}-secure.example")
-        pos.add(f"{t}.co.in.login-verify.example")
-        pos.add(f"{t}support.example")
-        for i, c in enumerate(t):
-            if c in subs:
-                pos.add(f"{t[:i]}{subs[c]}{t[i+1:]}.example")
-        if len(t) > 4:
-            pos.add(f"{t[:-1]}.example")
-            pos.add(f"{t}0.example")
-    for r in kb:
-        neg.add(r["domain"])
+    for token in tokens:
+        variants = {f"{token}-verify.example", f"{token}-secure.example",
+                    f"{token}.co.in.login-verify.example", f"{token}support.example"}
+        for i, char in enumerate(token):
+            if char in subs:
+                variants.add(f"{token[:i]}{subs[char]}{token[i + 1:]}.example")
+        if len(token) > 4:
+            variants.update({f"{token[:-1]}.example", f"{token}0.example"})
+        for domain in variants:
+            positive[domain] = f"brand:{token}"
+    for record in kb:
+        domain = record["domain"].lower()
+        token = domain.split(".")[0]
+        negative[domain] = f"brand:{token}"
     tranco = pd.read_csv(PROC / "tranco_domains.csv", encoding="utf-8")["domain"].tolist()
-    for d in random.sample(tranco, min(3000, len(tranco))):
-        if not any(t in d for t in tokens):
-            neg.add(d)
+    for domain in random.sample(tranco, min(3000, len(tranco))):
+        if not any(token in domain for token in tokens):
+            negative[domain] = f"tranco:{domain}"
     for i in range(600):
-        neg.add(f"generic-service-{i}.example")
-    pos, neg = sorted(pos), sorted(neg)
-    X = pos + neg
-    y = np.array([1] * len(pos) + [0] * len(neg))
-    Xtr, Xte, ytr, yte = train_test_split(X, y, test_size=0.25, random_state=SEED, stratify=y)
+        domain = f"generic-service-{i}.example"
+        negative[domain] = f"generic:{i}"
+
+    # Keep every generated lookalike for one brand in the same partition.
+    X = list(positive) + list(negative)
+    y = np.asarray([1] * len(positive) + [0] * len(negative), dtype=int)
+    groups = np.asarray(list(positive.values()) + list(negative.values()), dtype=object)
+    splitter = GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=SEED)
+    train_idx, test_idx = next(splitter.split(X, y, groups))
+    if set(groups[train_idx]) & set(groups[test_idx]):
+        raise AssertionError("brand-family leakage across train/test split")
+
     model = Pipeline([("tfidf", TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), min_df=2)),
                       ("clf", LogisticRegression(max_iter=800, class_weight="balanced", random_state=SEED))])
     t0 = time.perf_counter()
-    model.fit(Xtr, ytr)
+    model.fit([X[i] for i in train_idx], y[train_idx])
     train_s = time.perf_counter() - t0
     t1 = time.perf_counter()
-    pred = model.predict(Xte)
-    infer_ms = (time.perf_counter() - t1) / len(Xte) * 1000
-    m = compute_metrics(yte, pred)
+    pred = model.predict([X[i] for i in test_idx])
+    infer_ms = (time.perf_counter() - t1) / max(len(test_idx), 1) * 1000
+    metrics = compute_metrics(y[test_idx], pred)
     joblib.dump(model, MODELS / "brand_model.joblib", compress=3)
-    meta = {"name": "brand_model", "version": f"brand-{utcnow()[:10]}-s42",
-            "algorithm": "char_wb TF-IDF + LogisticRegression", "training_rows": int(len(Xtr)),
-            "test_rows": int(len(Xte)), "selected_metrics": m, "trained_at": utcnow(),
-            "warning": "Trained entirely on SYNTHETIC .example lookalikes. Auxiliary weak signal only; never a confirmed-malicious verdict."}
+    meta = {"name": "brand_model", "version": f"brand-{utcnow()[:10]}-group42",
+            "algorithm": "char_wb TF-IDF + LogisticRegression",
+            "training_rows": int(len(train_idx)), "test_rows": int(len(test_idx)),
+            "split": "GroupShuffleSplit by brand family; generated variants of one brand never cross partitions",
+            "train_groups": int(len(set(groups[train_idx]))), "test_groups": int(len(set(groups[test_idx]))),
+            "selected_metrics": metrics, "trained_at": utcnow(),
+            "warning": "Trained entirely on synthetic .example lookalikes and curated negatives. Auxiliary weak signal only; never a confirmed-malicious verdict."}
     (MODELS / "brand_model.metadata.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
     out = {"task": "brand_impersonation", "trained_at": utcnow(),
-           "positive_examples": len(pos), "negative_examples": len(neg),
+           "positive_examples": len(positive), "negative_examples": len(negative),
            "training_seconds": round(train_s, 2), "inference_ms_per_1000": round(infer_ms * 1000, 2),
-           "model_size_bytes": _size_bytes(model), **m,
-           "caveats": ["100% synthetic training data using reserved .example domains",
-                       "Used only as a weak auxiliary signal in the domain detector"]}
+           "model_size_bytes": _size_bytes(model), "split": meta["split"], **metrics,
+           "caveats": ["100% synthetic lookalike positives; no live malicious-domain labels",
+                       "brand-family grouping prevents same-brand generated variants crossing the split",
+                       "used only as a weak auxiliary signal in the domain detector"]}
     (DATA_REPORTS / "brand_model_comparison.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
     return out
-
 
 def train_all() -> dict:
     MODELS.mkdir(parents=True, exist_ok=True)
