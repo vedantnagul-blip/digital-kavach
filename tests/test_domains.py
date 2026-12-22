@@ -66,3 +66,14 @@ def test_legitimate_official_hdfc_subdomain_is_not_typosquat():
     assert any(m.kind == "official" for m in matches)
     assert not any(m.kind in ("homoglyph", "typosquat", "deceptive_subdomain") for m in matches)
 
+
+
+def test_cyrillic_homoglyph_brand_is_detected():
+    # Cyrillic characters visually imitate the Latin PayPal hostname token.
+    matches = analyse_brand("https://раураl.example/login", OFFICIAL)
+    assert any(match.kind == "homoglyph" and match.brand == "PayPal" for match in matches)
+
+
+def test_unrelated_domain_with_secure_path_is_not_brand_impersonation():
+    matches = analyse_brand("https://ordinary-business.example/secure-login/help", OFFICIAL)
+    assert matches == []
