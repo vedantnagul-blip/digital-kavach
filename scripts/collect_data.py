@@ -161,6 +161,13 @@ def write_markdown(r: dict) -> str:
               "| Feed | Category | Status | Records | Verification |", "|---|---|---|---:|---|"]
     for f in r["feeds"]:
         lines.append(f"| {f['name']} | {f['category']} | {f['status']} | {f['record_count']:,} | {f['verification_status']} |")
+    lines += ["", "## Phase 5 database ingestion", "",
+              "| Feed | Status | Input | Accepted | Invalid | Saved |",
+              "|---|---|---:|---:|---:|---:|"]
+    for item in r.get("feed_ingestion", []):
+        lines.append(f"| {item.get('source','?')} | {item.get('status','?')} | "
+                     f"{item.get('input_count',0):,} | {item.get('accepted_count',0):,} | "
+                     f"{item.get('invalid_count',0):,} | {item.get('saved_count',0):,} |")
     lines += ["", "## Validation", "", "| Source | OK | Rows | Format | Issues |", "|---|---|---:|---|---|"]
     for v in r["validations"]:
         lines.append(f"| {v.get('source','?')} | {v.get('ok','?')} | {v.get('rows',0):,} | {v.get('fmt','')} | "
