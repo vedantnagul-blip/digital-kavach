@@ -259,13 +259,17 @@ def clean() -> dict:
         tr_path = _extract("tranco_top1m.csv.zip", ".csv", "top-1m.csv")
         tr = pd.read_csv(tr_path, header=None, names=["rank", "domain"], encoding="utf-8")
         tr["domain"] = tr["domain"].str.lower().str.strip()
-        tr.head(100_000).to_csv(PROC / "tranco_domains.csv", index=False, encoding="utf-8")
-        source_note = "extracted from raw Tranco ZIP"
+        tranco_raw_rows = int(len(tr))
+        tr = tr.head(100_000).copy()
+        tr.to_csv(PROC / "tranco_domains.csv", index=False, encoding="utf-8")
+        source_note = "extracted top-100k sample from raw Tranco top-1M ZIP"
     else:
         tr = pd.read_csv(PROC / "tranco_domains.csv", encoding="utf-8")
+        tranco_raw_rows = int(len(tr))
+        tr = tr.head(100_000).copy()
         source_note = "reused processed top-100k baseline (raw ZIP not present; offline fallback)"
-    report["steps"].append({"name": "tranco_popularity", "raw_rows": len(tr),
-                            "processed_rows": min(100_000, len(tr)),
+    report["steps"].append({"name": "tranco_popularity", "raw_rows": tranco_raw_rows,
+                            "processed_rows": int(len(tr)),
                             "note": "Popularity is not proof of safety. " + source_note})
 
     # Add a disjoint Tranco control partition to URL training. A separate
