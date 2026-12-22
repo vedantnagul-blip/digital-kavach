@@ -75,3 +75,46 @@ def test_model_loader_rejects_path_traversal_names(name):
         load_model(name)
     with pytest.raises(ValueError, match="Invalid model name"):
         load_metadata(name)
+
+def test_restore_database_recreates_verified_database(tmp_path: Path):
+    from scripts.restore_database import restore_database
+
+    source = tmp_path / "source.sqlite3"
+    backup = tmp_path / "backup.sqlite3"
+    restored = tmp_path / "restored.sqlite3"
+    with sqlite3.connect(source) as con:
+        con.execute("CREATE TABLE records (id INTEGER PRIMARY KEY, value TEXT NOT NULL)")
+        con.executemany("INSERT INTO records(value) VALUES (?)", [("one",), ("two",)])
+    backup_database(source, backup)
+
+    report = restore_database(backup, restored)
+
+    assert report["integrity"] == "ok"
+    assert report["table_count"] == 1
+    with sqlite3.connect(restored) as con:
+        assert con.execute("SELECT value FROM records ORDER BY id").fetchall() == [("one",), ("two",)]
+
+
+def test_restore_refuses_missing_or_same_path(tmp_path: Path):
+    from scripts.restore_database import restore_database
+
+    missing = tmp_path / "missing.sqlite3"
+    with pytest.raises(FileNotFoundError):
+        restore_database(missing, tmp_path / "restored.sqlite3")
+    backup = tmp_path / "backup.sqlite3"
+    sqlite3.connect(backup).close()
+    with pytest.raises(ValueError):
+        restore_database(backup, backup)
+
+
+def test_restore_rejects_corrupt_backup_without_replacing_destination(tmp_path: Path):
+    from scripts.restore_database import restore_database
+
+    backup = tmp_path / "corrupt.sqlite3"
+    backup.write_bytes(b"not a sqlite database")
+    destination = tmp_path / "existing.sqlite3"
+    destination.write_text("preserve existing content", encoding="utf-8")
+    with pytest.raises(sqlite3.DatabaseError):
+        restore_database(backup, destination)
+    assert destination.read_text(encoding="utf-8") == "preserve existing content"
+    assert not (tmp_path / "existing.sqlite3.restore.tmp").exists()
