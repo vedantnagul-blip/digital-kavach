@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 from config.settings import SETTINGS
@@ -22,27 +23,36 @@ def backup_database(source: Path, destination: Path) -> dict[str, object]:
     if temporary.exists():
         temporary.unlink()
     try:
-        with sqlite3.connect(f"file:{source.resolve().as_posix()}?mode=ro", uri=True) as src:
-            with sqlite3.connect(temporary) as dst:
+        source_uri = f"file:{source.resolve().as_posix()}?mode=ro"
+        with closing(sqlite3.connect(source_uri, uri=True)) as src:
+            with closing(sqlite3.connect(temporary)) as dst:
                 src.backup(dst)
                 check = dst.execute("PRAGMA integrity_check").fetchone()
                 if not check or check[0] != "ok":
                     raise sqlite3.DatabaseError(f"Backup integrity check failed: {check}")
+                dst.commit()
+        # Both SQLite connections are closed before replacing the destination.
+        # Windows does not permit renaming an open database file.
         temporary.replace(destination)
     except Exception:
         if temporary.exists():
             temporary.unlink()
         raise
 
-    with sqlite3.connect(f"file:{destination.resolve().as_posix()}?mode=ro", uri=True) as verify:
+    destination_uri = f"file:{destination.resolve().as_posix()}?mode=ro"
+    with closing(sqlite3.connect(destination_uri, uri=True)) as verify:
         integrity = verify.execute("PRAGMA integrity_check").fetchone()
         tables = verify.execute(
             "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
         ).fetchone()[0]
     if not integrity or integrity[0] != "ok":
         raise sqlite3.DatabaseError(f"Written backup failed integrity check: {integrity}")
-    return {"destination": str(destination), "bytes": destination.stat().st_size,
-            "integrity": integrity[0], "table_count": int(tables)}
+    return {
+        "destination": str(destination),
+        "bytes": destination.stat().st_size,
+        "integrity": integrity[0],
+        "table_count": int(tables),
+    }
 
 
 def main() -> int:
