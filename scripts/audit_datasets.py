@@ -64,7 +64,7 @@ def audit_csv(path: Path) -> dict[str, Any]:
 
     conflicting_text_groups = sum(1 for values in exact_texts.values() if len(values) > 1)
     return {
-        "file": str(path.relative_to(ROOT)).replace("\\\\", "/"),
+        "file": str(path.relative_to(ROOT)).replace("\\", "/"),
         "rows": len(rows),
         "columns": columns,
         "missing_required_columns": missing_columns,
