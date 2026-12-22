@@ -1,0 +1,64 @@
+# Phase 7 implementation and validation record
+
+## Implemented on the Phase 7 branch
+
+### 7.1 Production-readiness baseline
+- Added the Phase 7 plan and explicit release gates in this document set.
+- CI now runs for `phase-7/**` branches on Windows and Ubuntu with Python 3.11 and 3.12.
+
+### 7.5 Input and model-loading security
+- Public message, URL, QR and auto-scan paths reject non-string values and enforce bounded input sizes before detector/model work.
+- Model artifact identifiers are restricted to simple names; path traversal and path escape attempts are rejected before joblib loading.
+- URL scanning remains offline: the scanner does not visit URLs, resolve DNS or follow redirects.
+- Regression tests cover oversized input and malicious model names.
+
+### 7.6 Privacy and persistence
+- PredictionLog stores verdict, score, confidence, evidence summaries and model version, not the submitted raw message or URL.
+- Added `python scripts/backup_database.py --output <backup-path>`.
+- The backup utility uses SQLite's online backup API, checks database integrity, and only publishes a verified backup file.
+- Automated tests verify backup contents, integrity, missing-source handling and same-path rejection.
+
+### 7.7 Operational safeguards
+- Documented the model-artifact trust boundary: joblib files are executable serialized objects and must only be loaded from trusted project-controlled artifacts.
+- The model loader now rejects path traversal names.
+- Training outputs remain reproducible workflow artifacts; no cloud inference or paid AI API was introduced.
+
+## Validation gaps that remain release blockers
+
+### 7.2 and 7.3 — message false positives and independent multilingual data
+The current committed Indian-language/Hinglish examples are synthetic. The repository does not yet contain enough independently collected, human-labelled English, Hindi, Marathi and Hinglish traffic to establish real-world false-positive or false-negative rates. Do not create fake examples and call them independent evidence. Add data only after recording:
+- publisher/source and collection date;
+- licence and permitted use/redistribution terms;
+- language and code-switching labels;
+- scam/safe label definition and reviewer process;
+- deduplication and template/family grouping;
+- consent/privacy handling and removal of personal data.
+
+Keep any new independent dataset separate from training until its terms and labels are reviewed. Evaluate it once as an untouched external set.
+
+### 7.4 — calibration
+Existing model scores are diagnostic signals. Sigmoid-mapped decision margins are not calibrated probabilities. No probability calibration claim is made in this phase record. A proper calibration task requires a sufficiently large, representative validation set, a frozen untouched test set, calibration plots/Brier score and threshold-specific precision, recall, FPR and FNR.
+
+### 7.8 — release decision
+Passing CI proves that the committed tests pass on the stated matrix; it does not establish real-world detection accuracy, comprehensive security, or production readiness. Before production use, the independent multilingual validation and calibration gaps above must be closed, and a security review must assess deployment-specific threat models, permissions, backups, restore drills and retention policy.
+
+## Commands
+
+Create a verified SQLite backup:
+
+```powershell
+python scripts/backup_database.py --output data/backups/digital_kavach_backup.sqlite3
+```
+
+Run the Phase 7 security/backup tests:
+
+```powershell
+python -m pytest -q tests/test_phase7_security_backup.py
+```
+
+Run the full suite and dataset audit:
+
+```powershell
+python -m pytest -q tests
+python scripts/audit_datasets.py
+```
