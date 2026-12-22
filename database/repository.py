@@ -55,9 +55,12 @@ class Repository:
                 "confidence": float(r.get("confidence", 0.0)),
                 "verification_status": r.get("verification_status", "unverified"),
                 "evidence_url": r.get("evidence_url", ""),
+                "expires_at": r.get("expires_at", ""),
+                "last_verified_at": r.get("verified_at") or r.get("collected_at") or "",
                 "extra_json": json.dumps({k: v for k, v in r.items()
                                           if k not in ("url", "domain", "category", "source",
-                                                       "confidence", "verification_status", "id")},
+                                                       "confidence", "verification_status", "id",
+                                                       "expires_at", "verified_at", "collected_at")},
                                          ensure_ascii=False, default=str),
                 "version": r.get("version", "1.0"),
             })
