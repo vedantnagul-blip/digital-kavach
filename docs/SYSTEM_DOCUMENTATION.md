@@ -4,7 +4,7 @@
 
 Digital Kavach is an active Python codebase, not yet a certified production fraud-prevention service. Its implementation contains message, URL, domain, UPI-intent and risk aggregation modules, a local SQLite persistence layer, curated knowledge-base JSON, data ingestion/training scripts, and tests.
 
-The checked-in test output file records **73 passed**. This is a historical report, not proof that the present commit has been executed in every supported environment. Run `pytest -q` on the current checkout before relying on it.
+The checked-in test output file records **73 passed**; that is a historical report. The latest Phase 3 GitHub Actions run on this branch passed all four matrix jobs (Windows/Ubuntu × Python 3.11/3.12), each with **150 passed, 10 skipped and 0 failed**. The skipped tests require local model/data/database artifacts that are not provisioned in a clean checkout. See [the verified CI run](https://github.com/vedantnagul-blip/digital-kavach/actions/runs/51111613770).
 
 The repository contains metadata for locally trained models. The metadata reports:
 - URL model: trained on historical URL data, with a domain-grouped test split.
@@ -78,7 +78,7 @@ A dataset's availability does not automatically grant permission to redistribute
 
 1. **Representative Indian-language data:** Build a legally usable, independently labelled corpus with realistic English, Hindi, Marathi and code-mixed examples. Include legitimate banking, OTP, payment and government messages as hard negatives.
 2. **Evaluation discipline:** Maintain a frozen, deduplicated, time-aware and domain-grouped holdout. Report precision, recall, FPR, FNR, per-language metrics, calibration and confidence intervals. Avoid training/test leakage.
-3. **Model provenance:** Record dataset hashes, licence, preprocessing version, code commit, environment, feature schema and model checksum in every artifact manifest.
+3. **Model provenance:** Training metadata now records input-dataset SHA-256 hashes, model-artifact SHA-256, random seed and runtime library versions. Licence and preprocessing-version fields still need to be embedded in every artifact manifest before the provenance gate is fully closed.
 4. **Safe model loading:** Treat serialized model files as executable trusted artifacts. Never load a model downloaded from an untrusted source.
 5. **URL parsing edge cases:** Add adversarial tests for Unicode/IDN, IPv4/IPv6, user-info, unusual ports, malformed encodings, trailing dots, shorteners and nested redirects. Do not visit the destination during scanning.
 6. **Threat-intelligence freshness:** Record feed age and source confidence. Distinguish verified phishing, malware, and unverified community-feed matches.
@@ -118,3 +118,18 @@ pytest -q
 ```
 
 The CLI's supported command names and flags are defined in `main.py`. Check the parser before relying on examples from older documentation.
+
+## Phase 3 training and evaluation controls
+
+- Message-model partitions group synthetic examples by source and `template_id` when available, keeping wording variants from the same template family together even across language variants. Older rows without template IDs use normalized-text grouping; real UCI SMS rows are isolated by normalized message text. A group must not cross train, validation, or test partitions.
+- Synthetic data cleaning accepts `label`, `label_class` or `label_bin` with explicit scam/legitimate or binary labels. Unknown label values fail validation instead of silently becoming legitimate; template IDs are preserved into the processed message dataset.
+- Synthetic holdout rows that share a training `template_id` or exact normalized message are removed before evaluation. If no independent holdout rows remain, holdout metrics are omitted rather than calculated on leaked data.
+- Candidate model selection uses the validation partition only. Message-model selection first applies a 5% validation false-positive-rate guardrail, then prefers F1; if no candidate meets the guardrail, it selects the strongest validation F1 and records the measured trade-off. The test partition and separate synthetic holdout are evaluation-only and do not select the model.
+- URL feature caches are bound to the ordered URL-input digest and feature-name schema. A stale, unreadable or mismatched cache is rebuilt rather than silently paired with newer labels.
+- A verified phishing or malware URL feed record is matched to that exact URL. It is not automatically promoted to a malicious registered-domain verdict, because a legitimate domain can host an isolated malicious path or compromised page. Domain-level verdicts require an explicit domain indicator.
+- Brand-lookalike training groups generated variants by official brand family, checks that both classes appear in train and test, and keeps variants of one brand in the same partition.
+- Model metadata records SHA-256 hashes for its input datasets and saved artifact, the random seed and runtime library versions. Licence and preprocessing-version provenance remain follow-up work.
+- Per-language holdout metrics are reported when the holdout file contains language labels. These remain synthetic diagnostic metrics, not estimates of real-world performance.
+- The current Indian-language message corpus is synthetic and template-limited. Production claims require independently collected, legally usable, human-labelled examples, with source provenance, consent/licensing review, language labels, and time-aware evaluation where timestamps are available.
+- The brand classifier remains an auxiliary signal trained on synthetic lookalike domains. Deterministic hostname analysis and curated official-domain references remain the primary brand evidence.
+

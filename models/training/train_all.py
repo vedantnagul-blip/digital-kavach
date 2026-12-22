@@ -5,7 +5,9 @@ were produced on a held-out set. All numbers written to data/reports/ come from
 these executed runs.
 """
 from __future__ import annotations
+import hashlib
 import json
+import os
 import random
 import sys
 import time
@@ -14,9 +16,10 @@ from pathlib import Path
 import joblib
 import numpy as np
 import pandas as pd
+import sklearn
 from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
-from sklearn.model_selection import GroupShuffleSplit, train_test_split
+from sklearn.model_selection import GroupShuffleSplit, StratifiedGroupKFold, train_test_split
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
@@ -37,10 +40,45 @@ PROC, REPORTS = DATA / "processed", DATA_REPORTS
 SEED = 42
 
 
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _training_provenance(dataset_paths: list[Path], model_path: Path) -> dict:
+    """Record hashes and runtime versions needed to reproduce an artifact."""
+    return {
+        "random_seed": SEED,
+        "code_commit": os.environ.get("GITHUB_SHA"),
+        "python_version": sys.version.split()[0],
+        "numpy_version": np.__version__,
+        "pandas_version": pd.__version__,
+        "scikit_learn_version": sklearn.__version__,
+        "dataset_sha256": {path.name: _sha256_file(path) for path in dataset_paths},
+        "model_sha256": _sha256_file(model_path),
+    }
+
+
 # ----------------------------------------------------------------- URL models
 def _url_feature_matrix(urls: list[str], cache: Path) -> np.ndarray:
+    # Cache validity must include both URL content and order; a same-length
+    # refreshed dataset must never reuse stale features against new labels.
+    url_digest = hashlib.sha256("\\n".join(urls).encode("utf-8")).hexdigest()
     if cache.exists():
-        return np.load(cache)["X"]
+        try:
+            with np.load(cache, allow_pickle=False) as cached:
+                cached_digest = str(cached["url_digest"].item())
+                cached_features = cached["X"]
+                cached_names = cached["feature_names"].tolist()
+                if (cached_digest == url_digest
+                        and cached_names == list(ML_FEATURES)
+                        and cached_features.shape == (len(urls), len(ML_FEATURES))):
+                    return cached_features
+        except (OSError, ValueError, KeyError):
+            log.warning("URL feature cache is stale or unreadable; rebuilding %s", cache)
     rows = []
     t0 = time.perf_counter()
     for i, u in enumerate(urls):
@@ -50,8 +88,17 @@ def _url_feature_matrix(urls: list[str], cache: Path) -> np.ndarray:
             log.info("url features %d/%d (%.1fs)", i + 1, len(urls), time.perf_counter() - t0)
     X = np.asarray(rows, dtype=np.float32)
     cache.parent.mkdir(parents=True, exist_ok=True)
-    np.savez_compressed(cache, X=X)
+    np.savez_compressed(cache, X=X, url_digest=np.asarray(url_digest),
+                        feature_names=np.asarray(ML_FEATURES))
     return X
+
+
+def _phishing_flag_rate(predictions: np.ndarray) -> float:
+    """Return the fraction predicted as phishing (internal positive label is 1)."""
+    values = np.asarray(predictions, dtype=int)
+    if values.size == 0:
+        raise ValueError("Cannot calculate phishing flag rate for an empty prediction set")
+    return float((values == 1).mean())
 
 
 def _size_bytes(model) -> int:
@@ -62,16 +109,32 @@ def _size_bytes(model) -> int:
     return n
 
 
+def _grouped_url_splits(y: np.ndarray, groups: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Create disjoint domain-group train/validation/test partitions."""
+    outer = GroupShuffleSplit(n_splits=1, test_size=0.2, random_state=SEED)
+    train_val, test = next(outer.split(np.zeros(len(y)), y, groups))
+    inner = GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=SEED + 1)
+    train_rel, val_rel = next(inner.split(np.zeros(len(train_val)), y[train_val], groups[train_val]))
+    train, validation = train_val[train_rel], train_val[val_rel]
+    for name, indices in (("train", train), ("validation", validation), ("test", test)):
+        if len(indices) == 0 or len(set(y[indices])) < 2:
+            raise ValueError(f"Grouped URL {name} partition must contain both labels; add labelled domain groups.")
+    if (set(groups[train]) & set(groups[validation])
+            or set(groups[train]) & set(groups[test])
+            or set(groups[validation]) & set(groups[test])):
+        raise AssertionError("URL domain-group leakage across train/validation/test")
+    return train, validation, test
+
+
 def train_url_models() -> dict:
     df = pd.read_csv(PROC / "url_dataset.csv", encoding="utf-8")
     X = _url_feature_matrix(df["url"].tolist(), PROC / "url_features.npz")
     y = df["label"].to_numpy(dtype=int)
     groups = df["domain_group"].astype(str).to_numpy()
-    gss = GroupShuffleSplit(n_splits=1, test_size=0.2, random_state=SEED)
-    tr, te = next(gss.split(X, y, groups))
-    assert not (set(groups[tr]) & set(groups[te])), "domain leakage between train and test"
-    log.info("URL split: train=%d test=%d groups_train=%d groups_test=%d",
-             len(tr), len(te), len(set(groups[tr])), len(set(groups[te])))
+    tr, va, te = _grouped_url_splits(y, groups)
+    log.info("URL split: train=%d validation=%d test=%d groups=%d/%d/%d",
+             len(tr), len(va), len(te), len(set(groups[tr])),
+             len(set(groups[va])), len(set(groups[te])))
 
     candidates = {
         "logistic_regression": make_pipeline(StandardScaler(),
@@ -94,40 +157,56 @@ def train_url_models() -> dict:
         model.fit(X[tr], y[tr])
         train_s = time.perf_counter() - t0
         t1 = time.perf_counter()
-        pred = model.predict(X[te])
-        infer_ms = (time.perf_counter() - t1) / len(te) * 1000
-        m = compute_metrics(y[te], pred)
-        row = {"model": name, **m, "training_seconds": round(train_s, 2),
+        val_pred = model.predict(X[va])
+        infer_ms = (time.perf_counter() - t1) / max(len(va), 1) * 1000
+        val_metrics = compute_metrics(y[va], val_pred)
+        row = {"model": name, **{f"validation_{k}": v for k, v in val_metrics.items()},
+               "training_seconds": round(train_s, 2),
                "inference_ms_per_1000": round(infer_ms * 1000, 2),
                "model_size_bytes": _size_bytes(model)}
         results.append(row)
         fitted[name] = model
-        log.info("URL %-24s F1=%.4f FPR=%.4f FNR=%.4f train=%.1fs", name, m["f1"],
-                 m["false_positive_rate"], m["false_negative_rate"], train_s)
+        log.info("URL %-24s validation_F1=%.4f FPR=%.4f FNR=%.4f train=%.1fs",
+                 name, val_metrics["f1"], val_metrics["false_positive_rate"],
+                 val_metrics["false_negative_rate"], train_s)
 
-    # Selection: FPR is a hard constraint (low false positives is a project goal).
-    eligible = [r for r in results if r["false_positive_rate"] <= 0.05] or results
-    best = max(eligible, key=lambda r: (r["f1"], -r["false_positive_rate"]))
-    name, model = best["model"], fitted[best["model"]]
-    joblib.dump(model, MODELS / "url_model.joblib", compress=3)
-    meta = {"name": "url_model", "version": f"url-{utcnow()[:10]}-rf42", "algorithm": name,
+    # Candidate selection uses validation only; the test set is touched once below.
+    eligible = [r for r in results if r["validation_false_positive_rate"] <= 0.05] or results
+    selected = max(eligible, key=lambda r: (r["validation_f1"],
+                                            -r["validation_false_positive_rate"],
+                                            -r["validation_false_negative_rate"]))
+    name = selected["model"]
+    model = candidates[name]
+    fit_indices = np.concatenate([tr, va])
+    model.fit(X[fit_indices], y[fit_indices])
+    test_pred = model.predict(X[te])
+    test_metrics = compute_metrics(y[te], test_pred)
+    best = {**selected, **{f"test_{k}": v for k, v in test_metrics.items()}}
+    url_model_path = MODELS / "url_model.joblib"
+    joblib.dump(model, url_model_path, compress=3)
+    meta = {"name": "url_model",
+            "training_provenance": _training_provenance([PROC / "url_dataset.csv"], url_model_path), "version": f"url-{utcnow()[:10]}-group42", "algorithm": name,
             "feature_set": ML_FEATURES, "n_features": len(ML_FEATURES),
-            "training_rows": int(len(tr)), "test_rows": int(len(te)),
-            "split": "GroupShuffleSplit by registered domain, test_size=0.2, seed=42",
+            "training_rows": int(len(fit_indices)), "validation_rows": int(len(va)),
+            "test_rows": int(len(te)),
+            "split": "GroupShuffleSplit by registered domain: 20% test groups, then 25% of remaining groups for validation; seed=42",
+            "train_groups": int(len(set(groups[tr]))),
+            "validation_groups": int(len(set(groups[va]))),
+            "test_groups": int(len(set(groups[te]))), "group_overlap": False,
             "leakage_controls": ["excluded is_https/has_www (collection artifacts)",
                                  "excluded all HTML/page-derived PhiUSIIL columns",
                                  "deduplicated URLs", "dropped domains with conflicting labels",
-                                 "grouped train/test by registered domain"],
+                                 "grouped train/validation/test by registered domain",
+                                 "candidate selection uses validation only; test is evaluation-only"],
             "selected_metrics": best, "trained_at": utcnow(),
             "note": "Trained on historical PhiUSIIL URLs. Model output is a signal, not proof of fraud."}
     (MODELS / "url_model.metadata.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
 
-    # Save split membership + test predictions for FP/FN analysis.
     te_df = df.iloc[te][["url", "label", "domain_group"]].copy()
-    te_df["pred"] = model.predict(X[te])
+    te_df["pred"] = test_pred
     te_df.to_csv(PROC / "url_test_predictions.csv", index=False, encoding="utf-8")
 
-    # ---- external, time-separated evaluation on recent PhishTank URLs ----
+    # External diagnostic samples are not used for training or model selection.
     external = {"note": "External evaluation, NOT used for training or model selection."}
     pt = pd.read_csv(PROC / "phishtank_verified.csv", encoding="utf-8", dtype=str)
     pt = pt.sort_values("submission_time")
@@ -137,47 +216,105 @@ def train_url_models() -> dict:
                      for u in sample["url"].tolist()], dtype=np.float32)
     pred_p = model.predict(Xp)
     external["recent_phishtank_sample"] = int(len(sample))
-    external["recent_phishtank_recall"] = round(float(pred_p.mean()), 4)
+    external["recent_phishtank_phishing_recall_estimate"] = round(_phishing_flag_rate(pred_p), 4)
     external["recent_phishtank_from"] = str(sample["submission_time"].min())
     external["recent_phishtank_to"] = str(sample["submission_time"].max())
+    external["recent_phishtank_label_note"] = "Verified PhishTank rows are phishing positives; flag rate is a recall-like diagnostic, not a full benchmark."
     tranco = pd.read_csv(PROC / "tranco_domains.csv", encoding="utf-8")
     legit = tranco.sample(min(4000, len(tranco)), random_state=SEED)["domain"].tolist()
     Xl = np.asarray([[extract_url_features("https://" + d + "/")[k] for k in ML_FEATURES]
                      for d in legit], dtype=np.float32)
     pred_l = model.predict(Xl)
     external["tranco_control_sample"] = int(len(legit))
-    external["tranco_control_flag_rate"] = round(float(pred_l.mean()), 4)
+    external["tranco_control_phishing_flag_rate"] = round(_phishing_flag_rate(pred_l), 4)
     external["limitation"] = ("Tranco popularity is not proof of safety; this flag rate is an "
-                              "indicative false-positive check, not a ground-truth FPR.")
+                              "indicative false-positive check (internal label 1 is phishing), not a ground-truth FPR.")
 
     out = {"task": "url_phishing_detection", "trained_at": utcnow(),
            "dataset": "PhiUSIIL (UCI 967), CC BY 4.0",
-           "rows": int(len(df)), "train_rows": int(len(tr)), "test_rows": int(len(te)),
-           "split": meta["split"], "comparison": results, "selected": best,
-           "external_temporal_evaluation": external,
+           "rows": int(len(df)), "train_rows": int(len(tr)), "validation_rows": int(len(va)),
+           "test_rows": int(len(te)), "split": meta["split"], "comparison": results,
+           "selected": best, "external_temporal_evaluation": external,
            "caveats": ["No timestamp in PhiUSIIL -> time-separated split impossible on that dataset",
                        "Grouped domain split reduces but does not eliminate all leakage",
+                       "Candidate selection uses validation only; test is evaluation-only",
                        "Real-world class balance differs from this dataset (42% phishing here)"]}
     (DATA_REPORTS / "url_model_comparison.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
     return out
 
 
 # ------------------------------------------------------------- message models
+def _message_group_keys(frame: pd.DataFrame) -> np.ndarray:
+    """Keep synthetic template variants together and isolate real SMS duplicates."""
+    from datasets.preprocessing import dedup_key_message
+
+    groups = []
+    for row in frame.to_dict("records"):
+        if row.get("origin") == "synthetic":
+            template_id = row.get("template_id")
+            source = str(row.get("source", "synthetic")).strip().lower()
+            if template_id is not None and not pd.isna(template_id) and str(template_id).strip():
+                # Template IDs identify the underlying message family even when
+                # generated examples have different amounts, URLs or wording.
+                groups.append(f"synthetic:{source}:template:{str(template_id).strip().lower()}")
+            else:
+                # Older processed datasets may not carry template_id. Fall back
+                # to exact normalized text rather than grouping every message
+                # in a language/category into one oversized group.
+                groups.append(f"synthetic:{source}:text:{dedup_key_message(str(row.get('text', '')))}")
+        else:
+            groups.append(f"real:{dedup_key_message(str(row.get('text', '')))}")
+    return np.asarray(groups, dtype=object)
+
+
+def _grouped_message_splits(y: np.ndarray, groups: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Create train/validation/test partitions with no group crossing."""
+    outer = StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=SEED)
+    train_val, test = next(outer.split(np.zeros(len(y)), y, groups))
+    inner = StratifiedGroupKFold(n_splits=4, shuffle=True, random_state=SEED + 1)
+    train_rel, val_rel = next(inner.split(np.zeros(len(train_val)), y[train_val], groups[train_val]))
+    train, val = train_val[train_rel], train_val[val_rel]
+    if len(set(y[train])) < 2 or len(set(y[val])) < 2 or len(set(y[test])) < 2:
+        raise ValueError("Grouped message split produced a partition without both classes; add labelled groups.")
+    if (set(groups[train]) & set(groups[val]) or set(groups[train]) & set(groups[test])
+            or set(groups[val]) & set(groups[test])):
+        raise AssertionError("message template group leakage across train/validation/test")
+    return train, val, test
+
+
+def _select_message_candidate(results: list[dict]) -> dict:
+    """Prefer strong F1 among candidates meeting the validation FPR guardrail."""
+    if not results:
+        raise ValueError("Cannot select a message model from an empty candidate list")
+    eligible = [r for r in results if r["validation_false_positive_rate"] <= 0.05] or results
+    return max(eligible, key=lambda r: (r["validation_f1"],
+                                        -r["validation_false_positive_rate"],
+                                        -r["validation_false_negative_rate"]))
+
+
 def train_message_models() -> dict:
-    sms = pd.read_csv(PROC / "sms_messages.csv", encoding="utf-8")[["text", "label"]]
+    sms = pd.read_csv(PROC / "sms_messages.csv", encoding="utf-8")
+    sms = sms[["text", "label"]].copy()
     sms["source"] = "UCI SMS Spam Collection (real, English, ~2011)"
     sms["origin"] = "real"
-    ind = pd.read_csv(PROC / "indian_messages.csv", encoding="utf-8")[["text", "label"]]
+    ind = pd.read_csv(PROC / "indian_messages.csv", encoding="utf-8")
+    required = {"text", "label"}
+    if not required.issubset(ind.columns):
+        raise ValueError("indian_messages.csv must contain text and label columns")
     ind["source"] = "Digital Kavach synthetic Indian corpus"
     ind["origin"] = "synthetic"
-    df = pd.concat([sms, ind], ignore_index=True)
+    df = pd.concat([sms, ind], ignore_index=True, sort=False)
     from datasets.deduplication import dedupe_messages
     df, st = dedupe_messages(df, "text", "label")
-    X = df["text"].astype(str).tolist()
+    df["language"] = df.get("language", pd.Series("unknown", index=df.index)).fillna("unknown")
+    df["category"] = df.get("category", pd.Series("uncategorized", index=df.index)).fillna("uncategorized")
+    X = df["text"].astype(str).to_numpy()
     y = df["label"].to_numpy(dtype=int)
-    Xtr, Xte, ytr, yte = train_test_split(X, y, test_size=0.2, random_state=SEED, stratify=y)
+    groups = _message_group_keys(df)
+    tr, va, te = _grouped_message_splits(y, groups)
+
     hold = pd.read_csv(PROC / "holdout_eval.csv", encoding="utf-8")
-    Xh, yh = hold["text"].astype(str).tolist(), hold["label_bin"].to_numpy(dtype=int)
+    Xh, yh = hold["text"].astype(str).to_numpy(), hold["label_bin"].to_numpy(dtype=int)
 
     candidates = {
         "tfidf_word_logistic_regression": build_word_pipeline(),
@@ -190,55 +327,88 @@ def train_message_models() -> dict:
                                            class_weight="balanced")),
         ]),
     }
-    results, fitted = [], {}
+    results, validation_fitted = [], {}
     for name, model in candidates.items():
         t0 = time.perf_counter()
-        model.fit(Xtr, ytr)
+        model.fit(X[tr], y[tr])
         train_s = time.perf_counter() - t0
         t1 = time.perf_counter()
-        pred = model.predict(Xte)
-        infer_ms = (time.perf_counter() - t1) / len(Xte) * 1000
-        test_m = compute_metrics(yte, pred)
-        hp = model.predict(Xh)
-        hold_m = compute_metrics(yh, hp)
-        row = {"model": name, **{f"test_{k}": v for k, v in test_m.items()},
-               **{f"holdout_{k}": v for k, v in hold_m.items()},
+        val_pred = model.predict(X[va])
+        infer_ms = (time.perf_counter() - t1) / max(len(va), 1) * 1000
+        val_m = compute_metrics(y[va], val_pred)
+        row = {"model": name, **{f"validation_{k}": v for k, v in val_m.items()},
                "training_seconds": round(train_s, 2),
                "inference_ms_per_1000": round(infer_ms * 1000, 2),
                "model_size_bytes": _size_bytes(model)}
         results.append(row)
-        fitted[name] = model
-        log.info("MSG %-32s test_F1=%.4f holdout_F1=%.4f holdout_FPR=%.4f", name,
-                 test_m["f1"], hold_m["f1"], hold_m["false_positive_rate"])
+        validation_fitted[name] = model
+        log.info("MSG %-32s validation_F1=%.4f validation_FPR=%.4f validation_FNR=%.4f",
+                 name, val_m["f1"], val_m["false_positive_rate"], val_m["false_negative_rate"])
 
-    # Select for LOW FALSE POSITIVES first, then F1 on the untouched holdout.
-    best = min(results, key=lambda r: (r["holdout_false_positive_rate"], -r["holdout_f1"], -r["test_f1"]))
-    name, model = best["model"], fitted[best["model"]]
-    joblib.dump(model, MODELS / "message_model.joblib", compress=3)
-    meta = {"name": "message_model", "version": f"msg-{utcnow()[:10]}-s42", "algorithm": name,
-            "training_rows": int(len(Xtr)), "test_rows": int(len(Xte)),
-            "holdout_rows": int(len(Xh)),
-            "split": "stratified 80/20 random split + separate untouched synthetic holdout",
+    # Model choice uses validation data only. Test and holdout remain evaluation-only.
+    best = _select_message_candidate(results)
+    name = best["model"]
+    final_model = candidates[name]
+    fit_indices = np.concatenate([tr, va])
+    final_model.fit(X[fit_indices], y[fit_indices])
+    test_pred = final_model.predict(X[te])
+    test_metrics = compute_metrics(y[te], test_pred)
+    hold_metrics = {}
+    holdout_by_language = {}
+    if len(Xh):
+        hold_pred = final_model.predict(Xh)
+        hold_metrics = compute_metrics(yh, hold_pred)
+        if "language" in hold.columns:
+            for language, part in hold.assign(_pred=hold_pred).groupby("language"):
+                holdout_by_language[str(language)] = compute_metrics(
+                    part["label_bin"].to_numpy(dtype=int), part["_pred"].to_numpy(dtype=int))
+
+    best = {**best, **{f"test_{k}": v for k, v in test_metrics.items()},
+            **{f"holdout_{k}": v for k, v in hold_metrics.items()}}
+    message_model_path = MODELS / "message_model.joblib"
+    joblib.dump(final_model, message_model_path, compress=3)
+    split_meta = {
+        "strategy": "StratifiedGroupKFold: 20% test groups, then 25% of remaining groups for validation",
+        "grouping": "synthetic rows grouped by source+template_id when available (normalized text fallback); real UCI SMS rows isolated by normalized text",
+        "train_rows": int(len(tr)), "validation_rows": int(len(va)), "test_rows": int(len(te)),
+        "train_groups": int(len(set(groups[tr]))), "validation_groups": int(len(set(groups[va]))),
+        "test_groups": int(len(set(groups[te]))),
+        "group_overlap": False,
+    }
+    meta = {"name": "message_model", "version": f"msg-{utcnow()[:10]}-group42", "algorithm": name,
+            "training_provenance": _training_provenance(
+                [PROC / "sms_messages.csv", PROC / "indian_messages.csv", PROC / "holdout_eval.csv"],
+                message_model_path),
+            "training_rows": int(len(fit_indices)), "validation_rows": int(len(va)),
+            "test_rows": int(len(te)), "holdout_rows": int(len(Xh)),
+            "split": split_meta,
             "sources": {"real_english_sms": int(len(sms)), "synthetic_indian": int(len(ind))},
-            "selected_metrics": best, "trained_at": utcnow(),
-            "warning": "Majority of Indian-language examples are synthetic. This model must NOT be used to claim real-world accuracy."}
+            "selected_metrics": best, "holdout_by_language": holdout_by_language,
+            "holdout_evaluation_status": ("available_after_overlap_filtering" if len(Xh)
+                                          else "unavailable_after_leakage_filtering"),
+            "trained_at": utcnow(),
+            "warning": "Indian-language data is synthetic. Holdout metrics are diagnostic only and do not establish real-world accuracy."}
     (MODELS / "message_model.metadata.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
 
     out = {"task": "scam_message_classification", "trained_at": utcnow(),
-           "rows": int(len(df)), "dedup": st.as_dict(),
-           "train_rows": int(len(Xtr)), "test_rows": int(len(Xte)),
-           "holdout_rows": int(len(Xh)), "comparison": results, "selected": best,
+           "rows": int(len(df)), "dedup": st.as_dict(), "split": split_meta,
+           "train_rows": int(len(tr)), "validation_rows": int(len(va)),
+           "test_rows": int(len(te)), "holdout_rows": int(len(Xh)),
+           "comparison": results, "selected": best, "holdout_by_language": holdout_by_language,
+           "holdout_evaluation_status": ("available_after_overlap_filtering" if len(Xh)
+                                         else "unavailable_after_leakage_filtering"),
            "caveats": ["UCI SMS corpus is English, ~2011 and not scam-specific",
-                       "Indian en/hi/mr examples are synthetic and template-limited",
-                       "No time-separated split available for the message corpus",
-                       "Holdout is synthetic; real Indian traffic is required before production use"]}
+                       "Synthetic Indian template families are grouped by template_id when available; legacy rows use normalized-text fallback",
+                       "Model selection uses validation data only; test and holdout are not used for selection",
+                       "Holdout is synthetic and cannot estimate deployed performance",
+                       "Holdout rows sharing training template families or exact messages are removed; metrics are omitted if none remain",
+                       "Independent, human-labelled Indian-language traffic is required before production claims"]}
     (DATA_REPORTS / "message_model_comparison.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
     return out
 
-
 # --------------------------------------------------------------- brand model
 def train_brand_model() -> dict:
-    """Synthetic lookalike detector. Trained on generated .example domains only."""
+    """Synthetic lookalike detector with brand-family grouped evaluation."""
     import re
     from sklearn.feature_extraction.text import TfidfVectorizer
     from sklearn.pipeline import Pipeline
@@ -246,56 +416,72 @@ def train_brand_model() -> dict:
     kb = json.loads((KB / "brand_domains.json").read_text(encoding="utf-8"))["records"]
     tokens = sorted({r["domain"].split(".")[0] for r in kb if len(r["domain"].split(".")[0]) >= 4})
     random.seed(SEED)
-    pos, neg = set(), set()
+    positive: dict[str, str] = {}
+    negative: dict[str, str] = {}
     subs = {"o": "0", "i": "1", "l": "1", "e": "3", "a": "4", "s": "5", "b": "8"}
-    keywords = ["verify", "secure", "update", "support", "login", "kyc", "care", "refund"]
-    for t in tokens:
-        pos.add(f"{t}-verify.example")
-        pos.add(f"{t}-secure.example")
-        pos.add(f"{t}.co.in.login-verify.example")
-        pos.add(f"{t}support.example")
-        for i, c in enumerate(t):
-            if c in subs:
-                pos.add(f"{t[:i]}{subs[c]}{t[i+1:]}.example")
-        if len(t) > 4:
-            pos.add(f"{t[:-1]}.example")
-            pos.add(f"{t}0.example")
-    for r in kb:
-        neg.add(r["domain"])
+    for token in tokens:
+        variants = {f"{token}-verify.example", f"{token}-secure.example",
+                    f"{token}.co.in.login-verify.example", f"{token}support.example"}
+        for i, char in enumerate(token):
+            if char in subs:
+                variants.add(f"{token[:i]}{subs[char]}{token[i + 1:]}.example")
+        if len(token) > 4:
+            variants.update({f"{token[:-1]}.example", f"{token}0.example"})
+        for domain in variants:
+            positive[domain] = f"brand:{token}"
+    for record in kb:
+        domain = record["domain"].lower()
+        token = domain.split(".")[0]
+        negative[domain] = f"brand:{token}"
     tranco = pd.read_csv(PROC / "tranco_domains.csv", encoding="utf-8")["domain"].tolist()
-    for d in random.sample(tranco, min(3000, len(tranco))):
-        if not any(t in d for t in tokens):
-            neg.add(d)
+    for domain in random.sample(tranco, min(3000, len(tranco))):
+        if not any(token in domain for token in tokens):
+            negative[domain] = f"tranco:{domain}"
     for i in range(600):
-        neg.add(f"generic-service-{i}.example")
-    pos, neg = sorted(pos), sorted(neg)
-    X = pos + neg
-    y = np.array([1] * len(pos) + [0] * len(neg))
-    Xtr, Xte, ytr, yte = train_test_split(X, y, test_size=0.25, random_state=SEED, stratify=y)
+        domain = f"generic-service-{i}.example"
+        negative[domain] = f"generic:{i}"
+
+    # Keep every generated lookalike for one brand in the same partition.
+    X = list(positive) + list(negative)
+    y = np.asarray([1] * len(positive) + [0] * len(negative), dtype=int)
+    groups = np.asarray(list(positive.values()) + list(negative.values()), dtype=object)
+    splitter = GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=SEED)
+    train_idx, test_idx = next(splitter.split(X, y, groups))
+    if set(groups[train_idx]) & set(groups[test_idx]):
+        raise AssertionError("brand-family leakage across train/test split")
+    if len(set(y[train_idx])) < 2 or len(set(y[test_idx])) < 2:
+        raise ValueError("Grouped brand split must contain both classes in train and test; add labelled brand families.")
+
     model = Pipeline([("tfidf", TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), min_df=2)),
                       ("clf", LogisticRegression(max_iter=800, class_weight="balanced", random_state=SEED))])
     t0 = time.perf_counter()
-    model.fit(Xtr, ytr)
+    model.fit([X[i] for i in train_idx], y[train_idx])
     train_s = time.perf_counter() - t0
     t1 = time.perf_counter()
-    pred = model.predict(Xte)
-    infer_ms = (time.perf_counter() - t1) / len(Xte) * 1000
-    m = compute_metrics(yte, pred)
-    joblib.dump(model, MODELS / "brand_model.joblib", compress=3)
-    meta = {"name": "brand_model", "version": f"brand-{utcnow()[:10]}-s42",
-            "algorithm": "char_wb TF-IDF + LogisticRegression", "training_rows": int(len(Xtr)),
-            "test_rows": int(len(Xte)), "selected_metrics": m, "trained_at": utcnow(),
-            "warning": "Trained entirely on SYNTHETIC .example lookalikes. Auxiliary weak signal only; never a confirmed-malicious verdict."}
+    pred = model.predict([X[i] for i in test_idx])
+    infer_ms = (time.perf_counter() - t1) / max(len(test_idx), 1) * 1000
+    metrics = compute_metrics(y[test_idx], pred)
+    brand_model_path = MODELS / "brand_model.joblib"
+    joblib.dump(model, brand_model_path, compress=3)
+    meta = {"name": "brand_model",
+            "training_provenance": _training_provenance(
+                [KB / "brand_domains.json", PROC / "tranco_domains.csv"], brand_model_path), "version": f"brand-{utcnow()[:10]}-group42",
+            "algorithm": "char_wb TF-IDF + LogisticRegression",
+            "training_rows": int(len(train_idx)), "test_rows": int(len(test_idx)),
+            "split": "GroupShuffleSplit by brand family; generated variants of one brand never cross partitions",
+            "train_groups": int(len(set(groups[train_idx]))), "test_groups": int(len(set(groups[test_idx]))),
+            "selected_metrics": metrics, "trained_at": utcnow(),
+            "warning": "Trained entirely on synthetic .example lookalikes and curated negatives. Auxiliary weak signal only; never a confirmed-malicious verdict."}
     (MODELS / "brand_model.metadata.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
     out = {"task": "brand_impersonation", "trained_at": utcnow(),
-           "positive_examples": len(pos), "negative_examples": len(neg),
+           "positive_examples": len(positive), "negative_examples": len(negative),
            "training_seconds": round(train_s, 2), "inference_ms_per_1000": round(infer_ms * 1000, 2),
-           "model_size_bytes": _size_bytes(model), **m,
-           "caveats": ["100% synthetic training data using reserved .example domains",
-                       "Used only as a weak auxiliary signal in the domain detector"]}
+           "model_size_bytes": _size_bytes(model), "split": meta["split"], **metrics,
+           "caveats": ["100% synthetic lookalike positives; no live malicious-domain labels",
+                       "brand-family grouping prevents same-brand generated variants crossing the split",
+                       "used only as a weak auxiliary signal in the domain detector"]}
     (DATA_REPORTS / "brand_model_comparison.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
     return out
-
 
 def train_all() -> dict:
     MODELS.mkdir(parents=True, exist_ok=True)

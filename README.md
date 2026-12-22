@@ -60,7 +60,7 @@ Each scan prints a JSON report containing the verdict, risk score, confidence, m
 ```bash
 pytest -q
 ```
-The repository includes unit and end-to-end evaluation cases. The checked-in historical test report records 73 passing tests; run the command above to verify the current checkout and environment.
+The repository includes unit and end-to-end evaluation cases. The latest Phase 3 GitHub Actions run passed on Windows and Ubuntu with Python 3.11 and 3.12: **150 passed, 10 skipped, 0 failed in each environment**. The skipped tests require local model/data/database artifacts that are not included in a clean checkout. See [the Phase 3 CI run](https://github.com/vedantnagul-blip/digital-kavach/actions/runs/51111613770).
 
 ## Training and data
 ```bash

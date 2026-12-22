@@ -51,3 +51,18 @@ def test_domain_detector_unknown_domain_is_not_suspicious():
     d = DomainDetector()
     r = d.analyse("completely-unknown-xyz.example")
     assert not [s for s in r.signals if s.weight > 0]
+
+def test_hdfc_brand_plus_lure_domain_is_flagged():
+    matches = analyse_brand("https://hdfcbanksecure-login.example/verify", OFFICIAL)
+    assert any(m.kind == "brand_plus_keyword" and m.brand == "HDFC Bank" for m in matches)
+
+
+def test_brand_name_in_path_does_not_trigger_impersonation_even_with_lure_words():
+    assert analyse_brand("https://unrelated.example/hdfcbank-secure-login/verify", OFFICIAL) == []
+
+
+def test_legitimate_official_hdfc_subdomain_is_not_typosquat():
+    matches = analyse_brand("https://netbanking.hdfcbank.com/login", OFFICIAL)
+    assert any(m.kind == "official" for m in matches)
+    assert not any(m.kind in ("homoglyph", "typosquat", "deceptive_subdomain") for m in matches)
+
