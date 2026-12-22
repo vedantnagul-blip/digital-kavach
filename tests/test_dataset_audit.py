@@ -59,3 +59,16 @@ def test_build_audit_detects_exact_holdout_overlap(tmp_path):
     assert result["holdout_overlap"]["checked"] is True
     assert result["holdout_overlap"]["exact_text_overlap_rows"] == 1
     assert result["status"] == "review_required"
+
+
+def test_audit_supports_url_datasets_without_language_column(tmp_path):
+    path = tmp_path / "processed" / "url_dataset.csv"
+    _write_csv(path, [
+        {"url": "https://bank.example/login", "label": "1", "domain_group": "bank.example"},
+        {"url": "https://shop.example/", "label": "0", "domain_group": "shop.example"},
+    ])
+    result = audit.audit_csv(path)
+    assert result["record_field"] == "url"
+    assert result["label_counts"] == {"0": 1, "1": 1}
+    assert result["language_counts"] == {"unknown": 2}
+    assert result["status"] == "ok"
