@@ -164,3 +164,29 @@ def test_message_holdout_removes_exact_text_and_known_pattern_overlap():
 
     assert removed == 2
     assert filtered["text"].tolist() == ["Independent unseen message"]
+
+
+def test_url_candidate_selection_obeys_tranco_false_positive_guardrail():
+    from models.training.train_all import _select_url_candidate
+
+    candidates = [
+        {"model": "high_f1_but_overflags", "validation_f1": 0.99,
+         "validation_false_positive_rate": 0.01, "validation_tranco_control_flag_rate": 0.80},
+        {"model": "lower_f1_balanced", "validation_f1": 0.91,
+         "validation_false_positive_rate": 0.03, "validation_tranco_control_flag_rate": 0.04},
+    ]
+
+    assert _select_url_candidate(candidates)["model"] == "lower_f1_balanced"
+
+
+def test_url_candidate_selection_reports_best_control_when_guardrail_unmet():
+    from models.training.train_all import _select_url_candidate
+
+    candidates = [
+        {"model": "higher_f1", "validation_f1": 0.99,
+         "validation_false_positive_rate": 0.01, "validation_tranco_control_flag_rate": 0.70},
+        {"model": "lower_control_flag_rate", "validation_f1": 0.80,
+         "validation_false_positive_rate": 0.04, "validation_tranco_control_flag_rate": 0.25},
+    ]
+
+    assert _select_url_candidate(candidates)["model"] == "lower_control_flag_rate"
