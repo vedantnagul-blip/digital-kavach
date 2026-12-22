@@ -227,11 +227,17 @@ def build_staging(version: str) -> dict[str, int]:
             if uh_feed:
                 normalized_uh = normalize_publisher_feed("urlhaus", uh_feed)["records"]
                 feed_rows.extend(normalized_uh)
+                uh_metadata = {
+                    normalize_url(row.get("url", "")): row
+                    for row in uh.to_dict("records") if row.get("url")
+                }
                 malware_rows = [{
                     "id": r["id"], "url": r["url"], "domain": r["domain"],
                     "source": r["source"], "confidence": r["confidence"],
                     "verification_status": r["verification_status"],
-                    "threat": "", "url_status": "", "version": version,
+                    "threat": uh_metadata.get(r["url"], {}).get("threat", ""),
+                    "url_status": uh_metadata.get(r["url"], {}).get("url_status", ""),
+                    "version": version,
                 } for r in normalized_uh]
 
         ti = [{
