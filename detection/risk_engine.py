@@ -24,8 +24,8 @@ log = get_logger("detection.risk_engine")
 SAFE_MAX = 29.9
 SCAM_MIN = 70.0
 BARE_URL_RE = re.compile(
-    r"(?i)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}"
-    r"(?::\\d{1,5})?(?:[/?#][^\\s]*)?$"
+    r"(?i)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}"
+    r"(?::\d{1,5})?(?:[/?#][^\s]*)?$"
 )
 
 ACTIONS = {
