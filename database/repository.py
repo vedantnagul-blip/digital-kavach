@@ -232,22 +232,31 @@ class ThreatIndex:
             try:
                 import sqlite3
                 con = sqlite3.connect(SETTINGS.resolved_db_path(), timeout=10)
-                q = ("SELECT normalized_value, value, category, source, confidence, "
+                q = ("SELECT indicator_type, normalized_value, value, category, source, confidence, "
                      "evidence_url, verification_status, domain FROM threat_indicators")
-                for key, value, category, source, conf, ev, status, dom in con.execute(q):
-                    key = key or normalize_url(value)
-                    target = {"verified_phishing": idx.phishing_urls,
-                              "malware_urls": idx.malware_urls,
-                              "suspicious_unverified": idx.suspicious_urls}.get(category)
-                    if target is not None:
-                        target[key] = {"category": category, "source": source,
-                                       "confidence": conf, "evidence_url": ev,
-                                       "verification_status": status}
-                        if dom:
-                            if category == "verified_phishing":
-                                idx.phishing_domains.add(dom)
-                            elif category == "malware_urls":
-                                idx.malware_domains.add(dom)
+                for kind, key, value, category, source, conf, ev, status, dom in con.execute(q):
+                    # A PhishTank/URLhaus URL record proves something about that
+                    # exact URL, not every page hosted by its registered domain.
+                    # Promote to a domain-level indicator only when the source
+                    # explicitly supplied a domain indicator (indicator_type=domain).
+                    kind = (kind or "").lower()
+                    if not kind:
+                        kind = "url" if str(key or value).lower().startswith(("http://", "https://")) else "domain"
+                    if kind == "url":
+                        key = key or normalize_url(value)
+                        target = {"verified_phishing": idx.phishing_urls,
+                                  "malware_urls": idx.malware_urls,
+                                  "suspicious_unverified": idx.suspicious_urls}.get(category)
+                        if target is not None and key:
+                            target[key] = {"category": category, "source": source,
+                                           "confidence": conf, "evidence_url": ev,
+                                           "verification_status": status}
+                    elif kind == "domain":
+                        domain = registered_domain(value or dom or key or "")
+                        if domain and category in ("verified_phishing", "verified_phishing_domain"):
+                            idx.phishing_domains.add(domain)
+                        elif domain and category in ("malware_urls", "malware_domain"):
+                            idx.malware_domains.add(domain)
                 con.close()
             except Exception:                                    # noqa: BLE001 - DB is optional offline
                 pass
