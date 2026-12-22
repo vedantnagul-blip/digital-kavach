@@ -10,13 +10,13 @@
 - Public message, URL, QR and auto-scan paths reject non-string values and enforce bounded input sizes before detector/model work.
 - Model artifact identifiers are restricted to simple names; path traversal and path escape attempts are rejected before joblib loading.
 - URL scanning remains offline: the scanner does not visit URLs, resolve DNS or follow redirects.
-- Regression tests cover oversized input and malicious model names.
+- Regression tests cover oversized input, malicious model names, IDN/punycode, Unicode-dot, IPv4/IPv6, unusual ports, user-info, malformed encodings and nested URL strings.
 
 ### 7.6 Privacy and persistence
 - PredictionLog stores verdict, score, confidence, evidence summaries and model version, not the submitted raw message or URL.
 - Added `python scripts/backup_database.py --output <backup-path>`.
 - The backup utility uses SQLite's online backup API, checks database integrity, and only publishes a verified backup file.
-- Automated tests verify backup contents, integrity, missing-source handling and same-path rejection.
+- Added `python scripts/restore_database.py --backup <backup-path> --output <database-path>`; restore verifies source and restored database integrity and table count before atomically replacing the destination.\n- Automated tests verify backup and restore contents, integrity, missing-source handling, same-path rejection and corrupt-backup preservation.
 
 ### 7.7 Operational safeguards
 - Documented the model-artifact trust boundary: joblib files are executable serialized objects and must only be loaded from trusted project-controlled artifacts.
