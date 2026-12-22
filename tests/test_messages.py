@@ -204,3 +204,23 @@ def test_bare_shortener_domain_is_extracted_from_message():
     MessageDetector(url_detector=detector).analyse("Open bit.ly/kyc-check to continue.")
     assert detector.seen == ["http://bit.ly/kyc-check"]
 
+@pytest.mark.parametrize("msg", [
+    "HDFC se bol rahe hain: account block ho jayega. KYC verify karne ke liye link kholo aur OTP share karo.",
+    "Aapka UPI refund pending hai. Collect request approve karo aur UPI PIN daalo, warna refund cancel hoga.",
+    "बैंक खाते की केवाईसी आज ही अपडेट करें। लिंक खोलें और ओटीपी साझा करें।",
+    "तुमचे SBI खाते तातडीने बंद होईल. केवायसी अपडेटसाठी या लिंकवर जा आणि ओटीपी शेअर करा.",
+])
+def test_unseen_style_multilingual_and_code_switched_scam_messages(engine, msg):
+    result = engine.scan_message(msg)
+    assert result.verdict == "SCAM", f"missed multilingual/adversarial case: {msg} -> {result.risk_score}"
+
+
+@pytest.mark.parametrize("msg", [
+    "SBI alert: your debit card was used for a purchase. If this was not you, call the number printed on your card. Never share your OTP.",
+    "Aapka refund original payment method par process ho gaya hai. Koi action lene ki zaroorat nahi.",
+    "तुमचे KYC पूर्ण झाले आहे. कोणतीही अतिरिक्त माहिती किंवा OTP देण्याची गरज नाही.",
+])
+def test_multilingual_legitimate_hard_negatives_remain_safe(engine, msg):
+    result = engine.scan_message(msg)
+    assert result.verdict == "SAFE", f"possible false positive: {msg} -> {result.risk_score}"
+
