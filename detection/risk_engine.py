@@ -10,6 +10,7 @@ Verdicts: SAFE / SUSPICIOUS / SCAM. Model outputs are bounded signals, never
 guaranteed real-world fraud probabilities.
 """
 from __future__ import annotations
+import re
 from typing import Any
 
 from config.logging_config import get_logger
@@ -22,6 +23,10 @@ log = get_logger("detection.risk_engine")
 
 SAFE_MAX = 29.9
 SCAM_MIN = 70.0
+BARE_URL_RE = re.compile(
+    r"(?i)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}"
+    r"(?::\\d{1,5})?(?:[/?#][^\\s]*)?$"
+)
 
 ACTIONS = {
     "SAFE": "No scam indicators found. Continue normal caution: never share an OTP, PIN or password, and open banking links only from the official app.",
@@ -44,7 +49,6 @@ class RiskEngine:
 
     def _dimensions(self, res: DetectionResult) -> dict[str, float]:
         s = res.signals
-        d = res.details
         verified = max([x.weight for x in s if x.group == "verified_threat_intelligence"] or [0.0])
         unverified = self._sum(s, {"threat_intelligence_unverified"})
         verified = max(verified, min(unverified, 45.0) * 0.7)
@@ -53,11 +57,10 @@ class RiskEngine:
                                "url_structure"})
         domain = max(0.0, min(100.0, domain))
 
-        message = self._sum(s, {"message_behaviour", "ml"})   # message-only evidence
-        ml = d.get("ml_score") if res.input_type == "message" else None
-        if ml is not None:
-            # ML is bounded and can never alone cross the SCAM threshold.
-            message += min(float(ml) * 35.0, 35.0)
+        # The emitted ML signal is the sole scoring input. ml_score in details
+        # is retained for diagnostics only; adding it here as well would count
+        # the same model evidence twice and could raise risk without a signal.
+        message = self._sum(s, {"message_behaviour", "ml"})
         # The guard signal already carries a bounded -15 credit; do not apply it twice.
         message = max(0.0, min(100.0, message))
         return {
@@ -175,9 +178,10 @@ class RiskEngine:
     def scan_qr_payload(self, payload: str) -> RiskResult:
         """QR payload may be a URL, a UPI deep link, or plain text."""
         p = (payload or "").strip()
-        if p.lower().startswith("upi://"):
+        lower = p.lower()
+        if lower.startswith("upi://"):
             return self._combine(analyse_upi_uri(p))
-        if p.startswith(("http://", "https://", "www.")):
+        if lower.startswith(("http://", "https://", "www.")) or BARE_URL_RE.fullmatch(p):
             return self.scan_url(p)
         # Plain-text QR content: treat as a message so behavioural rules apply.
         return self.scan_message(p)
@@ -190,6 +194,11 @@ class RiskEngine:
             return self.scan_message(v, sender)
         if input_type == "qr":
             return self.scan_qr_payload(v)
-        if v.lower().startswith(("http://", "https://", "upi://", "www.")):
-            return self.scan_qr_payload(v) if v.lower().startswith("upi://") else self.scan_url(v)
+        if input_type != "auto":
+            raise ValueError(f"Unsupported input_type: {input_type}")
+        lower = v.lower()
+        if lower.startswith("upi://"):
+            return self.scan_qr_payload(v)
+        if lower.startswith(("http://", "https://", "www.")) or BARE_URL_RE.fullmatch(v):
+            return self.scan_url(v)
         return self.scan_message(v, sender)
