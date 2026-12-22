@@ -250,3 +250,21 @@ def test_url_feature_cache_rebuilds_when_url_input_changes(tmp_path, monkeypatch
 
     assert first.shape == second.shape == (1, len(training.ML_FEATURES))
     assert not np.array_equal(first, second)
+
+
+
+def test_message_holdout_removes_exact_text_and_known_pattern_overlap():
+    train = pd.DataFrame([
+        {"text": "KYC message from training", "pattern_id": "IN-KYC-001"},
+        {"text": "Another training message", "pattern_id": "IN-UPI-001"},
+    ])
+    holdout = pd.DataFrame([
+        {"text": "  KYC   message from training ", "pattern_id": ""},
+        {"text": "New wording for known family", "pattern_id": "IN-UPI-001"},
+        {"text": "Independent unseen message", "pattern_id": ""},
+    ])
+
+    filtered, removed = _filter_message_holdout_overlap(train, holdout)
+
+    assert removed == 2
+    assert filtered["text"].tolist() == ["Independent unseen message"]
