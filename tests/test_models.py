@@ -7,6 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import joblib
 import numpy as np
 import pandas as pd
+import pytest
 from sklearn.model_selection import GroupShuffleSplit
 
 from config.settings import DATA, MODELS, DATA_REPORTS
@@ -14,6 +15,29 @@ from features.url_features import ML_FEATURES, extract_url_features
 from models.prediction import load_model, load_metadata, predict_proba, predict_proba_features
 
 PROC = DATA / "processed"
+
+# Training artifacts and source datasets are intentionally not committed. Keep
+# these integration checks active whenever a complete local training run exists,
+# but report a clear skip on clean public checkouts rather than false failures.
+_REQUIRED_MODEL_ARTIFACTS = [
+    MODELS / f"{name}.joblib" for name in ("url_model", "message_model", "brand_model")
+]
+_REQUIRED_REPORTS = [
+    DATA_REPORTS / name for name in (
+        "url_model_comparison.json", "message_model_comparison.json",
+        "brand_model_comparison.json", "training_summary.json",
+    )
+]
+_MODEL_TEST_PREREQUISITES = (
+    PROC / "url_dataset.csv",
+    PROC / "url_test_predictions.csv",
+    *_REQUIRED_MODEL_ARTIFACTS,
+    *_REQUIRED_REPORTS,
+)
+pytestmark = pytest.mark.skipif(
+    not all(path.exists() for path in _MODEL_TEST_PREREQUISITES),
+    reason="local trained models, reports, and processed training datasets are not present",
+)
 
 
 def test_all_three_models_are_saved_with_metadata():
