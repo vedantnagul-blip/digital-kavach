@@ -12,7 +12,17 @@ from config.settings import MODELS
 from config.logging_config import get_logger
 
 log = get_logger("models.prediction")
-\ndef _sigmoid(value: float) -> float:\n    \"\"\"Numerically stable sigmoid for uncalibrated decision-function margins.\"\"\"\n    if value >= 0:\n        z = math.exp(-value)\n        return 1.0 / (1.0 + z)\n    z = math.exp(value)\n    return z / (1.0 + z)\n\n\n
+
+def _sigmoid(value: float) -> float:
+    """Numerically stable sigmoid for uncalibrated decision-function margins."""
+    if value >= 0:
+        z = math.exp(-value)
+        return 1.0 / (1.0 + z)
+    z = math.exp(value)
+    return z / (1.0 + z)
+
+
+
 
 def available_models() -> list[str]:
     return sorted(p.stem for p in MODELS.glob("*.joblib"))
