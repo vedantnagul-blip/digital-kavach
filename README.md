@@ -128,3 +128,14 @@ Choose a retention period that meets your legal, operational and incident-respon
 - Do not open suspicious links to test them.
 - Keep local datasets, databases and model artifacts backed up and access-controlled.
 - Do not commit secrets, personal messages or private datasets to Git.
+
+
+## Operational health check (Phase 7)
+
+Run a read-only check of the local SQLite database and model-artifact metadata:
+
+```powershell
+python scripts/healthcheck.py
+```
+
+The command checks database integrity and required tables, and reports whether each local model artifact has metadata. It does not load joblib files and does not collect or print submitted messages, URLs, sender details or prediction evidence. A warning means model metadata needs review; a failed database check exits with a non-zero status. This is a local health check, not a hosted monitoring or alerting service.
