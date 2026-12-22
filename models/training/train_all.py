@@ -5,6 +5,7 @@ were produced on a held-out set. All numbers written to data/reports/ come from
 these executed runs.
 """
 from __future__ import annotations
+import hashlib
 import json
 import random
 import sys
@@ -39,8 +40,19 @@ SEED = 42
 
 # ----------------------------------------------------------------- URL models
 def _url_feature_matrix(urls: list[str], cache: Path) -> np.ndarray:
+    # Cache validity must include both URL content and order; a same-length
+    # refreshed dataset must never reuse stale features against new labels.
+    url_digest = hashlib.sha256("\\n".join(urls).encode("utf-8")).hexdigest()
     if cache.exists():
-        return np.load(cache)["X"]
+        try:
+            with np.load(cache, allow_pickle=False) as cached:
+                cached_digest = str(cached["url_digest"].item())
+                cached_features = cached["X"]
+                if (cached_digest == url_digest
+                        and cached_features.shape == (len(urls), len(ML_FEATURES))):
+                    return cached_features
+        except (OSError, ValueError, KeyError):
+            log.warning("URL feature cache is stale or unreadable; rebuilding %s", cache)
     rows = []
     t0 = time.perf_counter()
     for i, u in enumerate(urls):
@@ -50,7 +62,8 @@ def _url_feature_matrix(urls: list[str], cache: Path) -> np.ndarray:
             log.info("url features %d/%d (%.1fs)", i + 1, len(urls), time.perf_counter() - t0)
     X = np.asarray(rows, dtype=np.float32)
     cache.parent.mkdir(parents=True, exist_ok=True)
-    np.savez_compressed(cache, X=X)
+    np.savez_compressed(cache, X=X, url_digest=np.asarray(url_digest),
+                        feature_names=np.asarray(ML_FEATURES))
     return X
 
 
@@ -295,8 +308,10 @@ def train_message_models() -> dict:
                  name, val_m["f1"], val_m["false_positive_rate"], val_m["false_negative_rate"])
 
     # Model choice uses validation data only. Test and holdout remain evaluation-only.
-    best = min(results, key=lambda r: (r["validation_false_positive_rate"],
-                                       -r["validation_f1"], r["validation_false_negative_rate"]))
+    eligible = [r for r in results if r["validation_false_positive_rate"] <= 0.05] or results
+    best = max(eligible, key=lambda r: (r["validation_f1"],
+                                        -r["validation_false_positive_rate"],
+                                        -r["validation_false_negative_rate"]))
     name = best["model"]
     final_model = candidates[name]
     fit_indices = np.concatenate([tr, va])
