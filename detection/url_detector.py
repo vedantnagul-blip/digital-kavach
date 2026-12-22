@@ -23,8 +23,8 @@ def _structural_signals(f: dict[str, float]) -> list[Signal]:
     s: list[Signal] = []
     if f["has_at_symbol"]:
         s.append(Signal("at_symbol_in_url", "url_structure", "strong",
-                        "The URL contains '@', which can hide the real destination host.",
-                        "URL structure", 0.8, 15))
+                        "The URL contains '@', which can make text before it look like the destination while the actual host is after it.",
+                        "URL structure", 0.9, 40))
     if f["suspicious_extension"]:
         s.append(Signal("downloadable_file_in_path", "url_structure", "moderate",
                        "The link points to an executable/archive-style file.", "URL structure", 0.6, 8))
@@ -90,6 +90,18 @@ class URLDetector:
         norm = normalize_url(raw)
         host = host_of(norm)
         signals: list[Signal] = []
+        # Inspect the original authority before canonicalisation removes user-info.
+        authority_input = raw if "://" in raw else "http://" + raw
+        try:
+            authority = urlsplit(authority_input).netloc
+        except ValueError:
+            authority = ""
+        if "@" in authority:
+            signals.append(Signal(
+                "at_symbol_in_url", "url_structure", "strong",
+                "The URL contains user-info before @; the actual destination host is after @.",
+                "URL structure", 0.9, 40,
+            ))
         details: dict[str, Any] = {"normalized_url": norm, "host": host,
                                    "registered_domain": registered_domain(norm), "valid": True}
         if not host or "." not in host or " " in host:
@@ -123,6 +135,10 @@ class URLDetector:
         # 3) URL structure (weak evidence only).
         f = extract_url_features(norm)
         signals.extend(_structural_signals(f))
+        if f["has_ip_host"]:
+            signals.append(Signal("ip_literal_host", "url_structure", "moderate",
+                                  "The destination uses a raw IP address instead of a registered hostname; verify it before opening.",
+                                  "URL structure", 0.7, 35))
         details["url_features"] = {k: f[k] for k in ("url_length", "num_subdomains", "has_ip_host",
                                                      "has_punycode", "suspicious_extension")}
 

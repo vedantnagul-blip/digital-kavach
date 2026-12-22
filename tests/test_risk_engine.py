@@ -5,6 +5,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import pytest
 
+from config.settings import SETTINGS
+
 from config.settings import DATA, KB
 from detection.risk_engine import RiskEngine
 from database.repository import Repository
@@ -68,6 +70,9 @@ def test_knowledge_base_schema_and_synthetic_marking():
 
 
 def test_database_has_expected_tables_and_provenance():
+    db_path = SETTINGS.resolved_db_path()
+    if not db_path.exists() or db_path.stat().st_size == 0:
+        pytest.skip("populated local intelligence database is not present")
     counts = Repository().counts()
     for t in ("datasets", "dataset_records", "threat_indicators", "verified_domains",
               "phishing_urls", "malware_urls", "brand_domains", "scam_patterns",
@@ -106,6 +111,9 @@ def test_download_retry_limit_and_failure(monkeypatch, tmp_path):
 
 
 def test_corrupted_database_update_is_rejected_and_previous_db_kept(monkeypatch, tmp_path):
+    db_path = SETTINGS.resolved_db_path()
+    if not db_path.exists() or db_path.stat().st_size == 0:
+        pytest.skip("populated local intelligence database is not present")
     import scripts.update_intelligence as ui
     before = Repository().counts()["threat_indicators"]
     fake = tmp_path / "processed"

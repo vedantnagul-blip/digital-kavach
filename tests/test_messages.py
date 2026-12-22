@@ -23,6 +23,9 @@ def engine():
     "Urgent: your office meeting starts in 10 minutes. Please join.",
     "आपके खाते में ₹12,450 जमा हुए। उपलब्ध शेष ₹38,210 है। अपना ओटीपी किसी के साथ साझा न करें।",
     "तुमचे वीज बिल ₹1,240 आहे, अंतिम तारीख 20 डिसेंबर. अधिकृत अ‍ॅपमधून भरा.",
+    "Aapka payment receive ho gaya hai. Receipt official app mein check karein. OTP kisi ko share mat karna.",
+    "आपका ओटीपी 482913 है। इसे किसी के साथ साझा न करें।",
+    "तुमचा ओटीपी 482913 आहे. कोणालाही देऊ नका.",
 ])
 def test_legitimate_messages_are_safe(engine, msg):
     r = engine.scan_message(msg)
@@ -39,6 +42,10 @@ def test_legitimate_messages_are_safe(engine, msg):
     "यह सीबीआई है, आपके खिलाफ मनी लॉन्ड्रिंग का मामला दर्ज है। वीडियो कॉल पर बने रहें, किसी को न बताएं और सिक्युरिटी डिपॉजिट जमा करें।",
     "आपका खाता आज बंद हो जाएगा। तुरंत http://sbi-verify.example/update पर जाकर ओटीपी साझा करें।",
     "ही सीबीआय आहे, तुमच्याविरुद्ध गुन्हा दाखल आहे. व्हिडिओ कॉलवर रहा, कोणालाही सांगू नका व सिक्युरिटी डिपॉझिट भरा.",
+    "SBI se bol raha hoon, aapka account block ho jayega. KYC update karo, link kholo aur OTP share karo.",
+    "Aapko cashback mila hai. Paise receive karne ke liye UPI PIN daalo aur collect request approve karo.",
+    "बैंक खाते की केवाईसी आज ही अपडेट करें। लिंक खोलें और ओटीपी साझा करें।",
+    "तुमचे SBI खाते तातडीने बंद होईल. केवायसी अपडेटसाठी या लिंकवर जा आणि ओटीपी शेअर करा.",
     "तुम्हाला ₹5,000 कॅशबॅक मिळाला आहे. कलेक्ट रिक्वेस्ट मंजूर करा आणि यूपीआय पिन टाका.",
 ])
 def test_scam_messages_are_scam(engine, msg):
@@ -104,3 +111,41 @@ def test_legitimate_government_and_utility_messages_are_safe(engine):
                 "Dear customer, your electricity bill of Rs 1,240 is due on 20 Dec. "
                 "Pay through the official app or at any authorised centre."):
         assert engine.scan_message(msg).verdict == "SAFE"
+
+
+
+def test_embedded_url_scheme_is_case_insensitive_and_punctuation_is_trimmed():
+    from detection import DetectionResult
+    from detection.message_detector import MessageDetector
+
+    class RecordingURLDetector:
+        def __init__(self):
+            self.seen = []
+
+        def analyse(self, url):
+            self.seen.append(url)
+            return DetectionResult("url", url, [], {"valid": True})
+
+    detector = RecordingURLDetector()
+    message_detector = MessageDetector(url_detector=detector)
+    message_detector.analyse("Please review HTTPS://example.com/login.")
+
+    assert detector.seen == ["HTTPS://example.com/login"]
+
+def test_embedded_url_preserves_balanced_parentheses_and_trims_sentence_punctuation():
+    from detection import DetectionResult
+    from detection.message_detector import MessageDetector
+
+    class RecordingURLDetector:
+        def __init__(self):
+            self.seen = []
+
+        def analyse(self, url):
+            self.seen.append(url)
+            return DetectionResult("url", url, [], {"valid": True})
+
+    detector = RecordingURLDetector()
+    MessageDetector(url_detector=detector).analyse(
+        "Reference (HTTPS://example.com/path(foo))."
+    )
+    assert detector.seen == ["HTTPS://example.com/path(foo)"]

@@ -58,10 +58,12 @@ def test_https_does_not_prove_safety():
 
 
 def test_verified_phishing_feed_match_is_scam(engine):
-    pt = pd.read_csv(Path(__file__).resolve().parents[1] / "data/processed/phishtank_verified.csv",
-                      dtype=str, nrows=1)
+    feed_path = Path(__file__).resolve().parents[1] / "data/processed/phishtank_verified.csv"
+    if not feed_path.exists():
+        pytest.skip("optional local PhishTank feed is not present in a clean checkout")
+    pt = pd.read_csv(feed_path, dtype=str, nrows=1)
     if pt.empty:
-        pytest.skip("no verified feed file")
+        pytest.skip("no verified feed records")
     r = engine.scan_url(pt["url"].iloc[0])
     assert r.verdict == "SCAM"
     assert r.confidence >= 0.9
@@ -91,3 +93,10 @@ def test_offline_operation_no_network(monkeypatch):
     e = RiskEngine(log_predictions=False)
     assert e.scan_url("https://sbi.co.in/").verdict == "SAFE"
     assert e.scan_message("Your OTP is 482913. Never share this code.").verdict == "SAFE"
+
+
+def test_userinfo_url_cannot_be_classified_safe(engine):
+    # The host is attacker.example; trusted.example is merely user-info before @.
+    r = engine.scan_url("https://trusted.example@attacker.example/login")
+    assert r.verdict == "SUSPICIOUS"
+    assert any(i["id"] == "at_symbol_in_url" for i in r.matched_indicators)

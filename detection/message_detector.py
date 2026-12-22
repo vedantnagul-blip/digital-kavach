@@ -13,7 +13,7 @@ from detection.url_detector import URLDetector
 from features.text_features import match_indicators
 from models.prediction import load_model, load_metadata, predict_proba
 
-URL_RE = re.compile(r"(?:https?://|www\.|bit\.ly/|tinyurl\.|cutt\.ly/|lnkd\.in/)[^\s<>\)\"']+", re.I)
+URL_RE = re.compile(r"(?:https?://|www\.|bit\.ly/|tinyurl\.|cutt\.ly/|lnkd\.in/)[^\s<>\"']+", re.I)
 UPI_ID_RE = re.compile(r"\b[\w.\-]{2,}@[a-z]{2,}\b", re.I)
 
 
@@ -79,7 +79,12 @@ class MessageDetector:
         found = URL_RE.findall(raw)
         details["embedded_urls"] = found
         for u in found[:5]:
-            target = u if u.startswith("http") else "http://" + u
+            # URL_RE is case-insensitive, so scheme detection must be too.
+            # Remove common sentence punctuation captured at the end of a link.
+            cleaned = u.rstrip(".,!?;:")
+            while cleaned.endswith(")") and cleaned.count("(") < cleaned.count(")"):
+                cleaned = cleaned[:-1]
+            target = cleaned if cleaned.lower().startswith(("http://", "https://")) else "http://" + cleaned
             r = self.urls.analyse(target)
             for s in r.signals:
                 signals.append(Signal(f"embedded_{s.id}", "embedded_url", s.severity,
