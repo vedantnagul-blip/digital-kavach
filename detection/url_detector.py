@@ -23,8 +23,8 @@ def _structural_signals(f: dict[str, float]) -> list[Signal]:
     s: list[Signal] = []
     if f["has_at_symbol"]:
         s.append(Signal("at_symbol_in_url", "url_structure", "strong",
-                        "The URL contains '@', which can hide the real destination host.",
-                        "URL structure", 0.8, 15))
+                        "The URL contains '@', which can make text before it look like the destination while the actual host is after it.",
+                        "URL structure", 0.9, 40))
     if f["suspicious_extension"]:
         s.append(Signal("downloadable_file_in_path", "url_structure", "moderate",
                        "The link points to an executable/archive-style file.", "URL structure", 0.6, 8))
