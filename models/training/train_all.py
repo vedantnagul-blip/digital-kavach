@@ -353,14 +353,15 @@ def train_message_models() -> dict:
     final_model.fit(X[fit_indices], y[fit_indices])
     test_pred = final_model.predict(X[te])
     test_metrics = compute_metrics(y[te], test_pred)
-    hold_pred = final_model.predict(Xh)
-    hold_metrics = compute_metrics(yh, hold_pred)
-
+    hold_metrics = {}
     holdout_by_language = {}
-    if "language" in hold.columns:
-        for language, part in hold.assign(_pred=hold_pred).groupby("language"):
-            holdout_by_language[str(language)] = compute_metrics(
-                part["label_bin"].to_numpy(dtype=int), part["_pred"].to_numpy(dtype=int))
+    if len(Xh):
+        hold_pred = final_model.predict(Xh)
+        hold_metrics = compute_metrics(yh, hold_pred)
+        if "language" in hold.columns:
+            for language, part in hold.assign(_pred=hold_pred).groupby("language"):
+                holdout_by_language[str(language)] = compute_metrics(
+                    part["label_bin"].to_numpy(dtype=int), part["_pred"].to_numpy(dtype=int))
 
     best = {**best, **{f"test_{k}": v for k, v in test_metrics.items()},
             **{f"holdout_{k}": v for k, v in hold_metrics.items()}}
@@ -383,6 +384,8 @@ def train_message_models() -> dict:
             "split": split_meta,
             "sources": {"real_english_sms": int(len(sms)), "synthetic_indian": int(len(ind))},
             "selected_metrics": best, "holdout_by_language": holdout_by_language,
+            "holdout_evaluation_status": ("available_after_overlap_filtering" if len(Xh)
+                                          else "unavailable_after_leakage_filtering"),
             "trained_at": utcnow(),
             "warning": "Indian-language data is synthetic. Holdout metrics are diagnostic only and do not establish real-world accuracy."}
     (MODELS / "message_model.metadata.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
@@ -392,10 +395,13 @@ def train_message_models() -> dict:
            "train_rows": int(len(tr)), "validation_rows": int(len(va)),
            "test_rows": int(len(te)), "holdout_rows": int(len(Xh)),
            "comparison": results, "selected": best, "holdout_by_language": holdout_by_language,
+           "holdout_evaluation_status": ("available_after_overlap_filtering" if len(Xh)
+                                         else "unavailable_after_leakage_filtering"),
            "caveats": ["UCI SMS corpus is English, ~2011 and not scam-specific",
                        "Synthetic Indian template families are grouped by template_id when available; legacy rows use normalized-text fallback",
                        "Model selection uses validation data only; test and holdout are not used for selection",
                        "Holdout is synthetic and cannot estimate deployed performance",
+                       "Holdout rows sharing training template families or exact messages are removed; metrics are omitted if none remain",
                        "Independent, human-labelled Indian-language traffic is required before production claims"]}
     (DATA_REPORTS / "message_model_comparison.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
     return out
