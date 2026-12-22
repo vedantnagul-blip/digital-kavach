@@ -45,3 +45,15 @@ def test_healthcheck_reports_corrupt_database(tmp_path):
     result = run_healthcheck(db, tmp_path / "models")
     assert result["status"] == "fail"
     assert result["database"]["status"] == "fail"
+
+
+def test_healthcheck_warns_on_malformed_model_metadata(tmp_path):
+    db = tmp_path / "healthy.sqlite3"
+    _database(db)
+    models = tmp_path / "models"
+    models.mkdir()
+    (models / "url_model.joblib").write_bytes(b"never-deserialized")
+    (models / "url_model.metadata.json").write_text("[]", encoding="utf-8")
+    result = run_healthcheck(db, models)
+    assert result["status"] == "warning"
+    assert result["models"]["artifacts"][0]["metadata_valid"] is False
