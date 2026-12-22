@@ -66,6 +66,9 @@ def collect(force: bool = False) -> dict:
     # Disabled/failed feeds are not treated as empty snapshots and never erase
     # previously stored indicators. Feed-specific evidence classes stay separate.
     from datasets.threat_intel_ingestion import ingest_publisher_feed
+    from database.repository import Repository
+    feed_repository = Repository()
+    feed_repository.init()
     feed_ingestion = []
     for feed_name, feed_result in (("phishtank", pt), ("urlhaus", uh), ("openphish", op)):
         if feed_result.status != "ok" or not feed_result.records:
@@ -77,7 +80,7 @@ def collect(force: bool = False) -> dict:
             })
             continue
         try:
-            outcome = ingest_publisher_feed(feed_name, feed_result.records)
+            outcome = ingest_publisher_feed(feed_name, feed_result.records, repository=feed_repository)
             feed_ingestion.append({
                 "source": feed_name, "status": "ingested",
                 "input_count": outcome["input_count"],
