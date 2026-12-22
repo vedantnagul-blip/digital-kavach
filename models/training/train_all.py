@@ -204,15 +204,23 @@ def train_url_models() -> dict:
 
 # ------------------------------------------------------------- message models
 def _message_group_keys(frame: pd.DataFrame) -> np.ndarray:
-    """Group synthetic template families together; isolate real SMS rows by exact text."""
+    """Keep synthetic template variants together and isolate real SMS duplicates."""
     from datasets.preprocessing import dedup_key_message
 
     groups = []
     for row in frame.to_dict("records"):
         if row.get("origin") == "synthetic":
-            language = str(row.get("language", "unknown")).lower()
-            category = str(row.get("category", "uncategorized")).lower()
-            groups.append(f"synthetic:{language}:{category}")
+            template_id = row.get("template_id")
+            source = str(row.get("source", "synthetic")).strip().lower()
+            if template_id is not None and not pd.isna(template_id) and str(template_id).strip():
+                # Template IDs identify the underlying message family even when
+                # generated examples have different amounts, URLs or wording.
+                groups.append(f"synthetic:{source}:template:{str(template_id).strip().lower()}")
+            else:
+                # Older processed datasets may not carry template_id. Fall back
+                # to exact normalized text rather than grouping every message
+                # in a language/category into one oversized group.
+                groups.append(f"synthetic:{source}:text:{dedup_key_message(str(row.get('text', '')))}")
         else:
             groups.append(f"real:{dedup_key_message(str(row.get('text', '')))}")
     return np.asarray(groups, dtype=object)
@@ -309,7 +317,7 @@ def train_message_models() -> dict:
     joblib.dump(final_model, MODELS / "message_model.joblib", compress=3)
     split_meta = {
         "strategy": "StratifiedGroupKFold: 20% test groups, then 25% of remaining groups for validation",
-        "grouping": "synthetic rows grouped by language+category; real UCI SMS rows isolated by normalized text",
+        "grouping": "synthetic rows grouped by source+template_id when available (normalized text fallback); real UCI SMS rows isolated by normalized text",
         "train_rows": int(len(tr)), "validation_rows": int(len(va)), "test_rows": int(len(te)),
         "train_groups": int(len(set(groups[tr]))), "validation_groups": int(len(set(groups[va]))),
         "test_groups": int(len(set(groups[te]))),
@@ -331,7 +339,7 @@ def train_message_models() -> dict:
            "test_rows": int(len(te)), "holdout_rows": int(len(Xh)),
            "comparison": results, "selected": best, "holdout_by_language": holdout_by_language,
            "caveats": ["UCI SMS corpus is English, ~2011 and not scam-specific",
-                       "Synthetic Indian template families are grouped across partitions",
+                       "Synthetic Indian template families are grouped by template_id when available; legacy rows use normalized-text fallback",
                        "Model selection uses validation data only; test and holdout are not used for selection",
                        "Holdout is synthetic and cannot estimate deployed performance",
                        "Independent, human-labelled Indian-language traffic is required before production claims"]}
@@ -381,6 +389,8 @@ def train_brand_model() -> dict:
     train_idx, test_idx = next(splitter.split(X, y, groups))
     if set(groups[train_idx]) & set(groups[test_idx]):
         raise AssertionError("brand-family leakage across train/test split")
+    if len(set(y[train_idx])) < 2 or len(set(y[test_idx])) < 2:
+        raise ValueError("Grouped brand split must contain both classes in train and test; add labelled brand families.")
 
     model = Pipeline([("tfidf", TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), min_df=2)),
                       ("clf", LogisticRegression(max_iter=800, class_weight="balanced", random_state=SEED))])
