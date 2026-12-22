@@ -67,3 +67,51 @@ def test_database_ingestion_calls_repository_after_quality_gate():
     }], repository=repo, now=NOW)
     assert result["saved_count"] == 1
     assert repo.records[0]["url"] == "https://example.com/login"
+
+def test_three_feed_end_to_end_ingestion_keeps_categories_and_statuses():
+    class FakeRepository:
+        def __init__(self):
+            self.records = []
+        def bulk_threat_indicators(self, records):
+            rows = list(records)
+            self.records.extend(rows)
+            return len(rows)
+
+    repo = FakeRepository()
+    inputs = [
+        ("phishtank", "verified_phishing", "community_verified", "verified"),
+        ("urlhaus", "malware_urls", "feed_reported", "publisher_listed"),
+        ("openphish", "suspicious_unverified", "unverified_automated", "unverified"),
+    ]
+    for feed, category, publisher_status, _ in inputs:
+        result = ingest_publisher_feed(feed, [{
+            "url": "https://example.com/shared-path",
+            "category": category,
+            "verification_status": publisher_status,
+        }], repository=repo, now=NOW)
+        assert result["saved_count"] == 1
+
+    assert len(repo.records) == 3
+    assert {row["category"] for row in repo.records} == {
+        "verified_phishing", "malware_urls", "suspicious_unverified"
+    }
+    assert {row["verification_status"] for row in repo.records} == {
+        "verified", "publisher_listed", "unverified"
+    }
+    assert len({row["id"] for row in repo.records}) == 3
+
+
+def test_rejected_batch_never_calls_database():
+    class FakeRepository:
+        called = False
+        def bulk_threat_indicators(self, records):
+            self.called = True
+            return 0
+    repo = FakeRepository()
+    with pytest.raises(IndicatorValidationError):
+        ingest_publisher_feed("openphish", [{
+            "url": "not-a-url",
+            "category": "suspicious_unverified",
+            "verification_status": "unverified_automated",
+        }], repository=repo, now=NOW)
+    assert repo.called is False
