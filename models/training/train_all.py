@@ -7,6 +7,7 @@ these executed runs.
 from __future__ import annotations
 import hashlib
 import json
+import os
 import random
 import sys
 import time
@@ -15,6 +16,7 @@ from pathlib import Path
 import joblib
 import numpy as np
 import pandas as pd
+import sklearn
 from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import GroupShuffleSplit, StratifiedGroupKFold, train_test_split
@@ -36,6 +38,28 @@ from features.domain_features import analyse_brand                             #
 log = get_logger("models.training")
 PROC, REPORTS = DATA / "processed", DATA_REPORTS
 SEED = 42
+
+
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _training_provenance(dataset_paths: list[Path], model_path: Path) -> dict:
+    """Record hashes and runtime versions needed to reproduce an artifact."""
+    return {
+        "random_seed": SEED,
+        "code_commit": os.environ.get("GITHUB_SHA"),
+        "python_version": sys.version.split()[0],
+        "numpy_version": np.__version__,
+        "pandas_version": pd.__version__,
+        "scikit_learn_version": sklearn.__version__,
+        "dataset_sha256": {path.name: _sha256_file(path) for path in dataset_paths},
+        "model_sha256": _sha256_file(model_path),
+    }
 
 
 # ----------------------------------------------------------------- URL models
@@ -158,8 +182,10 @@ def train_url_models() -> dict:
     test_pred = model.predict(X[te])
     test_metrics = compute_metrics(y[te], test_pred)
     best = {**selected, **{f"test_{k}": v for k, v in test_metrics.items()}}
-    joblib.dump(model, MODELS / "url_model.joblib", compress=3)
-    meta = {"name": "url_model", "version": f"url-{utcnow()[:10]}-group42", "algorithm": name,
+    url_model_path = MODELS / "url_model.joblib"
+    joblib.dump(model, url_model_path, compress=3)
+    meta = {"name": "url_model",
+            "training_provenance": _training_provenance([PROC / "url_dataset.csv"], url_model_path), "version": f"url-{utcnow()[:10]}-group42", "algorithm": name,
             "feature_set": ML_FEATURES, "n_features": len(ML_FEATURES),
             "training_rows": int(len(fit_indices)), "validation_rows": int(len(va)),
             "test_rows": int(len(te)),
@@ -338,7 +364,8 @@ def train_message_models() -> dict:
 
     best = {**best, **{f"test_{k}": v for k, v in test_metrics.items()},
             **{f"holdout_{k}": v for k, v in hold_metrics.items()}}
-    joblib.dump(final_model, MODELS / "message_model.joblib", compress=3)
+    message_model_path = MODELS / "message_model.joblib"
+    joblib.dump(final_model, message_model_path, compress=3)
     split_meta = {
         "strategy": "StratifiedGroupKFold: 20% test groups, then 25% of remaining groups for validation",
         "grouping": "synthetic rows grouped by source+template_id when available (normalized text fallback); real UCI SMS rows isolated by normalized text",
@@ -348,6 +375,9 @@ def train_message_models() -> dict:
         "group_overlap": False,
     }
     meta = {"name": "message_model", "version": f"msg-{utcnow()[:10]}-group42", "algorithm": name,
+            "training_provenance": _training_provenance(
+                [PROC / "sms_messages.csv", PROC / "indian_messages.csv", PROC / "holdout_eval.csv"],
+                message_model_path),
             "training_rows": int(len(fit_indices)), "validation_rows": int(len(va)),
             "test_rows": int(len(te)), "holdout_rows": int(len(Xh)),
             "split": split_meta,
@@ -425,8 +455,11 @@ def train_brand_model() -> dict:
     pred = model.predict([X[i] for i in test_idx])
     infer_ms = (time.perf_counter() - t1) / max(len(test_idx), 1) * 1000
     metrics = compute_metrics(y[test_idx], pred)
-    joblib.dump(model, MODELS / "brand_model.joblib", compress=3)
-    meta = {"name": "brand_model", "version": f"brand-{utcnow()[:10]}-group42",
+    brand_model_path = MODELS / "brand_model.joblib"
+    joblib.dump(model, brand_model_path, compress=3)
+    meta = {"name": "brand_model",
+            "training_provenance": _training_provenance(
+                [KB / "brand_domains.json", PROC / "tranco_domains.csv"], brand_model_path), "version": f"brand-{utcnow()[:10]}-group42",
             "algorithm": "char_wb TF-IDF + LogisticRegression",
             "training_rows": int(len(train_idx)), "test_rows": int(len(test_idx)),
             "split": "GroupShuffleSplit by brand family; generated variants of one brand never cross partitions",
