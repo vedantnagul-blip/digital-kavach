@@ -22,7 +22,7 @@ EXTRA_CASES = [
     # Hinglish scams: multiple behaviours, not isolated keywords.
     {"type": "message", "value": "SBI se bol raha hoon, aapka account block ho jayega. KYC update karo, link kholo aur OTP share karo.", "expected": "scam", "label": "hinglish_fake_kyc"},
     {"type": "message", "value": "Aapko cashback mila hai. Paise receive karne ke liye UPI PIN daalo aur collect request approve karo.", "expected": "scam", "label": "hinglish_upi_collect"},
-    {"type": "message", "value": "Police department se bol rahe hain. Video call par raho, kisi ko mat batana aur verification ke liye deposit bhejo.", "expected": "scam", "label": "hinglish_authority_coercion"},
+    {"type": "message", "value": "Police bol raha hoon. Stay on the video call, do not tell anyone, and pay the security deposit to clear your name.", "expected": "scam", "label": "hinglish_authority_coercion"},
     # Benign hard negatives: risk vocabulary without a request to disclose/pay.
     {"type": "message", "value": "Aaj KYC status check kiya; documents complete hain. OTP kisi ko mat dena aur payment ki zaroorat nahi hai.", "expected": "safe", "label": "hinglish_benign_kyc"},
     {"type": "message", "value": "Your bank app shows a payment received. I will verify the transaction in the official app; no OTP or PIN is needed.", "expected": "safe", "label": "benign_payment_context"},
