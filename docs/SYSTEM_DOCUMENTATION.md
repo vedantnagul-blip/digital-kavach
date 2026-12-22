@@ -99,7 +99,15 @@ A release should not be called production-ready until:
 - Privacy, retention, backup and incident-response policies are documented.
 - A security review has no unresolved critical/high findings.
 
-## 9. Local commands
+## 9. Regression evaluation protocol
+
+The portable CI job runs the deterministic message, URL, domain and end-to-end regression suites on Windows and Ubuntu. The end-to-end suite uses `tests/eval_cases.py` plus additional Hinglish and benign hard-negative cases, then computes confusion-matrix metrics from actual risk-engine outputs.
+
+These curated examples are a software regression corpus, not a representative population sample. Their precision/recall/FPR/FNR must not be presented as real-world model accuracy. A production-quality performance claim requires a separately collected, legally usable, independently labelled, deduplicated and untouched holdout with adequate support per language and attack family.
+
+The model-artifact tests in `tests/test_models.py` and database/data integration tests in `tests/test_risk_engine.py` require locally trained model files and/or populated local data. They remain separate from clean-checkout portable CI until CI fixtures or reproducible artifact provisioning are added.
+
+## 10. Local commands
 
 ```bash
 python main.py status
