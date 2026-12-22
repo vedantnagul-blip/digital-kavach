@@ -48,7 +48,9 @@ def _url_feature_matrix(urls: list[str], cache: Path) -> np.ndarray:
             with np.load(cache, allow_pickle=False) as cached:
                 cached_digest = str(cached["url_digest"].item())
                 cached_features = cached["X"]
+                cached_names = cached["feature_names"].tolist()
                 if (cached_digest == url_digest
+                        and cached_names == list(ML_FEATURES)
                         and cached_features.shape == (len(urls), len(ML_FEATURES))):
                     return cached_features
         except (OSError, ValueError, KeyError):
@@ -254,6 +256,16 @@ def _grouped_message_splits(y: np.ndarray, groups: np.ndarray) -> tuple[np.ndarr
     return train, val, test
 
 
+def _select_message_candidate(results: list[dict]) -> dict:
+    """Prefer strong F1 among candidates meeting the validation FPR guardrail."""
+    if not results:
+        raise ValueError("Cannot select a message model from an empty candidate list")
+    eligible = [r for r in results if r["validation_false_positive_rate"] <= 0.05] or results
+    return max(eligible, key=lambda r: (r["validation_f1"],
+                                        -r["validation_false_positive_rate"],
+                                        -r["validation_false_negative_rate"]))
+
+
 def train_message_models() -> dict:
     sms = pd.read_csv(PROC / "sms_messages.csv", encoding="utf-8")
     sms = sms[["text", "label"]].copy()
@@ -308,10 +320,7 @@ def train_message_models() -> dict:
                  name, val_m["f1"], val_m["false_positive_rate"], val_m["false_negative_rate"])
 
     # Model choice uses validation data only. Test and holdout remain evaluation-only.
-    eligible = [r for r in results if r["validation_false_positive_rate"] <= 0.05] or results
-    best = max(eligible, key=lambda r: (r["validation_f1"],
-                                        -r["validation_false_positive_rate"],
-                                        -r["validation_false_negative_rate"]))
+    best = _select_message_candidate(results)
     name = best["model"]
     final_model = candidates[name]
     fit_indices = np.concatenate([tr, va])
