@@ -6,6 +6,7 @@ import argparse
 import csv
 import json
 import re
+import statistics
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -87,7 +88,13 @@ def audit_csv(path: Path) -> dict[str, Any]:
         "label_counts": dict(sorted(labels.items())),
         "language_counts": dict(sorted(languages.items())),
         "pattern_or_domain_group_count": len(patterns),
-        "pattern_or_domain_group_sizes": dict(sorted(patterns.items())),
+        "pattern_or_domain_group_size_summary": {
+            "min": min(patterns.values()) if patterns else 0,
+            "median": statistics.median(patterns.values()) if patterns else 0,
+            "max": max(patterns.values()) if patterns else 0,
+            "singleton_groups": sum(1 for count in patterns.values() if count == 1),
+            "multi_row_groups": sum(1 for count in patterns.values() if count > 1),
+        },
         "empty_record_rows": empty_records,
         "missing_label_rows": missing_label,
         "invalid_label_rows": invalid_labels,
