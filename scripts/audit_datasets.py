@@ -6,13 +6,17 @@ import argparse
 import csv
 import json
 import re
+import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
-from datasets.registry import SOURCES
-
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from datasets.registry import SOURCES  # noqa: E402
+
 DATA = ROOT / "data"
 REPORT = DATA / "reports" / "dataset_audit.json"
 LABELS = {"scam", "safe", "spam", "ham", "1", "0", "phishing", "legitimate"}
