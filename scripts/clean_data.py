@@ -63,7 +63,8 @@ def _remove_holdout_overlap(train: pd.DataFrame, holdout: pd.DataFrame) -> tuple
     template_rows_removed = 0
     if "template_id" in train.columns and "template_id" in remaining.columns:
         train_ids = set(train["template_id"].dropna().astype(str).str.strip())
-        hold_ids = remaining["template_id"].notna()
+        train_ids.discard("")
+        hold_ids = remaining["template_id"].notna() & remaining["template_id"].astype(str).str.strip().ne("")
         overlap_ids = set(remaining.loc[hold_ids, "template_id"].astype(str).str.strip()) & train_ids
         overlapping_families = len(overlap_ids)
         template_mask = remaining["template_id"].notna() & remaining["template_id"].astype(str).str.strip().isin(overlap_ids)
