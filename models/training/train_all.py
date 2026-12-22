@@ -101,6 +101,28 @@ def _phishing_flag_rate(predictions: np.ndarray) -> float:
     return float((values == 1).mean())
 
 
+def _select_url_candidate(results: list[dict]) -> dict:
+    """Prefer strong validation F1 only when URL and Tranco-control FPR pass."""
+    eligible = [
+        row for row in results
+        if row["validation_false_positive_rate"] <= 0.05
+        and row["validation_tranco_control_flag_rate"] <= 0.10
+    ]
+    if eligible:
+        return max(eligible, key=lambda row: (
+            row["validation_f1"],
+            -row["validation_false_positive_rate"],
+            -row["validation_tranco_control_flag_rate"],
+        ))
+    # Do not hide a failed guardrail: choose the least over-flagging candidate
+    # and preserve the failed rate in the report for review.
+    return min(results, key=lambda row: (
+        row["validation_tranco_control_flag_rate"],
+        row["validation_false_positive_rate"],
+        -row["validation_f1"],
+    ))
+
+
 def _size_bytes(model) -> int:
     p = MODELS / ".size_probe.joblib"
     joblib.dump(model, p, compress=3)
@@ -132,9 +154,14 @@ def train_url_models() -> dict:
     y = df["label"].to_numpy(dtype=int)
     groups = df["domain_group"].astype(str).to_numpy()
     tr, va, te = _grouped_url_splits(y, groups)
-    log.info("URL split: train=%d validation=%d test=%d groups=%d/%d/%d",
+    tranco_validation = pd.read_csv(PROC / "tranco_validation_domains.csv", encoding="utf-8")
+    validation_control_urls = [f"https://{domain}/" for domain in tranco_validation["domain"].astype(str)]
+    X_tranco_validation = _url_feature_matrix(
+        validation_control_urls, PROC / "tranco_validation_features.npz"
+    )
+    log.info("URL split: train=%d validation=%d test=%d groups=%d/%d/%d; Tranco validation controls=%d",
              len(tr), len(va), len(te), len(set(groups[tr])),
-             len(set(groups[va])), len(set(groups[te])))
+             len(set(groups[va])), len(set(groups[te])), len(X_tranco_validation))
 
     candidates = {
         "logistic_regression": make_pipeline(StandardScaler(),
@@ -160,7 +187,9 @@ def train_url_models() -> dict:
         val_pred = model.predict(X[va])
         infer_ms = (time.perf_counter() - t1) / max(len(va), 1) * 1000
         val_metrics = compute_metrics(y[va], val_pred)
+        tranco_validation_flag_rate = _phishing_flag_rate(model.predict(X_tranco_validation))
         row = {"model": name, **{f"validation_{k}": v for k, v in val_metrics.items()},
+               "validation_tranco_control_flag_rate": round(tranco_validation_flag_rate, 4),
                "training_seconds": round(train_s, 2),
                "inference_ms_per_1000": round(infer_ms * 1000, 2),
                "model_size_bytes": _size_bytes(model)}
@@ -171,10 +200,7 @@ def train_url_models() -> dict:
                  val_metrics["false_negative_rate"], train_s)
 
     # Candidate selection uses validation only; the test set is touched once below.
-    eligible = [r for r in results if r["validation_false_positive_rate"] <= 0.05] or results
-    selected = max(eligible, key=lambda r: (r["validation_f1"],
-                                            -r["validation_false_positive_rate"],
-                                            -r["validation_false_negative_rate"]))
+    selected = _select_url_candidate(results)
     name = selected["model"]
     model = candidates[name]
     fit_indices = np.concatenate([tr, va])
@@ -220,25 +246,32 @@ def train_url_models() -> dict:
     external["recent_phishtank_from"] = str(sample["submission_time"].min())
     external["recent_phishtank_to"] = str(sample["submission_time"].max())
     external["recent_phishtank_label_note"] = "Verified PhishTank rows are phishing positives; flag rate is a recall-like diagnostic, not a full benchmark."
-    tranco = pd.read_csv(PROC / "tranco_domains.csv", encoding="utf-8")
+    tranco = pd.read_csv(PROC / "tranco_holdout_domains.csv", encoding="utf-8")
     legit = tranco.sample(min(4000, len(tranco)), random_state=SEED)["domain"].tolist()
     Xl = np.asarray([[extract_url_features("https://" + d + "/")[k] for k in ML_FEATURES]
                      for d in legit], dtype=np.float32)
     pred_l = model.predict(Xl)
+    tranco_holdout_flag_rate = _phishing_flag_rate(pred_l)
     external["tranco_control_sample"] = int(len(legit))
-    external["tranco_control_phishing_flag_rate"] = round(_phishing_flag_rate(pred_l), 4)
-    external["limitation"] = ("Tranco popularity is not proof of safety; this flag rate is an "
-                              "indicative false-positive check (internal label 1 is phishing), not a ground-truth FPR.")
+    external["tranco_control_phishing_flag_rate"] = round(tranco_holdout_flag_rate, 4)
+    external["tranco_control_guardrail_passed"] = bool(tranco_holdout_flag_rate <= 0.10)
+    external["limitation"] = ("Tranco popularity is not proof of safety. The held-out popularity list is a separate "
+                              "false-positive control, not a verified benign ground-truth benchmark.")
+    best["tranco_holdout_control_flag_rate"] = round(tranco_holdout_flag_rate, 4)
+    best["tranco_holdout_control_guardrail_passed"] = bool(tranco_holdout_flag_rate <= 0.10)
 
     out = {"task": "url_phishing_detection", "trained_at": utcnow(),
-           "dataset": "PhiUSIIL (UCI 967), CC BY 4.0",
+           "dataset": "PhiUSIIL (UCI 967), CC BY 4.0 + disjoint Tranco popularity controls (not verified safe)",
            "rows": int(len(df)), "train_rows": int(len(tr)), "validation_rows": int(len(va)),
            "test_rows": int(len(te)), "split": meta["split"], "comparison": results,
            "selected": best, "external_temporal_evaluation": external,
            "caveats": ["No timestamp in PhiUSIIL -> time-separated split impossible on that dataset",
                        "Grouped domain split reduces but does not eliminate all leakage",
                        "Candidate selection uses validation only; test is evaluation-only",
-                       "Real-world class balance differs from this dataset (42% phishing here)"]}
+                       "Real-world class balance differs from this dataset",
+                       "Tranco popularity controls are weak benign-looking examples, not verified safe ground truth",
+                       "Tranco validation and untouched holdout domains are disjoint from training domains",
+                       "A Tranco holdout flag rate above 10% fails the false-positive control guardrail"]}
     (DATA_REPORTS / "url_model_comparison.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
     return out
 
