@@ -46,6 +46,7 @@ def audit_csv(path: Path) -> dict[str, Any]:
     missing_label = 0
     invalid_labels = 0
     exact_records: dict[str, set[str]] = defaultdict(set)
+    record_counts: Counter[str] = Counter()
     duplicate_rows = 0
     seen_rows: set[tuple[tuple[str, str], ...]] = set()
 
@@ -66,7 +67,9 @@ def audit_csv(path: Path) -> dict[str, Any]:
         if pattern:
             patterns[pattern] += 1
         if record:
-            exact_records[_normalise_text(record)].add(label)
+            normalized_record = _normalise_text(record)
+            exact_records[normalized_record].add(label)
+            record_counts[normalized_record] += 1
         row_key = tuple(sorted((str(k), str(v or "")) for k, v in row.items()))
         if row_key in seen_rows:
             duplicate_rows += 1
@@ -88,6 +91,8 @@ def audit_csv(path: Path) -> dict[str, Any]:
         "missing_label_rows": missing_label,
         "invalid_label_rows": invalid_labels,
         "exact_duplicate_rows": duplicate_rows,
+        "duplicate_normalized_record_groups": sum(1 for count in record_counts.values() if count > 1),
+        "duplicate_normalized_record_rows": sum(count - 1 for count in record_counts.values() if count > 1),
         "conflicting_exact_record_groups": conflicting_record_groups,
         "status": "ok" if not (missing_columns or empty_records or missing_label or invalid_labels) else "review_required",
     }
