@@ -1,6 +1,8 @@
 name: Train offline Digital Kavach models
 
 on:
+  push:
+    branches: ["phase-6/**"]
   workflow_dispatch:
     inputs:
       task:
