@@ -124,3 +124,21 @@ def test_embedded_url_scheme_is_case_insensitive_and_punctuation_is_trimmed():
     message_detector.analyse("Please review HTTPS://example.com/login.")
 
     assert detector.seen == ["HTTPS://example.com/login"]
+
+def test_embedded_url_preserves_balanced_parentheses_and_trims_sentence_punctuation():
+    from detection import DetectionResult
+    from detection.message_detector import MessageDetector
+
+    class RecordingURLDetector:
+        def __init__(self):
+            self.seen = []
+
+        def analyse(self, url):
+            self.seen.append(url)
+            return DetectionResult("url", url, [], {"valid": True})
+
+    detector = RecordingURLDetector()
+    MessageDetector(url_detector=detector).analyse(
+        "Reference (HTTPS://example.com/path(foo))."
+    )
+    assert detector.seen == ["HTTPS://example.com/path(foo)"]
