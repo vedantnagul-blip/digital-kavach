@@ -218,6 +218,7 @@ def train_url_models() -> dict:
     test_pred = model.predict(X[te])
     test_metrics = compute_metrics(y[te], test_pred, y_score=_positive_scores(model, X[te]))
     best = {**selected, **{f"test_{k}": v for k, v in test_metrics.items()}}
+    tranco = pd.read_csv(PROC / "tranco_holdout_domains.csv", encoding="utf-8")
     url_model_path = MODELS / "url_model.joblib"
     joblib.dump(model, url_model_path, compress=3)
     meta = {"name": "url_model",
@@ -259,7 +260,6 @@ def train_url_models() -> dict:
     external["recent_phishtank_from"] = str(sample["submission_time"].min())
     external["recent_phishtank_to"] = str(sample["submission_time"].max())
     external["recent_phishtank_label_note"] = "Verified PhishTank rows are phishing positives; flag rate is a recall-like diagnostic, not a full benchmark."
-    tranco = pd.read_csv(PROC / "tranco_holdout_domains.csv", encoding="utf-8")
     legit = tranco.sample(min(4000, len(tranco)), random_state=SEED)["domain"].tolist()
     Xl = np.asarray([[extract_url_features("https://" + d + "/")[k] for k in ML_FEATURES]
                      for d in legit], dtype=np.float32)
