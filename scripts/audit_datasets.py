@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
 REPORT = DATA / "reports" / "dataset_audit.json"
 LABELS = {"scam", "safe", "spam", "ham", "1", "0", "phishing", "legitimate"}
-_WS = re.compile(r"\\s+")
+_WS = re.compile(r"\s+")
 
 
 def _normalise_text(value: str) -> str:
@@ -64,7 +64,7 @@ def audit_csv(path: Path) -> dict[str, Any]:
 
     conflicting_text_groups = sum(1 for values in exact_texts.values() if len(values) > 1)
     return {
-        "file": str(path.relative_to(ROOT)).replace("\\", "/"),
+        "file": (str(path.relative_to(ROOT)).replace("\\", "/") if path.is_relative_to(ROOT) else path.name),
         "rows": len(rows),
         "columns": columns,
         "missing_required_columns": missing_columns,
@@ -126,7 +126,7 @@ def main() -> int:
     args = parser.parse_args()
     result = build_audit()
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\\n", encoding="utf-8")
+    args.output.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(json.dumps(result, indent=2, ensure_ascii=False))
     return 1 if result["status"] == "review_required" else 0
 
