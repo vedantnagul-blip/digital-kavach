@@ -1,0 +1,61 @@
+"""Tests for the offline dataset audit."""
+import csv
+import importlib.util
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+SPEC = importlib.util.spec_from_file_location("audit_datasets", ROOT / "scripts" / "audit_datasets.py")
+audit = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(audit)
+
+
+def _write_csv(path: Path, rows: list[dict]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def test_audit_counts_labels_languages_and_duplicate_rows(tmp_path):
+    path = tmp_path / "synthetic" / "messages.csv"
+    _write_csv(path, [
+        {"text": "KYC now", "label": "scam", "language": "en", "pattern_id": "KYC-1"},
+        {"text": "केवाईसी अभी", "label": "scam", "language": "hi", "pattern_id": "KYC-1"},
+        {"text": "KYC now", "label": "scam", "language": "en", "pattern_id": "KYC-1"},
+    ])
+    result = audit.audit_csv(path)
+    assert result["rows"] == 3
+    assert result["label_counts"] == {"scam": 3}
+    assert result["language_counts"] == {"en": 2, "hi": 1}
+    assert result["pattern_family_count"] == 1
+    assert result["exact_duplicate_rows"] == 1
+    assert result["status"] == "ok"
+
+
+def test_audit_flags_missing_text_and_invalid_labels(tmp_path):
+    path = tmp_path / "synthetic" / "bad.csv"
+    _write_csv(path, [
+        {"text": "", "label": "unknown", "language": "en"},
+        {"text": "valid text", "label": "", "language": "hi"},
+    ])
+    result = audit.audit_csv(path)
+    assert result["empty_text_rows"] == 1
+    assert result["missing_label_rows"] == 1
+    assert result["invalid_label_rows"] == 1
+    assert result["status"] == "review_required"
+
+
+def test_build_audit_detects_exact_holdout_overlap(tmp_path):
+    synthetic = tmp_path / "synthetic"
+    _write_csv(synthetic / "indian_scam_messages.csv", [
+        {"text": "same message", "label": "scam", "language": "en", "pattern_id": "A"},
+    ])
+    _write_csv(synthetic / "indian_holdout_eval.csv", [
+        {"text": " same   message ", "label": "scam", "language": "en", "pattern_id": ""},
+    ])
+    result = audit.build_audit(tmp_path)
+    assert result["holdout_overlap"]["checked"] is True
+    assert result["holdout_overlap"]["exact_text_overlap_rows"] == 1
+    assert result["status"] == "review_required"
