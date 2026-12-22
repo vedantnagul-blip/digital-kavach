@@ -3,6 +3,7 @@ the rule/knowledge-base engines still work fully offline."""
 from __future__ import annotations
 import json
 import math
+import re
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +13,18 @@ from config.settings import MODELS
 from config.logging_config import get_logger
 
 log = get_logger("models.prediction")
+_MODEL_NAME = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
+
+
+def _model_file(name: str, suffix: str) -> Path:
+    """Resolve only simple model identifiers beneath the trusted model directory."""
+    if not isinstance(name, str) or not _MODEL_NAME.fullmatch(name):
+        raise ValueError("Invalid model name")
+    root = MODELS.resolve()
+    path = (MODELS / f"{name}{suffix}").resolve()
+    if path.parent != root:
+        raise ValueError("Model path escapes the trusted model directory")
+    return path
 
 def _sigmoid(value: float) -> float:
     """Numerically stable sigmoid for uncalibrated decision-function margins."""
@@ -29,7 +42,7 @@ def available_models() -> list[str]:
 
 
 def load_model(name: str) -> Any | None:
-    path = MODELS / f"{name}.joblib"
+    path = _model_file(name, ".joblib")
     if not path.exists():
         return None
     try:
@@ -40,7 +53,7 @@ def load_model(name: str) -> Any | None:
 
 
 def load_metadata(name: str) -> dict[str, Any]:
-    path = MODELS / f"{name}.metadata.json"
+    path = _model_file(name, ".metadata.json")
     if not path.exists():
         return {}
     try:
