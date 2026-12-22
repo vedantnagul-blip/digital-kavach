@@ -62,16 +62,32 @@ def _size_bytes(model) -> int:
     return n
 
 
+def _grouped_url_splits(y: np.ndarray, groups: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Create disjoint domain-group train/validation/test partitions."""
+    outer = GroupShuffleSplit(n_splits=1, test_size=0.2, random_state=SEED)
+    train_val, test = next(outer.split(np.zeros(len(y)), y, groups))
+    inner = GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=SEED + 1)
+    train_rel, val_rel = next(inner.split(np.zeros(len(train_val)), y[train_val], groups[train_val]))
+    train, validation = train_val[train_rel], train_val[val_rel]
+    for name, indices in (("train", train), ("validation", validation), ("test", test)):
+        if len(indices) == 0 or len(set(y[indices])) < 2:
+            raise ValueError(f"Grouped URL {name} partition must contain both labels; add labelled domain groups.")
+    if (set(groups[train]) & set(groups[validation])
+            or set(groups[train]) & set(groups[test])
+            or set(groups[validation]) & set(groups[test])):
+        raise AssertionError("URL domain-group leakage across train/validation/test")
+    return train, validation, test
+
+
 def train_url_models() -> dict:
     df = pd.read_csv(PROC / "url_dataset.csv", encoding="utf-8")
     X = _url_feature_matrix(df["url"].tolist(), PROC / "url_features.npz")
     y = df["label"].to_numpy(dtype=int)
     groups = df["domain_group"].astype(str).to_numpy()
-    gss = GroupShuffleSplit(n_splits=1, test_size=0.2, random_state=SEED)
-    tr, te = next(gss.split(X, y, groups))
-    assert not (set(groups[tr]) & set(groups[te])), "domain leakage between train and test"
-    log.info("URL split: train=%d test=%d groups_train=%d groups_test=%d",
-             len(tr), len(te), len(set(groups[tr])), len(set(groups[te])))
+    tr, va, te = _grouped_url_splits(y, groups)
+    log.info("URL split: train=%d validation=%d test=%d groups=%d/%d/%d",
+             len(tr), len(va), len(te), len(set(groups[tr])),
+             len(set(groups[va])), len(set(groups[te])))
 
     candidates = {
         "logistic_regression": make_pipeline(StandardScaler(),
@@ -94,40 +110,54 @@ def train_url_models() -> dict:
         model.fit(X[tr], y[tr])
         train_s = time.perf_counter() - t0
         t1 = time.perf_counter()
-        pred = model.predict(X[te])
-        infer_ms = (time.perf_counter() - t1) / len(te) * 1000
-        m = compute_metrics(y[te], pred)
-        row = {"model": name, **m, "training_seconds": round(train_s, 2),
+        val_pred = model.predict(X[va])
+        infer_ms = (time.perf_counter() - t1) / max(len(va), 1) * 1000
+        val_metrics = compute_metrics(y[va], val_pred)
+        row = {"model": name, **{f"validation_{k}": v for k, v in val_metrics.items()},
+               "training_seconds": round(train_s, 2),
                "inference_ms_per_1000": round(infer_ms * 1000, 2),
                "model_size_bytes": _size_bytes(model)}
         results.append(row)
         fitted[name] = model
-        log.info("URL %-24s F1=%.4f FPR=%.4f FNR=%.4f train=%.1fs", name, m["f1"],
-                 m["false_positive_rate"], m["false_negative_rate"], train_s)
+        log.info("URL %-24s validation_F1=%.4f FPR=%.4f FNR=%.4f train=%.1fs",
+                 name, val_metrics["f1"], val_metrics["false_positive_rate"],
+                 val_metrics["false_negative_rate"], train_s)
 
-    # Selection: FPR is a hard constraint (low false positives is a project goal).
-    eligible = [r for r in results if r["false_positive_rate"] <= 0.05] or results
-    best = max(eligible, key=lambda r: (r["f1"], -r["false_positive_rate"]))
-    name, model = best["model"], fitted[best["model"]]
+    # Candidate selection uses validation only; the test set is touched once below.
+    eligible = [r for r in results if r["validation_false_positive_rate"] <= 0.05] or results
+    selected = max(eligible, key=lambda r: (r["validation_f1"],
+                                            -r["validation_false_positive_rate"],
+                                            -r["validation_false_negative_rate"]))
+    name = selected["model"]
+    model = candidates[name]
+    fit_indices = np.concatenate([tr, va])
+    model.fit(X[fit_indices], y[fit_indices])
+    test_pred = model.predict(X[te])
+    test_metrics = compute_metrics(y[te], test_pred)
+    best = {**selected, **{f"test_{k}": v for k, v in test_metrics.items()}}
     joblib.dump(model, MODELS / "url_model.joblib", compress=3)
-    meta = {"name": "url_model", "version": f"url-{utcnow()[:10]}-rf42", "algorithm": name,
+    meta = {"name": "url_model", "version": f"url-{utcnow()[:10]}-group42", "algorithm": name,
             "feature_set": ML_FEATURES, "n_features": len(ML_FEATURES),
-            "training_rows": int(len(tr)), "test_rows": int(len(te)),
-            "split": "GroupShuffleSplit by registered domain, test_size=0.2, seed=42",
+            "training_rows": int(len(fit_indices)), "validation_rows": int(len(va)),
+            "test_rows": int(len(te)),
+            "split": "GroupShuffleSplit by registered domain: 20% test groups, then 25% of remaining groups for validation; seed=42",
+            "train_groups": int(len(set(groups[tr]))),
+            "validation_groups": int(len(set(groups[va]))),
+            "test_groups": int(len(set(groups[te]))), "group_overlap": False,
             "leakage_controls": ["excluded is_https/has_www (collection artifacts)",
                                  "excluded all HTML/page-derived PhiUSIIL columns",
                                  "deduplicated URLs", "dropped domains with conflicting labels",
-                                 "grouped train/test by registered domain"],
+                                 "grouped train/validation/test by registered domain",
+                                 "candidate selection uses validation only; test is evaluation-only"],
             "selected_metrics": best, "trained_at": utcnow(),
             "note": "Trained on historical PhiUSIIL URLs. Model output is a signal, not proof of fraud."}
     (MODELS / "url_model.metadata.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
 
-    # Save split membership + test predictions for FP/FN analysis.
     te_df = df.iloc[te][["url", "label", "domain_group"]].copy()
-    te_df["pred"] = model.predict(X[te])
+    te_df["pred"] = test_pred
     te_df.to_csv(PROC / "url_test_predictions.csv", index=False, encoding="utf-8")
 
-    # ---- external, time-separated evaluation on recent PhishTank URLs ----
+    # External diagnostic samples are not used for training or model selection.
     external = {"note": "External evaluation, NOT used for training or model selection."}
     pt = pd.read_csv(PROC / "phishtank_verified.csv", encoding="utf-8", dtype=str)
     pt = pt.sort_values("submission_time")
@@ -137,9 +167,10 @@ def train_url_models() -> dict:
                      for u in sample["url"].tolist()], dtype=np.float32)
     pred_p = model.predict(Xp)
     external["recent_phishtank_sample"] = int(len(sample))
-    external["recent_phishtank_recall"] = round(float(pred_p.mean()), 4)
+    external["recent_phishtank_flag_rate"] = round(float(pred_p.mean()), 4)
     external["recent_phishtank_from"] = str(sample["submission_time"].min())
     external["recent_phishtank_to"] = str(sample["submission_time"].max())
+    external["recent_phishtank_label_note"] = "Verified PhishTank rows are phishing positives; flag rate is a recall-like diagnostic, not a full benchmark."
     tranco = pd.read_csv(PROC / "tranco_domains.csv", encoding="utf-8")
     legit = tranco.sample(min(4000, len(tranco)), random_state=SEED)["domain"].tolist()
     Xl = np.asarray([[extract_url_features("https://" + d + "/")[k] for k in ML_FEATURES]
@@ -152,11 +183,12 @@ def train_url_models() -> dict:
 
     out = {"task": "url_phishing_detection", "trained_at": utcnow(),
            "dataset": "PhiUSIIL (UCI 967), CC BY 4.0",
-           "rows": int(len(df)), "train_rows": int(len(tr)), "test_rows": int(len(te)),
-           "split": meta["split"], "comparison": results, "selected": best,
-           "external_temporal_evaluation": external,
+           "rows": int(len(df)), "train_rows": int(len(tr)), "validation_rows": int(len(va)),
+           "test_rows": int(len(te)), "split": meta["split"], "comparison": results,
+           "selected": best, "external_temporal_evaluation": external,
            "caveats": ["No timestamp in PhiUSIIL -> time-separated split impossible on that dataset",
                        "Grouped domain split reduces but does not eliminate all leakage",
+                       "Candidate selection uses validation only; test is evaluation-only",
                        "Real-world class balance differs from this dataset (42% phishing here)"]}
     (DATA_REPORTS / "url_model_comparison.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
     return out
