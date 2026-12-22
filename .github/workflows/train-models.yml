@@ -66,7 +66,14 @@ jobs:
           path: |
             models/saved/*.joblib
             models/saved/*.metadata.json
-            data/reports/*.json
+            data/reports/training_summary.json
+            data/reports/url_model_comparison.json
+            data/reports/message_model_comparison.json
+            data/reports/brand_model_comparison.json
+            data/reports/collection_report.json
+            data/reports/cleaning_report.json
+            data/reports/dataset_audit.json
+            data/reports/last_update.json
             data/processed/*test_predictions.csv
           if-no-files-found: warn
           retention-days: 14
