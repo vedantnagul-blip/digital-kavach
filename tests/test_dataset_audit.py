@@ -30,6 +30,10 @@ def test_audit_counts_labels_languages_and_duplicate_rows(tmp_path):
     assert result["label_counts"] == {"scam": 3}
     assert result["language_counts"] == {"en": 2, "hi": 1}
     assert result["pattern_or_domain_group_count"] == 1
+    assert result["pattern_or_domain_group_size_summary"] == {
+        "min": 3, "median": 3, "max": 3, "singleton_groups": 0, "multi_row_groups": 1,
+    }
+    assert "pattern_or_domain_group_sizes" not in result
     assert result["exact_duplicate_rows"] == 1
     assert result["duplicate_normalized_record_rows"] == 1
     assert result["status"] == "ok"
