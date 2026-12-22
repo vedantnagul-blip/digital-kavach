@@ -436,6 +436,7 @@ def train_message_models() -> dict:
             "split": split_meta,
             "sources": {"real_english_sms": int(len(sms)), "synthetic_indian": int(len(ind))},
             "selected_metrics": best, "test_by_language": test_by_language,
+            "holdout_by_language": holdout_by_language,
             "holdout_evaluation_status": ("available_after_overlap_filtering" if len(Xh)
                                           else "unavailable_after_leakage_filtering"),
             "trained_at": utcnow(),
@@ -448,10 +449,11 @@ def train_message_models() -> dict:
            "test_rows": int(len(te)), "holdout_rows": int(len(Xh)),
            "holdout_rows_removed_overlap": holdout_overlap_removed,
            "comparison": results, "selected": best, "test_by_language": test_by_language,
+           "holdout_by_language": holdout_by_language,
            "holdout_evaluation_status": ("available_after_overlap_filtering" if len(Xh)
                                          else "unavailable_after_leakage_filtering"),
            "caveats": ["UCI SMS corpus is English, ~2011 and not scam-specific",
-                       "Synthetic Indian template families are grouped by template_id when available; legacy rows use normalized-text fallback",
+                       "Synthetic Indian template families are grouped by template_id, then pattern_id, then normalized-text fallback",
                        "Model selection uses validation data only; test and holdout are not used for selection",
                        "Holdout is synthetic and cannot estimate deployed performance",
                        "Holdout rows sharing exact training messages or identifiable synthetic pattern families are removed; metrics are omitted if none remain",
