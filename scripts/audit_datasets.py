@@ -10,6 +10,8 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
+from datasets.registry import SOURCES
+
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
 REPORT = DATA / "reports" / "dataset_audit.json"
@@ -114,6 +116,12 @@ def build_audit(data_root: Path = DATA) -> dict[str, Any]:
         "holdout_overlap": overlap,
         "warnings": warnings,
         "dataset_count": len(datasets),
+        "source_licensing": {
+            key: {"name": spec.name, "licence": spec.licence,
+                  "usage_restrictions": spec.usage_restrictions,
+                  "verification_status": spec.verification_status}
+            for key, spec in SOURCES.items()
+        },
         "total_rows": sum(item["rows"] for item in datasets),
         "status": ("review_required" if any(item["status"] != "ok" for item in datasets)
                    or overlap.get("overlap_detected") else "audited_with_limitations"),
