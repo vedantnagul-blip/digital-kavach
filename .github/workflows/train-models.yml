@@ -1,0 +1,67 @@
+name: Train offline Digital Kavach models
+
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: Model to train
+        required: true
+        type: choice
+        default: all
+        options:
+          - all
+          - message
+          - url
+          - brand
+
+permissions:
+  contents: read
+
+jobs:
+  train:
+    name: Collect, audit and train offline models
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      OPENPHISH_ALLOW_NONCOMMERCIAL_USE: "0"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Collect public datasets and permitted threat feeds
+        run: python scripts/collect_data.py
+
+      - name: Clean and prepare training datasets
+        run: python scripts/clean_data.py
+
+      - name: Audit datasets before training
+        run: python scripts/audit_datasets.py
+
+      - name: Train selected model
+        run: python scripts/train_models.py "${{ inputs.task }}"
+
+      - name: Run regression tests
+        run: python -m pytest -q tests
+
+      - name: Upload trained models and evaluation reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: digital-kavach-models-${{ github.run_number }}
+          path: |
+            models/saved/*.joblib
+            models/saved/*.metadata.json
+            data/reports/*.json
+            data/processed/*test_predictions.csv
+          if-no-files-found: warn
+          retention-days: 14
