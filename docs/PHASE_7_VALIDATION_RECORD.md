@@ -4,7 +4,8 @@
 
 ### 7.1 Production-readiness baseline
 - Added the Phase 7 plan and explicit release gates in this document set.
-- CI now runs for `phase-7/**` branches on Windows and Ubuntu with Python 3.11 and 3.12.
+- CI runs for `phase-7/**` branches on Windows and Ubuntu with Python 3.11 and 3.12.
+- The production security audit is still open: deployment identity, host permissions, secret provisioning, backup destination access, network egress policy and incident-response ownership must be reviewed for the actual deployment environment. Repository-level tests cannot verify these deployment controls.
 
 ### 7.5 Input and model-loading security
 - Public message, URL, QR and auto-scan paths reject non-string values and enforce bounded input sizes before detector/model work.
@@ -16,17 +17,21 @@
 - PredictionLog stores verdict, score, confidence, evidence summaries and model version, not the submitted raw message or URL.
 - Added `python scripts/backup_database.py --output <backup-path>`.
 - The backup utility uses SQLite's online backup API, checks database integrity, and only publishes a verified backup file.
-- Added `python scripts/restore_database.py --backup <backup-path> --output <database-path>`; restore verifies source and restored database integrity and table count before atomically replacing the destination.\n- Automated tests verify backup and restore contents, integrity, missing-source handling, same-path rejection and corrupt-backup preservation.
+- Added `python scripts/restore_database.py --backup <backup-path> --output <database-path>`; restore verifies source and restored database integrity and table count before atomically replacing the destination.
+- Automated tests verify backup and restore contents, integrity, missing-source handling, same-path rejection and corrupt-backup preservation.
 
-### 7.7 Operational safeguards
+### 7.7 Model supply-chain and operational monitoring
 - Documented the model-artifact trust boundary: joblib files are executable serialized objects and must only be loaded from trusted project-controlled artifacts.
-- The model loader now rejects path traversal names.
-- Training outputs remain reproducible workflow artifacts; no cloud inference or paid AI API was introduced.
+- The model loader rejects path traversal names.
+- Training provenance records include dataset hashes, model hash, random seed and core runtime/library versions.
+- Added `python scripts/healthcheck.py`: read-only SQLite integrity/schema check and model-artifact metadata-presence check.
+- Health checks never deserialize joblib artifacts and never read or print message text, URLs, sender identifiers or prediction evidence.
+- Added automated tests for healthy, missing and corrupt databases and missing model metadata.
+- This is an operational health-check baseline, not a full metrics/alerting platform. External alert delivery, service-level objectives and production dashboards remain deployment work.
 
 ## Additional privacy controls
 
-- Added an explicit, opt-in prediction-log retention utility: `python scripts/prune_prediction_logs.py --older-than-days 90` previews expired rows; add `--apply` to delete them. The utility bounds retention periods and tests verify preview-only behaviour, deletion scope and invalid inputs. No automatic deletion is enabled, so operators must choose and schedule a policy appropriate to their jurisdiction and deployment.
-
+- Added an explicit, opt-in prediction-log retention utility: `python scripts/prune_prediction_logs.py --older-than-days 90` previews expired rows; add `--apply` to delete. The utility bounds retention periods and tests verify preview-only behaviour, deletion scope and invalid inputs. No automatic deletion is enabled, so operators must choose and schedule a policy appropriate to their jurisdiction and deployment.
 
 ## Validation gaps that remain release blockers
 
@@ -45,9 +50,15 @@ Keep any new independent dataset separate from training until its terms and labe
 Existing model scores are diagnostic signals. Sigmoid-mapped decision margins are not calibrated probabilities. No probability calibration claim is made in this phase record. A proper calibration task requires a sufficiently large, representative validation set, a frozen untouched test set, calibration plots/Brier score and threshold-specific precision, recall, FPR and FNR.
 
 ### 7.8 — release decision
-Passing CI proves that the committed tests pass on the stated matrix; it does not establish real-world detection accuracy, comprehensive security, or production readiness. Before production use, the independent multilingual validation and calibration gaps above must be closed, and a security review must assess deployment-specific threat models, permissions, backups, restore drills and retention policy.
+Passing CI proves that the committed tests pass on the stated matrix; it does not establish real-world detection accuracy, comprehensive security, or production readiness. Before production use, the independent multilingual validation and calibration gaps above must be closed, and a deployment-specific security review and restore drill must be recorded.
 
 ## Commands
+
+Run the read-only operational health check:
+
+```powershell
+python scripts/healthcheck.py
+```
 
 Create a verified SQLite backup:
 
@@ -55,10 +66,10 @@ Create a verified SQLite backup:
 python scripts/backup_database.py --output data/backups/digital_kavach_backup.sqlite3
 ```
 
-Run the Phase 7 security/backup tests:
+Run the Phase 7 security and operational tests:
 
 ```powershell
-python -m pytest -q tests/test_phase7_security_backup.py
+python -m pytest -q tests/test_phase7_security_backup.py tests/test_phase7_retention.py tests/test_phase7_healthcheck.py
 ```
 
 Run the full suite and dataset audit:
