@@ -121,7 +121,7 @@ def test_url_feature_cache_rebuilds_when_url_input_changes(tmp_path, monkeypatch
     monkeypatch.setattr(
         training,
         "extract_url_features",
-        lambda url: {name: float(len(url)) for name in training.ML_FEATURES},
+        lambda url: {name: float(sum(ord(char) for char in url)) for name in training.ML_FEATURES},
     )
     cache = tmp_path / "url_features.npz"
 
