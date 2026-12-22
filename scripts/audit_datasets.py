@@ -16,6 +16,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from datasets.registry import SOURCES  # noqa: E402
+from datasets.preprocessing import normalize_url  # noqa: E402
 
 DATA = ROOT / "data"
 REPORT = DATA / "reports" / "dataset_audit.json"
@@ -67,7 +68,7 @@ def audit_csv(path: Path) -> dict[str, Any]:
         if pattern:
             patterns[pattern] += 1
         if record:
-            normalized_record = _normalise_text(record)
+            normalized_record = normalize_url(record) if record_field == "url" else _normalise_text(record)
             exact_records[normalized_record].add(label)
             record_counts[normalized_record] += 1
         row_key = tuple(sorted((str(k), str(v or "")) for k, v in row.items()))
