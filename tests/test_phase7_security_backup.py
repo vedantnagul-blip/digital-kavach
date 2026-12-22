@@ -45,3 +45,23 @@ def test_backup_does_not_leave_temporary_file_after_failure(tmp_path: Path):
     with pytest.raises((FileExistsError, NotADirectoryError, OSError)):
         backup_database(source, destination / "backup.sqlite3")
     assert not (tmp_path / "copy.sqlite3" / "backup.sqlite3.tmp").exists()
+
+
+def test_scan_input_limits_reject_oversized_payloads():
+    from detection.risk_engine import RiskEngine, MAX_MESSAGE_CHARS, MAX_URL_CHARS, MAX_QR_CHARS
+
+    engine = RiskEngine(log_predictions=False)
+    with pytest.raises(ValueError, match="Message"):
+        engine.scan_message("x" * (MAX_MESSAGE_CHARS + 1))
+    with pytest.raises(ValueError, match="URL"):
+        engine.scan_url("x" * (MAX_URL_CHARS + 1))
+    with pytest.raises(ValueError, match="QR payload"):
+        engine.scan_qr_payload("x" * (MAX_QR_CHARS + 1))
+
+
+def test_scan_rejects_non_string_values():
+    from detection.risk_engine import RiskEngine
+
+    engine = RiskEngine(log_predictions=False)
+    with pytest.raises(TypeError, match="Message"):
+        engine.scan_message(123)  # type: ignore[arg-type]
