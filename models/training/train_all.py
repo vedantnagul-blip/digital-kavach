@@ -167,7 +167,7 @@ def train_url_models() -> dict:
                      for u in sample["url"].tolist()], dtype=np.float32)
     pred_p = model.predict(Xp)
     external["recent_phishtank_sample"] = int(len(sample))
-    external["recent_phishtank_flag_rate"] = round(float(pred_p.mean()), 4)
+    external["recent_phishtank_phishing_recall_estimate"] = round(float((pred_p == 0).mean()), 4)
     external["recent_phishtank_from"] = str(sample["submission_time"].min())
     external["recent_phishtank_to"] = str(sample["submission_time"].max())
     external["recent_phishtank_label_note"] = "Verified PhishTank rows are phishing positives; flag rate is a recall-like diagnostic, not a full benchmark."
@@ -177,9 +177,9 @@ def train_url_models() -> dict:
                      for d in legit], dtype=np.float32)
     pred_l = model.predict(Xl)
     external["tranco_control_sample"] = int(len(legit))
-    external["tranco_control_flag_rate"] = round(float(pred_l.mean()), 4)
+    external["tranco_control_phishing_flag_rate"] = round(float((pred_l == 0).mean()), 4)
     external["limitation"] = ("Tranco popularity is not proof of safety; this flag rate is an "
-                              "indicative false-positive check, not a ground-truth FPR.")
+                              "indicative false-positive check (class 0 is phishing), not a ground-truth FPR.")
 
     out = {"task": "url_phishing_detection", "trained_at": utcnow(),
            "dataset": "PhiUSIIL (UCI 967), CC BY 4.0",
