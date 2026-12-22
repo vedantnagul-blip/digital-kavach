@@ -64,3 +64,25 @@ def test_blank_template_ids_fall_back_to_exact_text_overlap():
     assert remaining["text"].tolist() == ["Independent wording"]
     assert stats["overlapping_template_families_removed"] == 0
     assert stats["holdout_exact_text_rows_removed"] == 1
+
+
+def test_tranco_control_partitions_are_disjoint_and_exclude_known_domains():
+    from scripts.clean_data import _split_tranco_controls
+
+    frame = pd.DataFrame({
+        "rank": list(range(1, 21)),
+        "domain": [f"site{i}.example" for i in range(1, 21)],
+    })
+    train, validation, holdout = _split_tranco_controls(
+        frame, excluded_domains={"site20.example"}
+    )
+
+    train_domains = set(train["domain_group"])
+    validation_domains = set(validation["domain_group"])
+    holdout_domains = set(holdout["domain_group"])
+
+    assert train_domains.isdisjoint(validation_domains)
+    assert train_domains.isdisjoint(holdout_domains)
+    assert validation_domains.isdisjoint(holdout_domains)
+    assert "site20.example" not in train_domains | validation_domains | holdout_domains
+    assert len(train) + len(validation) + len(holdout) == 19
