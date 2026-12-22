@@ -9,7 +9,7 @@ from typing import Any, Iterable
 from urllib.parse import urlsplit
 from datasets.preprocessing import normalize_url, registered_domain
 
-URL_CATEGORIES = {"verified_phishing", "malware_url", "suspicious_unverified"}
+URL_CATEGORIES = {"verified_phishing", "malware_urls", "suspicious_unverified"}
 DOMAIN_CATEGORIES = {"verified_phishing_domain", "malware_domain"}
 ALLOWED_STATUSES = {"verified", "unverified", "expired", "publisher_listed"}
 _STATUS_RANK = {"unverified": 0, "publisher_listed": 1, "verified": 2, "expired": -1}
