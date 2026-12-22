@@ -79,7 +79,12 @@ class MessageDetector:
         found = URL_RE.findall(raw)
         details["embedded_urls"] = found
         for u in found[:5]:
-            target = u if u.startswith("http") else "http://" + u
+            # URL_RE is case-insensitive, so scheme detection must be too.
+            # Remove common sentence punctuation captured at the end of a link.
+            cleaned = u.rstrip(".,!?;:")
+            while cleaned.endswith(")") and cleaned.count("(") < cleaned.count(")"):
+                cleaned = cleaned[:-1]
+            target = cleaned if cleaned.lower().startswith(("http://", "https://")) else "http://" + cleaned
             r = self.urls.analyse(target)
             for s in r.signals:
                 signals.append(Signal(f"embedded_{s.id}", "embedded_url", s.severity,
