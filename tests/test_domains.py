@@ -53,7 +53,7 @@ def test_domain_detector_unknown_domain_is_not_suspicious():
     assert not [s for s in r.signals if s.weight > 0]
 
 def test_hdfc_brand_plus_lure_domain_is_flagged():
-    matches = analyse_brand("https://hdfcbank-secure-login.example/verify", OFFICIAL)
+    matches = analyse_brand("https://hdfcbanksecure-login.example/verify", OFFICIAL)
     assert any(m.kind == "brand_plus_keyword" and m.brand == "HDFC Bank" for m in matches)
 
 
