@@ -60,7 +60,7 @@ Each scan prints a JSON report containing the verdict, risk score, confidence, m
 ```bash
 pytest -q
 ```
-The repository includes unit and end-to-end evaluation cases. The latest Phase 3 GitHub Actions run passed on Windows and Ubuntu with Python 3.11 and 3.12: **150 passed, 10 skipped, 0 failed in each environment**. The skipped tests require local model/data/database artifacts that are not included in a clean checkout. See [the Phase 3 CI run](https://github.com/vedantnagul-blip/digital-kavach/actions/runs/51111613770).
+The repository includes unit and end-to-end evaluation cases. The latest Phase 6 GitHub Actions run passed on Windows and Ubuntu with Python 3.11 and 3.12: **192 passed, 10 skipped, 0 failed in each environment**. The dataset audit also passed. The skipped tests require local trained-model/data/database artifacts that are not included in a clean checkout. See [the Phase 6 CI run](https://github.com/vedantnagul-blip/digital-kavach/actions/runs/51133183135).
 
 ## Training and data
 ```bash
@@ -72,6 +72,14 @@ python main.py update
 python main.py report
 ```
 Review source terms and dataset licences before collecting, training on, or redistributing data. Public accessibility does not automatically grant commercial-use or redistribution rights.
+
+### Train from GitHub Actions (no local clone required)
+1. Open the repository's **Actions** tab.
+2. Select **Train offline Digital Kavach models**.
+3. Select **Run workflow**, choose `all` (or one model), and run it.
+4. When it completes, download the `digital-kavach-models-*` artifact. It contains the trained model files, metadata and evaluation reports; raw source archives are not uploaded.
+
+This workflow uses the project's local scikit-learn/LightGBM training code, not a paid AI API. It downloads public datasets and runs training on a temporary GitHub-hosted runner. Artifacts are retained for 14 days. Check the run's collection and audit output before trusting any model metrics.
 
 Synthetic examples are useful for development and hard-negative tests, but are not representative evidence of real-world scam prevalence. Never present synthetic-only metrics as deployed real-world accuracy. Review model metadata and reports alongside every metric.
 
