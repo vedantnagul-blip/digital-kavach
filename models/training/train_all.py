@@ -215,7 +215,7 @@ def train_url_models() -> dict:
             "feature_set": ML_FEATURES, "n_features": len(ML_FEATURES),
             "training_rows": int(len(fit_indices)), "validation_rows": int(len(va)),
             "test_rows": int(len(te)),
-            "split": "GroupShuffleSplit by registered domain: 20% test groups, then 25% of remaining groups for validation; seed=42",
+            "split": "GroupShuffleSplit by registered domain: 20% test groups, then 25% of remaining groups for validation; seed=42; disjoint Tranco 60/20/20 train/validation/holdout controls",
             "train_groups": int(len(set(groups[tr]))),
             "validation_groups": int(len(set(groups[va]))),
             "test_groups": int(len(set(groups[te]))), "group_overlap": False,
@@ -223,9 +223,12 @@ def train_url_models() -> dict:
                                  "excluded all HTML/page-derived PhiUSIIL columns",
                                  "deduplicated URLs", "dropped domains with conflicting labels",
                                  "grouped train/validation/test by registered domain",
-                                 "candidate selection uses validation only; test is evaluation-only"],
+                                 "Tranco training, validation and untouched holdout controls are domain-disjoint",
+                                 "candidate selection uses URL validation and separate Tranco validation controls; test is evaluation-only"],
             "selected_metrics": best, "trained_at": utcnow(),
-            "note": "Trained on historical PhiUSIIL URLs. Model output is a signal, not proof of fraud."}
+            "tranco_validation_control_rows": int(len(tranco_validation)),
+            "tranco_holdout_control_rows": int(len(tranco)),
+            "note": "Trained on historical PhiUSIIL URLs plus Tranco popularity controls. Tranco is not verified safe ground truth; model output is a signal, not proof of fraud."}
     (MODELS / "url_model.metadata.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
 
     te_df = df.iloc[te][["url", "label", "domain_group"]].copy()
