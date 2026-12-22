@@ -23,6 +23,11 @@
 - The model loader now rejects path traversal names.
 - Training outputs remain reproducible workflow artifacts; no cloud inference or paid AI API was introduced.
 
+## Additional privacy controls
+
+- Added an explicit, opt-in prediction-log retention utility: `python scripts/prune_prediction_logs.py --older-than-days 90` previews expired rows; add `--apply` to delete them. The utility bounds retention periods and tests verify preview-only behaviour, deletion scope and invalid inputs. No automatic deletion is enabled, so operators must choose and schedule a policy appropriate to their jurisdiction and deployment.
+
+
 ## Validation gaps that remain release blockers
 
 ### 7.2 and 7.3 — message false positives and independent multilingual data
