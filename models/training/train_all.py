@@ -435,7 +435,7 @@ def train_message_models() -> dict:
             "holdout_rows_removed_overlap": holdout_overlap_removed,
             "split": split_meta,
             "sources": {"real_english_sms": int(len(sms)), "synthetic_indian": int(len(ind))},
-            "selected_metrics": best, "test_by_language": test_by_language,\n            "holdout_by_language": holdout_by_language,
+            "selected_metrics": best, "test_by_language": test_by_language,
             "holdout_evaluation_status": ("available_after_overlap_filtering" if len(Xh)
                                           else "unavailable_after_leakage_filtering"),
             "trained_at": utcnow(),
@@ -447,7 +447,7 @@ def train_message_models() -> dict:
            "train_rows": int(len(tr)), "validation_rows": int(len(va)),
            "test_rows": int(len(te)), "holdout_rows": int(len(Xh)),
            "holdout_rows_removed_overlap": holdout_overlap_removed,
-           "comparison": results, "selected": best, "test_by_language": test_by_language,\n           "holdout_by_language": holdout_by_language,
+           "comparison": results, "selected": best, "test_by_language": test_by_language,
            "holdout_evaluation_status": ("available_after_overlap_filtering" if len(Xh)
                                          else "unavailable_after_leakage_filtering"),
            "caveats": ["UCI SMS corpus is English, ~2011 and not scam-specific",
