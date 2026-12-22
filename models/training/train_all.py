@@ -254,14 +254,20 @@ def _message_group_keys(frame: pd.DataFrame) -> np.ndarray:
             template_id = row.get("template_id")
             source = str(row.get("source", "synthetic")).strip().lower()
             if template_id is not None and not pd.isna(template_id) and str(template_id).strip():
-                # Template IDs identify the underlying message family even when
-                # generated examples have different amounts, URLs or wording.
+                # Explicit template IDs identify generated message families.
                 groups.append(f"synthetic:{source}:template:{str(template_id).strip().lower()}")
             else:
-                # Older processed datasets may not carry template_id. Fall back
-                # to exact normalized text rather than grouping every message
-                # in a language/category into one oversized group.
-                groups.append(f"synthetic:{source}:text:{dedup_key_message(str(row.get('text', '')))}")
+                # The committed Indian corpus predates template_id and carries
+                # pattern_id instead. Group all language/wording variants of a
+                # scam pattern together so near-duplicate templates cannot
+                # leak across train, validation and test partitions.
+                pattern_id = row.get("pattern_id")
+                if pattern_id is not None and not pd.isna(pattern_id) and str(pattern_id).strip():
+                    groups.append(f"synthetic:{source}:pattern:{str(pattern_id).strip().lower()}")
+                else:
+                    # Legitimate examples without a family identifier use an
+                    # exact normalized-text fallback.
+                    groups.append(f"synthetic:{source}:text:{dedup_key_message(str(row.get('text', '')))}")
         else:
             groups.append(f"real:{dedup_key_message(str(row.get('text', '')))}")
     return np.asarray(groups, dtype=object)
@@ -369,7 +375,7 @@ def train_message_models() -> dict:
     joblib.dump(final_model, message_model_path, compress=3)
     split_meta = {
         "strategy": "StratifiedGroupKFold: 20% test groups, then 25% of remaining groups for validation",
-        "grouping": "synthetic rows grouped by source+template_id when available (normalized text fallback); real UCI SMS rows isolated by normalized text",
+        "grouping": "synthetic rows grouped by source+template_id, then source+pattern_id, then normalized text; real UCI SMS rows grouped by normalized text",
         "train_rows": int(len(tr)), "validation_rows": int(len(va)), "test_rows": int(len(te)),
         "train_groups": int(len(set(groups[tr]))), "validation_groups": int(len(set(groups[va]))),
         "test_groups": int(len(set(groups[te]))),
