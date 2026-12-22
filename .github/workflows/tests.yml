@@ -8,7 +8,7 @@ on:
   push:
     branches: [main, "improve/**", "phase-3/**", "phase-4/**", "phase-5/**"]
   pull_request:
-    branches: [main]
+    branches: [main, "phase-4/**", "phase-5/**"]
   workflow_dispatch:
 
 permissions:
