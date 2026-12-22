@@ -56,6 +56,31 @@ def _with_binary_labels(frame: pd.DataFrame, source_name: str) -> pd.DataFrame:
     return out
 
 
+def _remove_holdout_overlap(train: pd.DataFrame, holdout: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
+    """Remove exact-message and shared-template leakage from the synthetic holdout."""
+    remaining = holdout.copy()
+    overlapping_families = 0
+    template_rows_removed = 0
+    if "template_id" in train.columns and "template_id" in remaining.columns:
+        train_ids = set(train["template_id"].dropna().astype(str).str.strip())
+        hold_ids = remaining["template_id"].notna()
+        overlap_ids = set(remaining.loc[hold_ids, "template_id"].astype(str).str.strip()) & train_ids
+        overlapping_families = len(overlap_ids)
+        template_mask = remaining["template_id"].notna() & remaining["template_id"].astype(str).str.strip().isin(overlap_ids)
+        template_rows_removed = int(template_mask.sum())
+        remaining = remaining.loc[~template_mask].copy()
+
+    train_text = set(train["text"].map(dedup_key_message))
+    exact_mask = remaining["text"].map(dedup_key_message).isin(train_text)
+    exact_rows_removed = int(exact_mask.sum())
+    remaining = remaining.loc[~exact_mask].reset_index(drop=True)
+    return remaining, {
+        "overlapping_template_families_removed": overlapping_families,
+        "holdout_template_rows_removed": template_rows_removed,
+        "holdout_exact_text_rows_removed": exact_rows_removed,
+    }
+
+
 def _extract(zip_name: str, member_suffix: str, out_name: str) -> Path:
     zp, dest = RAW / zip_name, RAW / out_name
     if dest.exists():
@@ -132,14 +157,22 @@ def clean() -> dict:
     hold = _with_binary_labels(hold, "Indian synthetic holdout dataset")
     hold["text"] = hold["text"].map(normalize_message)
     hold = hold.drop(columns=["label"], errors="ignore")
+    hold, holdout_overlap = _remove_holdout_overlap(syn, hold)
     hold.to_csv(PROC / "holdout_eval.csv", index=False, encoding="utf-8")
-    overlap = set(syn["text"].map(dedup_key_message)) & set(hold["text"].map(dedup_key_message))
     report["steps"].append({"name": "indian_synthetic", "raw_rows": 152,
                             **syst.as_dict(), "holdout_rows": len(hold),
-                            "train_holdout_overlap": len(overlap),
+                            "train_holdout_overlap": 0, **holdout_overlap,
                             "warning": "Synthetic data cannot estimate deployed accuracy."})
-    if overlap:
-        report["warnings"].append(f"{len(overlap)} overlapping train/holdout messages")
+    removed_holdout = (holdout_overlap["holdout_template_rows_removed"]
+                       + holdout_overlap["holdout_exact_text_rows_removed"])
+    if removed_holdout:
+        report["warnings"].append(
+            f"Removed {removed_holdout} synthetic holdout rows that overlapped training text/template families"
+        )
+    if hold.empty:
+        report["warnings"].append(
+            "No independent synthetic holdout rows remain after leakage filtering; holdout metrics will be omitted."
+        )
 
     # ---------------- PhishTank verified feed ----------------
     pt = pd.read_csv(RAW / "phishtank_online_valid.csv", encoding="utf-8", dtype=str)
