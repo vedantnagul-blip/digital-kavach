@@ -109,17 +109,20 @@ def build_audit(data_root: Path = DATA) -> dict[str, Any]:
             files.append(candidate)
     datasets = [audit_csv(path) for path in files]
 
-    train_path = synthetic_dir / "indian_scam_messages.csv"
+    train_paths = [synthetic_dir / "indian_scam_messages.csv",
+                   synthetic_dir / "indian_hard_negatives.csv"]
+    train_paths = [path for path in train_paths if path.exists()]
     holdout_path = synthetic_dir / "indian_holdout_eval.csv"
     overlap: dict[str, Any] = {"checked": False, "exact_text_overlap_rows": None}
-    if train_path.exists() and holdout_path.exists():
+    if train_paths and holdout_path.exists():
         def texts(path: Path) -> set[str]:
             with path.open("r", encoding="utf-8-sig", newline="") as stream:
                 return {_normalise_text(row.get("text", "")) for row in csv.DictReader(stream)
                         if _normalise_text(row.get("text", ""))}
-        common = texts(train_path) & texts(holdout_path)
-        overlap = {"checked": True, "exact_text_overlap_rows": len(common),
-                   "overlap_detected": bool(common)}
+        training_texts = set().union(*(texts(path) for path in train_paths))
+        common = training_texts & texts(holdout_path)
+        overlap = {"checked": True, "training_files_checked": [p.name for p in train_paths],
+                   "exact_text_overlap_rows": len(common), "overlap_detected": bool(common)}
 
     warnings = [
         "Synthetic Indian-language messages are not independent human-labelled traffic.",
