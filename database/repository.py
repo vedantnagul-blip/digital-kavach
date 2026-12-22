@@ -274,8 +274,8 @@ class ThreatIndex:
                 found[name] = hit
         if dom in self.phishing_domains and "verified_phishing" not in found:
             found["verified_phishing_domain"] = {"category": "verified_phishing_domain",
-                                                 "source": "PhishTank domain aggregate", "confidence": 0.75}
+                                                 "source": "Explicit verified domain indicator", "confidence": 0.75}
         if dom in self.malware_domains and "malware_urls" not in found:
             found["malware_domain"] = {"category": "malware_domain",
-                                       "source": "URLhaus domain aggregate", "confidence": 0.7}
+                                       "source": "Explicit malware domain indicator", "confidence": 0.7}
         return found
