@@ -51,11 +51,11 @@ def test_monitor_snapshot_is_privacy_safe(tmp_path):
 def test_validation_audit_accepts_reviewed_four_language_csv(tmp_path):
     path = tmp_path / "validation.csv"
     fields = ["text", "label", "language", "origin", "source_id",
-              "source_revision", "license", "reviewer_id", "review_status"]
+              "source_revision", "license", "reviewer_id", "review_status", "split"]
     rows = [
-        ["sample en", "scam", "en", "public_dataset", "source-a", "abc123", "CC-BY-4.0", "reviewer-1", "approved"],
+        ["sample en", "scam", "en", "public_dataset", "source-a", "abc123", "CC-BY-4.0", "reviewer-1", "approved", "calibration"],
         ["sample hi", "safe", "hi", "public_dataset", "source-a", "abc123", "CC-BY-4.0", "reviewer-1", "approved"],
-        ["sample mr", "scam", "mr", "public_report", "source-b", "rev-2", "CC-BY-4.0", "reviewer-2", "approved"],
+        ["sample mr", "scam", "mr", "public_report", "source-b", "rev-2", "CC-BY-4.0", "reviewer-2", "approved", "test"],
         ["sample hinglish", "safe", "hinglish", "public_dataset", "source-c", "rev-3", "MIT", "reviewer-2", "approved"],
     ]
     with path.open("w", encoding="utf-8", newline="") as stream:
