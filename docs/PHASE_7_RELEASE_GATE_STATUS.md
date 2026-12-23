@@ -11,13 +11,13 @@ This register separates repository work that can be implemented and tested in CI
 | Gate | Status | Evidence / remaining action |
 |---|---|---|
 | 7.1 Architecture and threat-boundary record | Implemented | Validation record and production-hardening plan describe inputs, model trust, offline URL scanning, persisted data and release blockers. |
-| 7.2 Message false-positive reduction | Blocked by data | Do not tune on synthetic-only examples and call the result real-world improvement. Obtain a licensed, independently labelled, representative safe/scam validation set; preserve an untouched test set. |
-| 7.3 Independent English/Hindi/Marathi/Hinglish validation | Blocked by data | Public candidate screening is documented, but no candidate has passed row-level provenance, overlap, label and language review. Private communications are not required and must not be collected without a lawful basis and consent. |
-| 7.4 Calibration and thresholds | Blocked by data | Current scores are not calibrated probabilities. After a representative validation set is approved, fit calibration only on validation data and report Brier score/reliability bins plus threshold-specific precision, recall, FPR and FNR. |
+| 7.2 Message false-positive reduction | Blocked by data | A strict human-reviewed public-source CSV audit is implemented. No independent corpus has been supplied or approved; do not tune on synthetic-only examples. |
+| 7.3 Independent English/Hindi/Marathi/Hinglish validation | Tooling implemented; data blocked | The CSV workflow requires all four languages in separate calibration and untouched test partitions, source revision/licence fields and human approval. No qualifying corpus is present. |
+| 7.4 Calibration and thresholds | Calibration tooling implemented; execution blocked by data | A Platt score-calibration workflow, Brier/ECE/log-loss reports and threshold tables are implemented. Promotion is hash-bound and requires both Brier and ECE to improve on the untouched test split. No real calibration run is possible until the reviewed corpus exists. |
 | 7.5 URL and input security | Implemented in repository | Bounded inputs, model path validation and adversarial URL regression tests are present. URL scanner remains offline and does not visit, resolve or redirect submitted URLs. |
 | 7.6 Privacy, backup, restore and retention | Code implemented; operational drill pending | Privacy-safe prediction logs, verified SQLite backup/restore utilities and opt-in retention utility have automated tests. A deployment operator must still execute and record a restore drill against the actual backup destination and permissions. |
-| 7.7 Model supply-chain and operational monitoring | Partial | Training metadata records dataset/model hashes, seed and runtime versions; healthcheck verifies DB integrity/schema and model metadata without deserializing joblib. Deployment monitoring, alert delivery, SLOs, access policy, dependency vulnerability triage and actual model rollback rehearsal remain deployment tasks. |
-| 7.8 Final verification | CI passed for reviewed SHA; release blocked | The latest reviewed SHA `9db9abc7340fb4340433a6956e166701d0a1c862` passed the four-job Windows/Ubuntu × Python 3.11/3.12 matrix (push run #320). This validates repository tests only. |
+| 7.7 Model supply-chain and operational monitoring | Local monitoring implemented; operational test pending | Loopback-only Windows dashboard, aggregate metrics and transition-based SMTP alerts are implemented. SMTP delivery, scheduled startup, backup-age monitoring, alert rehearsal and model rollback rehearsal still require the user's Windows environment. |
+| 7.8 Final verification | CI passed for reviewed SHA; release blocked | The earlier Phase 7 baseline SHA `9db9abc7340fb4340433a6956e166701d0a1c862` passed the four-job Windows/Ubuntu × Python 3.11/3.12 matrix (push run #320). New dashboard, validation and calibration changes have been committed after that run and require a fresh CI result. |
 
 ## Why the data gates remain blocked
 
@@ -30,10 +30,12 @@ Do not fabricate messages, use synthetic rows as independent real-world validati
 1. Complete the deployment checklist in [PHASE_7_DEPLOYMENT_RUNBOOK.md](PHASE_7_DEPLOYMENT_RUNBOOK.md) for the actual host and deployment topology.
 2. Run the health check using the deployed database and model directory; retain the redacted JSON result.
 3. Create a backup to the real configured destination, restore it to an isolated path, verify SQLite integrity and application-level record counts, and record operator/date/result.
-4. Confirm authentication/authorization, secret provisioning, TLS termination, network egress restrictions, file permissions, backup encryption/access, retention schedule and incident-response ownership.
-5. Configure external metrics, dashboards, alert routing and SLOs; demonstrate an alert using a safe test signal.
-6. Approve an immutable independent validation dataset before any false-positive tuning or calibration work.
+4. Start `scripts/local_monitor.py` on Windows, verify the loopback dashboard, configure SMTP via environment variables and demonstrate both failure and recovery emails.
+5. Prepare the public-source reviewed CSV, run the validation audit, obtain manual provenance/licence/PII sign-off, then run calibration against the untouched test split.
+6. Confirm local Windows account permissions, secret provisioning, loopback-only binding, file permissions, backup encryption/access, retention schedule and incident-response ownership. Cloud TLS/API controls are not in scope for loopback-only local use.
+7. Define local operational targets, scheduled monitor startup and alert owner; demonstrate alert delivery using a safe test signal.
+8. Approve an immutable independent validation dataset before any false-positive tuning or calibration work.
 
 ## Release decision
 
-**Phase 7 is not complete and Digital Kavach is not certified production-ready.** Repository-level security and persistence safeguards are implemented and CI passed. The remaining gates require data approval and a real deployment environment; closing them without that evidence would be misleading.
+**Phase 7 is not complete and Digital Kavach is not certified production-ready.** Local dashboard, email-alert, validation-audit and score-calibration tooling have been added, but the latest changes still need CI and Windows-host verification. Independent labelled data, calibration execution, actual restore drill, SMTP delivery and rollback rehearsal remain open.
