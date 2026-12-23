@@ -11,7 +11,7 @@ from detection import Signal, DetectionResult
 from detection.scam_patterns import ScamPatternEngine
 from detection.url_detector import URLDetector
 from features.text_features import match_indicators
-from models.prediction import load_model, load_metadata, predict_proba
+from models.prediction import load_model, load_metadata, load_score_calibrator, predict_proba
 
 URL_RE = re.compile(
     r"(?ix)(?<![@\w])(?:"
@@ -47,6 +47,7 @@ class MessageDetector:
         self.urls = url_detector or URLDetector()
         self.model = load_model(model_name)
         self.model_meta = load_metadata(model_name)
+        self.score_calibrator = load_score_calibrator(model_name)
         self.model_version = self.model_meta.get("version", "none") if self.model else "none"
 
     def analyse(self, text: str, sender: str | None = None) -> DetectionResult:
@@ -71,9 +72,9 @@ class MessageDetector:
 
         # 2) Optional offline text model.
         if self.model is not None:
-            p = predict_proba(self.model, [raw])
+            p = predict_proba(self.model, [raw], calibrator=self.score_calibrator)
             details["ml_score"] = round(float(p[0]), 4)
-            details["ml_note"] = "Model output is a risk signal, not a guaranteed probability of fraud."
+            details["ml_note"] = ("Calibrated model score; not a guarantee of fraud." if self.score_calibrator else "Uncalibrated model score; not a guaranteed probability of fraud.")
             if details["ml_score"] >= 0.75:
                 signals.append(Signal("ml_message_high", "ml", "moderate",
                                       "The offline message model rates this text as scam-like.",
