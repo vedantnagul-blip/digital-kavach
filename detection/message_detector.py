@@ -32,8 +32,25 @@ def extract_message_urls(text: str) -> list[str]:
     Closing wrappers and sentence punctuation are excluded so malformed link
     suffixes such as ``]Note`` never reach URL parsing.
     """
+    raw = text or ""
     found: list[str] = []
-    for match in URL_RE.finditer(text or ""):
+
+    # Extract Markdown destinations first: the general URL regex is greedy.
+    markdown_re = re.compile(r"\[[^\]\n]*\]\((https?://[^)\s]+|www\.[^)\s]+|[^)\s]+)\)", re.I)
+    markdown_spans: list[tuple[int, int]] = []
+    for match in markdown_re.finditer(raw):
+        candidate = match.group(1).rstrip(URL_TRAILING_PUNCTUATION)
+        if candidate and candidate not in found:
+            found.append(candidate)
+        markdown_spans.append(match.span())
+
+    # Mask Markdown constructs so visible labels are not mistaken for links.
+    chars = list(raw)
+    for start, end in markdown_spans:
+        chars[start:end] = " " * (end - start)
+    remaining = "".join(chars)
+
+    for match in URL_RE.finditer(remaining):
         candidate = match.group(0).rstrip(URL_TRAILING_PUNCTUATION)
         while candidate.endswith(")") and candidate.count("(") < candidate.count(")"):
             candidate = candidate[:-1]
