@@ -49,6 +49,10 @@ def test_curated_end_to_end_regression_cases(engine: RiskEngine, case: dict[str,
             f"{case['label']}: expected SCAM, got {result.verdict} "
             f"({result.risk_score}) {result.matched_indicators}"
         )
+    elif case["expected"] == "unverified":
+        assert result.verdict == "UNVERIFIED", (
+            f"{case['label']}: expected UNVERIFIED, got {result.verdict}"
+        )
     else:
         assert result.verdict in {"SUSPICIOUS", "SCAM"}, (
             f"{case['label']}: expected non-SAFE, got {result.verdict}"
@@ -62,7 +66,7 @@ def test_curated_suite_metrics_are_computed_from_engine_outputs(engine: RiskEngi
     for case in cases:
         result = engine.scan(case["value"], case["type"])
         y_true.append(0 if case["expected"] == "safe" else 1)
-        y_pred.append(0 if result.verdict == "SAFE" else 1)
+        y_pred.append(1 if result.verdict in {"SUSPICIOUS", "SCAM"} else 0)
 
     metrics = compute_metrics(y_true, y_pred)
     assert metrics["support"] == len(cases)
