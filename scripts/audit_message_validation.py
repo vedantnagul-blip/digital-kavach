@@ -21,7 +21,7 @@ LANGUAGE_ALIASES = {
 }
 REQUIRED = {
     "text", "label", "language", "origin", "source_id", "source_revision",
-    "license", "reviewer_id", "review_status",
+    "license", "reviewer_id", "review_status", "split",
 }
 SPACE = re.compile(r"\s+")
 
@@ -36,6 +36,9 @@ def audit_file(path: Path) -> dict:
     languages: Counter[str] = Counter()
     origins: Counter[str] = Counter()
     reviewers: set[str] = set()
+    split_languages: dict[str, Counter[str]] = {"calibration": Counter(), "test": Counter()}
+    split_labels: dict[str, Counter[str]] = {"calibration": Counter(), "test": Counter()}
+    split_texts: dict[str, set[str]] = {"calibration": set(), "test": set()}
     seen: set[str] = set()
     duplicate_rows = 0
     rows = 0
@@ -64,6 +67,7 @@ def audit_file(path: Path) -> dict:
             licence = (row.get("license") or "").strip()
             reviewer = (row.get("reviewer_id") or "").strip()
             review_status = (row.get("review_status") or "").strip().casefold()
+            split = (row.get("split") or "").strip().casefold()
 
             row_errors = []
             if not text:
@@ -78,6 +82,8 @@ def audit_file(path: Path) -> dict:
                 row_errors.append("source_id, immutable source_revision and license are required")
             if not reviewer or review_status != "approved":
                 row_errors.append("a human reviewer_id and approved review_status are required")
+            if split not in {"calibration", "test"}:
+                row_errors.append("split must be calibration or test; keep the test split untouched")
 
             if text:
                 digest = hashlib.sha256(_norm(text).encode("utf-8")).hexdigest()
@@ -92,6 +98,13 @@ def audit_file(path: Path) -> dict:
                 origins[origin] += 1
             if reviewer:
                 reviewers.add(reviewer)
+            if split in split_languages:
+                if language in LANGUAGES:
+                    split_languages[split][language] += 1
+                if label in {"scam", "safe"}:
+                    split_labels[split][label] += 1
+                if text:
+                    split_texts[split].add(hashlib.sha256(_norm(text).encode("utf-8")).hexdigest())
             if row_errors:
                 errors.append(f"row {line_number}: " + "; ".join(row_errors))
 
@@ -104,6 +117,14 @@ def audit_file(path: Path) -> dict:
         errors.append("both scam and safe labels must be present")
     if duplicate_rows:
         errors.append(f"{duplicate_rows} exact normalized duplicate rows require review")
+    if split_texts["calibration"] & split_texts["test"]:
+        errors.append("exact normalized text overlap exists between calibration and untouched test splits")
+    for split_name in ("calibration", "test"):
+        missing_split_languages = sorted(LANGUAGES - set(split_languages[split_name]))
+        if missing_split_languages:
+            errors.append(f"{split_name} split missing languages: " + ", ".join(missing_split_languages))
+        if split_labels[split_name]["scam"] == 0 or split_labels[split_name]["safe"] == 0:
+            errors.append(f"{split_name} split must contain both scam and safe labels")
 
     return {
         "status": "candidate_for_manual_signoff" if not errors else "blocked",
@@ -112,6 +133,8 @@ def audit_file(path: Path) -> dict:
         "language_counts": dict(sorted(languages.items())),
         "label_counts": dict(sorted(labels.items())),
         "origin_counts": dict(sorted(origins.items())),
+        "split_language_counts": {k: dict(sorted(v.items())) for k, v in split_languages.items()},
+        "split_label_counts": {k: dict(sorted(v.items())) for k, v in split_labels.items()},
         "duplicate_text_rows": duplicate_rows,
         "reviewer_count": len(reviewers),
         "errors": errors,
