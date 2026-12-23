@@ -88,7 +88,7 @@ Configure SMTP in the process environment (never commit these values):
 
 The monitor sends email only when the health status changes, including initial failure and recovery. Start it with a monitored SMTP mailbox and test alert delivery before relying on it. Missing SMTP configuration leaves the dashboard working but email alerts are not delivered. The monitor reports aggregate prediction counts only and never selects raw message text, URLs, sender IDs or evidence.
 
-## F. Monitoring and incident response
+## G. Monitoring and incident response
 
 At minimum, the deployment must expose privacy-safe operational metrics:
 
