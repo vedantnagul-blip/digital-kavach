@@ -10,6 +10,8 @@ def test_message_url_extraction_handles_markdown_and_trailing_punctuation():
     assert "https://hdfc-security-login.net" in found
     assert "example.com/login" in found
     assert all(not value.endswith((",", ".", ")")) for value in found)
+    uppercase = extract_message_urls("Open HTTPS://EXAMPLE.COM/login (carefully).")
+    assert uppercase == ["HTTPS://EXAMPLE.COM/login"]
 
 
 def test_unknown_domain_is_unverified_not_safe():
