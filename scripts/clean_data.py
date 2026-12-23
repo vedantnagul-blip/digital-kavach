@@ -44,6 +44,19 @@ def _binary_label(value) -> int:
     return labels[token]
 
 
+def _phiusiil_internal_label(value) -> int:
+    """Convert UCI PhiUSIIL labels to internal 1=phishing, 0=legitimate."""
+    try:
+        numeric = int(value)
+    except (TypeError, ValueError):
+        raise ValueError(f"Unsupported PhiUSIIL label {value!r}; expected source label 0 or 1.")
+    if numeric == 0:
+        return 1
+    if numeric == 1:
+        return 0
+    raise ValueError(f"Unsupported PhiUSIIL label {value!r}; expected source label 0 or 1.")
+
+
 def _with_binary_labels(frame: pd.DataFrame, source_name: str) -> pd.DataFrame:
     """Accept label, label_class or label_bin without silently mapping unknowns to safe."""
     out = frame.copy()
@@ -137,7 +150,7 @@ def clean() -> dict:
     path = _extract("phiusiil.zip", ".csv", "PhiUSIIL_Phishing_URL_Dataset.csv")
     df = pd.read_csv(path, encoding="utf-8-sig", usecols=["URL", "label"])
     raw_n = len(df)
-    df["label"] = df["label"].map({0: 1, 1: 0})       # internal: 1 = phishing
+    df["label"] = df["label"].map(_phiusiil_internal_label)
     df = df.rename(columns={"URL": "url"})
     df["url"] = df["url"].map(normalize_url)
     df, st = dedupe_urls(df, "url", "label")
