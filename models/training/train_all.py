@@ -140,7 +140,20 @@ def _positive_scores(model, X: np.ndarray) -> np.ndarray:
             raise ValueError("Classifier probability columns do not match its class labels")
         return probabilities[:, positive_index]
     if hasattr(model, "decision_function"):
-        return np.asarray(model.decision_function(X), dtype=float).reshape(-1)
+        margins = np.asarray(model.decision_function(X), dtype=float)
+        classes = list(getattr(model, "classes_", []))
+        if margins.ndim == 1:
+            if len(classes) != 2 or 1 not in classes:
+                raise ValueError("Binary decision model must expose classes_ containing label 1")
+            if classes.index(1) == 0:
+                margins = -margins
+        elif margins.ndim == 2:
+            if 1 not in classes:
+                raise ValueError("Decision model does not expose internal positive class label 1")
+            margins = margins[:, classes.index(1)]
+        else:
+            raise ValueError("Unsupported decision_function output shape")
+        return margins.reshape(-1)
     return np.asarray(model.predict(X), dtype=float).reshape(-1)
 
 
