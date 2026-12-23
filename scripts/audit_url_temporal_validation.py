@@ -75,6 +75,7 @@ def audit(path: Path, validation_from: datetime, test_from: datetime,
     label_counts: dict[str, Counter[str]] = {s: Counter() for s in SPLITS}
     split_dates: dict[str, list[datetime]] = {s: [] for s in SPLITS}
     url_splits: dict[str, set[str]] = defaultdict(set)
+    url_counts: Counter[str] = Counter()
     domain_splits: dict[str, set[str]] = defaultdict(set)
     seen_ids: set[tuple[str, str]] = set()
     duplicate_url_rows = 0
@@ -132,6 +133,7 @@ def audit(path: Path, validation_from: datetime, test_from: datetime,
                 if label in LABELS:
                     label_counts[split][label] += 1
                 url_splits[normalized_url].add(split)
+                url_counts[normalized_url] += 1
                 domain_splits[domain].add(split)
                 key = (source, record_id)
                 if key in seen_ids:
@@ -152,10 +154,13 @@ def audit(path: Path, validation_from: datetime, test_from: datetime,
         for label in LABELS:
             if label_counts[split][label] < min_per_class:
                 errors.append(f"{split} has fewer than {min_per_class} {label} examples")
-    duplicate_url_rows = sum(1 for splits in url_splits.values() if len(splits) > 1)
+    duplicate_url_rows = sum(count - 1 for count in url_counts.values() if count > 1)
+    cross_split_url_rows = sum(1 for splits in url_splits.values() if len(splits) > 1)
     cross_split_domains = sum(1 for splits in domain_splits.values() if len(splits) > 1)
     if duplicate_url_rows:
-        errors.append(f"{duplicate_url_rows} canonical URLs occur in multiple splits")
+        errors.append(f"{duplicate_url_rows} duplicate canonical URL rows found (within or across splits)")
+    if cross_split_url_rows:
+        errors.append(f"{cross_split_url_rows} canonical URLs occur across multiple splits")
     if cross_split_domains:
         errors.append(f"{cross_split_domains} registrable domains occur in multiple splits")
     if duplicate_record_ids:
@@ -173,7 +178,8 @@ def audit(path: Path, validation_from: datetime, test_from: datetime,
         "split_counts": dict(split_counts),
         "label_counts": {k: dict(v) for k, v in label_counts.items()},
         "time_bounds": bounds,
-        "cross_split_url_leakage_count": duplicate_url_rows,
+        "duplicate_canonical_url_rows": duplicate_url_rows,
+        "cross_split_url_leakage_count": cross_split_url_rows,
         "cross_split_domain_leakage_count": cross_split_domains,
         "duplicate_source_record_id_count": duplicate_record_ids,
         "validation_from_utc": validation_from.isoformat(),
