@@ -79,7 +79,16 @@ def _run_script(module: str, extra: list[str]) -> int:
         return int(exc.code or 0)
 
 
+def _configure_stdio_utf8() -> None:
+    """Make JSON/Hindi/Marathi CLI output deterministic on Windows and Unix."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if callable(reconfigure):
+            reconfigure(encoding="utf-8", errors="backslashreplace")
+
+
 def main() -> int:
+    _configure_stdio_utf8()
     ap = argparse.ArgumentParser(description="Digital Kavach offline scam detection")
     sub = ap.add_subparsers(dest="command", required=True)
 
