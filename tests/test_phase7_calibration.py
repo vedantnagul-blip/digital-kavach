@@ -44,3 +44,26 @@ def test_calibrator_rejected_when_model_hash_changes(tmp_path, monkeypatch):
         "model_sha256": digest
     }), encoding="utf-8")
     assert load_score_calibrator("message_model") == {"intercept": 0.0, "coefficient": 1.0}
+
+
+def test_calibration_promotion_requires_dataset_bound_human_signoff(tmp_path):
+    import json
+    import pytest
+    from scripts.calibrate_message_model import _validate_approval
+
+    approval = {
+        "dataset_sha256": "expected",
+        "approved_by": "review-panel",
+        "approved_at": "2026-12-23",
+        "licence_reviewed": True,
+        "source_provenance_reviewed": True,
+        "pii_reviewed": True,
+        "source_overlap_reviewed": True,
+        "representativeness_reviewed": True,
+        "independent_test_split_preserved": True,
+    }
+    path = tmp_path / "approval.json"
+    path.write_text(json.dumps(approval), encoding="utf-8")
+    assert _validate_approval(path, "expected")["approved_by"] == "review-panel"
+    with pytest.raises(ValueError):
+        _validate_approval(path, "different-dataset")
