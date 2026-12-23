@@ -17,7 +17,7 @@ This register separates repository work that can be implemented and tested in CI
 | 7.5 URL and input security | Implemented in repository | Bounded inputs, model path validation and adversarial URL regression tests are present. URL scanner remains offline and does not visit, resolve or redirect submitted URLs. |
 | 7.6 Privacy, backup, restore and retention | Code implemented; operational drill pending | Privacy-safe prediction logs, verified SQLite backup/restore utilities and opt-in retention utility have automated tests. A deployment operator must still execute and record a restore drill against the actual backup destination and permissions. |
 | 7.7 Model supply-chain and operational monitoring | Partial | Training metadata records dataset/model hashes, seed and runtime versions; healthcheck verifies DB integrity/schema and model metadata without deserializing joblib. Deployment monitoring, alert delivery, SLOs, access policy, dependency vulnerability triage and actual model rollback rehearsal remain deployment tasks. |
-| 7.8 Final verification | CI passed for reviewed SHA; release blocked | The latest reviewed SHA `9094e044e65030d3fa8404dac02a1ab4eb1cec18` passed the four-job Windows/Ubuntu × Python 3.11/3.12 matrix (push run #314 and PR run #315). This validates repository tests only. |
+| 7.8 Final verification | CI passed for reviewed SHA; release blocked | The latest reviewed SHA `9db9abc7340fb4340433a6956e166701d0a1c862` passed the four-job Windows/Ubuntu × Python 3.11/3.12 matrix (push run #320). This validates repository tests only. |
 
 ## Why the data gates remain blocked
 
