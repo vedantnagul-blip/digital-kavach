@@ -128,14 +128,12 @@ def _positive_scores(model, X: np.ndarray) -> np.ndarray:
     if hasattr(model, "predict_proba"):
         probabilities = np.asarray(model.predict_proba(X), dtype=float)
         classes = getattr(model, "classes_", None)
-        if classes is not None:
-            labels = list(np.asarray(classes).tolist())
-            if 1 not in labels:
-                raise ValueError("URL classifier does not expose internal positive class label 1")
-            positive_index = labels.index(1)
-        else:
-            # Compatibility for simple probability estimators without classes_.
-            positive_index = 1
+        if classes is None:
+            raise ValueError("Classifier does not expose classes_; cannot identify positive label 1")
+        labels = list(np.asarray(classes).tolist())
+        if 1 not in labels:
+            raise ValueError("Classifier does not expose internal positive class label 1")
+        positive_index = labels.index(1)
         if probabilities.ndim != 2 or positive_index >= probabilities.shape[1]:
             raise ValueError("Classifier probability columns do not match its class labels")
         return probabilities[:, positive_index]
