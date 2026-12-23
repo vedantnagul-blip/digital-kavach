@@ -189,6 +189,8 @@ def main() -> int:
     args = parser.parse_args()
     if not 1 <= args.port <= 65535 or args.interval < 5:
         parser.error("port must be 1..65535 and interval must be at least 5 seconds")
+    if args.host not in {"127.0.0.1", "localhost", "::1"}:
+        parser.error("dashboard is unauthenticated and must bind to loopback only")
 
     thread = threading.Thread(
         target=monitor_loop, args=(args.db_path, args.models_dir, args.interval),
