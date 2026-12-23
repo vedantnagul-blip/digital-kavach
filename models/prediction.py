@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import joblib
+import numpy as np
 
 from config.settings import MODELS
 from config.logging_config import get_logger
