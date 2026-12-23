@@ -124,10 +124,21 @@ def _select_url_candidate(results: list[dict]) -> dict:
 
 
 def _positive_scores(model, X: np.ndarray) -> np.ndarray:
-    """Return continuous positive-class scores for PR-AUC evaluation."""
+    """Return scores for internal positive label 1, independent of class order."""
     if hasattr(model, "predict_proba"):
         probabilities = np.asarray(model.predict_proba(X), dtype=float)
-        return probabilities[:, 1]
+        classes = getattr(model, "classes_", None)
+        if classes is not None:
+            labels = list(np.asarray(classes).tolist())
+            if 1 not in labels:
+                raise ValueError("URL classifier does not expose internal positive class label 1")
+            positive_index = labels.index(1)
+        else:
+            # Compatibility for simple probability estimators without classes_.
+            positive_index = 1
+        if probabilities.ndim != 2 or positive_index >= probabilities.shape[1]:
+            raise ValueError("Classifier probability columns do not match its class labels")
+        return probabilities[:, positive_index]
     if hasattr(model, "decision_function"):
         return np.asarray(model.decision_function(X), dtype=float).reshape(-1)
     return np.asarray(model.predict(X), dtype=float).reshape(-1)
