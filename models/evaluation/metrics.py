@@ -43,7 +43,7 @@ def compute_metrics(y_true: Any, y_pred: Any, y_score: Any | None = None) -> dic
     if y_score is not None:
         scores = np.asarray(y_score, dtype=float)
         if scores.ndim != 1 or len(scores) != len(y_true):
-            raise ValueError("y_score must be one-dimensional and match y_true length")
+            raise ValueError("y_score length must match y_true length and be one-dimensional")
         if not np.isfinite(scores).all():
             raise ValueError("y_score must contain only finite values")
         metrics["pr_auc"] = round(float(average_precision_score(y_true, scores)), 4)
