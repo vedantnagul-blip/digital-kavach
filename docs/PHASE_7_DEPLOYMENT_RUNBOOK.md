@@ -106,12 +106,15 @@ Do not expose raw inputs, personal identifiers or full prediction evidence in da
 ## H. Model update and rollback
 
 1. Accept model files only from the controlled training/release pipeline.
-2. Verify model SHA-256 and matching metadata before deployment.
-3. Review dataset hashes, source/licence record, code commit, Python/library versions and evaluation report.
-4. Stage the new model in a non-production environment and run smoke/regression tests.
-5. Promote atomically; retain the previous known-good artifact and metadata.
-6. On elevated errors or regression, restore the previous artifact by immutable version/hash and restart the service.
-7. Record the change, approver, model hash and rollback result.
+2. Before replacing the active model, archive the complete current model set with a unique immutable release ID:
+   `python scripts/archive_model_release.py --release-id <known-good-release-id>`
+3. Verify model SHA-256 and matching metadata before deployment.
+4. Review dataset hashes, source/licence record, code commit, Python/library versions and evaluation report.
+5. Stage the new model in a non-production environment and run smoke/regression tests.
+6. On elevated errors or regression, restore the archived release. The rollback command verifies every archived SHA-256 and snapshots the currently active files first:
+   `python scripts/rollback_model_release.py --release-id <known-good-release-id>`
+7. Record the change, approver, model hash, pre-rollback snapshot ID and rollback result.
+8. Rehearse the archive/rollback sequence on the Windows host before production use.
 
 Never accept a model artifact uploaded by an end user or downloaded from an untrusted URL.
 
