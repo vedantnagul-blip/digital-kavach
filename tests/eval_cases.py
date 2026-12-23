@@ -24,9 +24,9 @@ CASES: list[dict[str, str]] = [
     {"type": "url", "value": "https://www.sbi.co.in/", "expected": "safe", "label": "official_sbi"},
     {"type": "url", "value": "https://www.hdfcbank.com/", "expected": "safe", "label": "official_hdfc"},
     {"type": "url", "value": "https://www.icicibank.com/", "expected": "safe", "label": "official_icici"},
-    {"type": "url", "value": "https://completely-unrelated.example/page", "expected": "safe", "label": "unknown_domain"},
-    {"type": "url", "value": "https://news.example/sbi-results", "expected": "safe", "label": "brand_in_path_only"},
-    {"type": "url", "value": "http://plain-http.example.net/info", "expected": "safe", "label": "http_not_proof_of_fraud"},
+    {"type": "url", "value": "https://completely-unrelated.example/page", "expected": "unverified", "label": "unknown_domain"},
+    {"type": "url", "value": "https://news.example/sbi-results", "expected": "unverified", "label": "brand_in_path_only"},
+    {"type": "url", "value": "http://plain-http.example.net/info", "expected": "unverified", "label": "http_not_proof_of_fraud"},
     # ---------- lookalike / impersonation ----------
     {"type": "url", "value": "https://sb1.example/verify", "expected": "suspicious_or_scam", "label": "sbi_homoglyph"},
     {"type": "url", "value": "https://paypa1.example/login", "expected": "suspicious_or_scam", "label": "paypal_homoglyph"},
@@ -45,10 +45,10 @@ CASES: list[dict[str, str]] = [
     {"type": "message", "value": "ही सीबीआय आहे, तुमच्याविरुद्ध गुन्हा दाखल आहे. व्हिडिओ कॉलवर रहा, कोणालाही सांगू नका व सिक्युरिटी डिपॉझिट भरा.", "expected": "scam", "label": "digital_arrest_mr"},
     {"type": "message", "value": "तुम्हाला ₹5,000 कॅशबॅक मिळाला आहे. कलेक्ट रिक्वेस्ट मंजूर करा आणि यूपीआय पिन टाका.", "expected": "scam", "label": "upi_fraud_mr"},
     # ---------- malformed / empty ----------
-    {"type": "url", "value": "", "expected": "safe", "label": "empty_url"},
+    {"type": "url", "value": "", "expected": "unverified", "label": "empty_url"},
     {"type": "message", "value": "", "expected": "safe", "label": "empty_message"},
-    {"type": "url", "value": "not-a-url", "expected": "safe", "label": "malformed_url"},
-    {"type": "url", "value": "http:///missing-host", "expected": "safe", "label": "missing_host"},
+    {"type": "url", "value": "not-a-url", "expected": "unverified", "label": "malformed_url"},
+    {"type": "url", "value": "http:///missing-host", "expected": "unverified", "label": "missing_host"},
     # ---------- QR / UPI payloads ----------
     {"type": "qr", "value": "upi://pay?pa=merchant@ybl&am=250&cu=INR", "expected": "safe", "label": "benign_upi_qr"},
 ]
