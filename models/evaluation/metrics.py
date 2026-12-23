@@ -14,7 +14,18 @@ from sklearn.metrics import (accuracy_score, average_precision_score, confusion_
 
 
 def compute_metrics(y_true: Any, y_pred: Any, y_score: Any | None = None) -> dict[str, Any]:
+    """Compute binary metrics after validating shapes, labels and score values."""
     y_true, y_pred = np.asarray(y_true), np.asarray(y_pred)
+    if y_true.ndim != 1 or y_pred.ndim != 1:
+        raise ValueError("y_true and y_pred must be one-dimensional")
+    if len(y_true) == 0:
+        raise ValueError("cannot evaluate an empty dataset")
+    if len(y_true) != len(y_pred):
+        raise ValueError("y_true and y_pred must have equal lengths")
+    if not set(np.unique(y_true)).issubset({0, 1}):
+        raise ValueError("y_true must contain only binary labels 0 and 1")
+    if not set(np.unique(y_pred)).issubset({0, 1}):
+        raise ValueError("y_pred must contain only binary labels 0 and 1")
     cm = confusion_matrix(y_true, y_pred, labels=[0, 1])
     tn, fp, fn, tp = (int(x) for x in cm.ravel())
     denom_neg, denom_pos = tn + fp, tp + fn
@@ -30,9 +41,11 @@ def compute_metrics(y_true: Any, y_pred: Any, y_score: Any | None = None) -> dic
         "confusion_matrix": cm.tolist(),
     }
     if y_score is not None:
-        scores = np.asarray(y_score, dtype=float).reshape(-1)
-        if len(scores) != len(y_true):
-            raise ValueError("y_score length must match y_true")
+        scores = np.asarray(y_score, dtype=float)
+        if scores.ndim != 1 or len(scores) != len(y_true):
+            raise ValueError("y_score must be one-dimensional and match y_true length")
+        if not np.isfinite(scores).all():
+            raise ValueError("y_score must contain only finite values")
         metrics["pr_auc"] = round(float(average_precision_score(y_true, scores)), 4)
     return metrics
 
