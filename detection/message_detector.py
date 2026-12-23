@@ -10,6 +10,7 @@ from typing import Any
 from detection import Signal, DetectionResult
 from detection.scam_patterns import ScamPatternEngine
 from detection.url_detector import URLDetector
+from datasets.preprocessing import host_of
 from features.text_features import match_indicators
 from models.prediction import load_model, load_metadata, predict_proba
 
@@ -21,6 +22,20 @@ URL_RE = re.compile(
     r")"
 )
 UPI_ID_RE = re.compile(r"\b[\w.\-]{2,}@[a-z]{2,}\b", re.I)
+
+
+def extract_message_urls(text: str) -> list[str]:
+    """Extract links from plain, bracketed, angle-bracket and Markdown text.
+
+    Closing wrappers and sentence punctuation are excluded so malformed link
+    suffixes such as ``]Note`` never reach URL parsing.
+    """
+    found: list[str] = []
+    for match in URL_RE.finditer(text or ""):
+        candidate = match.group(0).rstrip(URL_TRAILING_PUNCTUATION)
+        if candidate and candidate not in found:
+            found.append(candidate)
+    return found
 
 
 def _sender_assessment(sender: str | None) -> tuple[str, list[Signal]]:
@@ -50,6 +65,19 @@ class MessageDetector:
         self.model_version = self.model_meta.get("version", "none") if self.model else "none"
 
     def analyse(self, text: str, sender: str | None = None) -> DetectionResult:
+        """Analyse message content without allowing malformed input to escape."""
+        try:
+            return self._analyse(text, sender=sender)
+        except Exception as exc:  # noqa: BLE001 - untrusted text must never crash analysis
+            return DetectionResult(
+                "message", text if isinstance(text, str) else "",
+                [Signal("ERROR_HANDLED", "input_error", "info",
+                        f"Message analysis could not complete ({type(exc).__name__}).",
+                        "Message analysis exception boundary", 0.0, 0.0)],
+                {"valid": False, "error_type": type(exc).__name__},
+            )
+
+    def _analyse(self, text: str, sender: str | None = None) -> DetectionResult:
         raw = text or ""
         signals: list[Signal] = []
         details: dict[str, Any] = {"valid": bool(raw.strip())}
@@ -82,20 +110,69 @@ class MessageDetector:
             details["ml_score"] = None
 
         # 3) Links embedded in the message: separate URL/domain evidence.
-        found = URL_RE.findall(raw)
+        found = extract_message_urls(raw)
         details["embedded_urls"] = found
         for u in found[:5]:
-            # URL_RE is case-insensitive, so scheme detection must be too.
-            # Remove common sentence punctuation captured at the end of a link.
-            cleaned = u.rstrip(".,!?;:")
-            while cleaned.endswith(")") and cleaned.count("(") < cleaned.count(")"):
-                cleaned = cleaned[:-1]
-            target = cleaned if cleaned.lower().startswith(("http://", "https://")) else "http://" + cleaned
+            target = u if u.startswith("http") else "http://" + u
             r = self.urls.analyse(target)
             for s in r.signals:
                 signals.append(Signal(f"embedded_{s.id}", "embedded_url", s.severity,
                                       f"[link in message] {s.description}", s.source,
                                       s.confidence, s.weight))
+
+        # Narrow e-challan convergence rule: only fires when traffic/challan
+        # impersonation, legal/payment pressure, and a fake-government link all
+        # occur together. This is a synthetic regression rule, not a verified
+        # incident signature or a blanket rule against genuine challan notices.
+        text_low = raw.lower()
+        challan_context = bool(re.search(r"e[- ]?challan|traffic police|traffic fine|vehicle challan", text_low))
+        legal_pressure = bool(re.search(r"final legal notice|legal action|court action|arrest warrant", text_low))
+        payment_pressure = bool(re.search(r"pay (?:immediately|now|the challan|the fine)|pending challan", text_low))
+        fake_gov_link = any(s.id == "embedded_fake_government_domain" for s in signals)
+        if challan_context and legal_pressure and payment_pressure and fake_gov_link:
+            signals.append(Signal("pattern_IN-ECHALLAN-001", "message_behaviour", "strong",
+                                  "E-challan authority wording, legal/payment pressure, and a non-government link converge.",
+                                  "Synthetic regression rule from the user-provided template; unverified",
+                                  0.9, 50))
+            details["indicator_groups"] = sorted(set(details["indicator_groups"])
+                                                  | {"impersonation", "pressure", "payment", "link"})
+
+        # Cross-check named-brand claims against the destination. A claim plus
+        # pressure/identity verification and a hostname outside that brand's
+        # curated domains is a high-risk convergence rule (not a brand-only hit).
+        records = self.urls.domains.brands.official_domains
+        claimed_records = []
+        for record in records:
+            if not isinstance(record, dict) or record.get("verification_status") != "curated_official_reference":
+                continue
+            aliases = [str(a).lower() for a in record.get("aliases", [])]
+            brand_name = str(record.get("brand", "")).lower()
+            candidates = aliases + ([brand_name] if brand_name else [])
+            if any(re.search(r"(?<![a-z0-9])" + re.escape(alias) + r"(?![a-z0-9])", text_low)
+                   for alias in candidates if len(alias.strip()) >= 3):
+                claimed_records.append(record)
+        mismatched_brand_link = False
+        for link in found[:5]:
+            host = host_of(link)
+            if not host:
+                continue
+            if any(not (host == str(record.get("domain", "")).lower()
+                        or host.endswith("." + str(record.get("domain", "")).lower()))
+                   for record in claimed_records):
+                mismatched_brand_link = bool(claimed_records)
+                if mismatched_brand_link:
+                    break
+        behavior_groups = {hit.group for hit in inds}
+        pressured_verification = ("pressure" in behavior_groups and "verification" in behavior_groups)
+        anti_fraud_warning = bool(guards) and not any(hit.group in {"payment", "credential"} for hit in inds)
+        if mismatched_brand_link and pressured_verification and not anti_fraud_warning:
+            signals.append(Signal("pattern_BRAND-LINK-001", "message_behaviour", "strong",
+                                  "A named brand is paired with pressure/identity verification and a link outside its curated official domain.",
+                                  "Offline brand-domain cross-check; curated reference, not a feed verdict",
+                                  0.92, 55))
+            details["indicator_groups"] = sorted(set(details["indicator_groups"])
+                                                  | {"impersonation", "pressure", "verification", "link"})
+
         if UPI_ID_RE.search(raw) and any(i.group == "payment" for i in inds):
             signals.append(Signal("upi_id_with_payment_pressure", "message_behaviour", "weak",
                                   "A UPI ID appears together with payment-related pressure.",
