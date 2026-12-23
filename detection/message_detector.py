@@ -22,6 +22,7 @@ URL_RE = re.compile(
     r")"
 )
 UPI_ID_RE = re.compile(r"\b[\w.\-]{2,}@[a-z]{2,}\b", re.I)
+URL_TRAILING_PUNCTUATION = ".,!?;:]}>'\""
 
 
 def extract_message_urls(text: str) -> list[str]:
@@ -33,6 +34,8 @@ def extract_message_urls(text: str) -> list[str]:
     found: list[str] = []
     for match in URL_RE.finditer(text or ""):
         candidate = match.group(0).rstrip(URL_TRAILING_PUNCTUATION)
+        while candidate.endswith(")") and candidate.count("(") < candidate.count(")"):
+            candidate = candidate[:-1]
         if candidate and candidate not in found:
             found.append(candidate)
     return found
@@ -113,7 +116,7 @@ class MessageDetector:
         found = extract_message_urls(raw)
         details["embedded_urls"] = found
         for u in found[:5]:
-            target = u if u.startswith("http") else "http://" + u
+            target = u if u.lower().startswith(("http://", "https://")) else "http://" + u
             r = self.urls.analyse(target)
             for s in r.signals:
                 signals.append(Signal(f"embedded_{s.id}", "embedded_url", s.severity,
