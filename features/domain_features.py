@@ -86,7 +86,9 @@ def analyse_brand(url_or_host: str, official_domains: list[dict[str, Any]]) -> l
         off = (rec["domain"] if isinstance(rec, dict) else str(rec)).lower()
         brand = rec.get("brand", off) if isinstance(rec, dict) else off
         off_reg = registered_domain(off)
-        if host == off or host.endswith("." + off) or reg == off_reg:
+        reviewed = (not isinstance(rec, dict)
+                    or rec.get("verification_status") in {"curated_official_reference", "reviewed_official"})
+        if (host == off or host.endswith("." + off) or reg == off_reg) and reviewed:
             out.append(BrandMatch("official", brand, off, reg, 1.0, "info",
                                   f"Exact match with curated official domain '{off}'.", 0.8))
             continue
