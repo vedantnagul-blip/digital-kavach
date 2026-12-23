@@ -135,6 +135,8 @@ def _phishing_flag_rate(predictions: np.ndarray) -> float:
 
 def _select_url_candidate(results: list[dict]) -> dict:
     """Prefer strong validation F1 only when URL and Tranco-control FPR pass."""
+    if not results:
+        raise ValueError("Cannot select a URL model from an empty candidate list")
     eligible = [
         row for row in results
         if row["validation_false_positive_rate"] <= 0.05
@@ -305,15 +307,22 @@ def train_url_models() -> dict:
     external = {"note": "External evaluation, NOT used for training or model selection."}
     pt = pd.read_csv(PROC / "phishtank_verified.csv", encoding="utf-8", dtype=str)
     pt = pt.sort_values("submission_time")
-    recent = pt.tail(max(1, int(len(pt) * 0.2)))
-    sample = recent.sample(min(4000, len(recent)), random_state=SEED)
-    Xp = np.asarray([[extract_url_features(u)[k] for k in ML_FEATURES]
-                     for u in sample["url"].tolist()], dtype=np.float32)
-    pred_p = model.predict(Xp)
+    recent = pt.tail(max(1, int(len(pt) * 0.2))) if len(pt) else pt
+    sample = recent.sample(min(4000, len(recent)), random_state=SEED) if len(recent) else recent
     external["recent_phishtank_sample"] = int(len(sample))
-    external["recent_phishtank_phishing_recall_estimate"] = round(_phishing_flag_rate(pred_p), 4)
-    external["recent_phishtank_from"] = str(sample["submission_time"].min())
-    external["recent_phishtank_to"] = str(sample["submission_time"].max())
+    if len(sample):
+        Xp = np.asarray([[extract_url_features(u)[k] for k in ML_FEATURES]
+                         for u in sample["url"].tolist()], dtype=np.float32)
+        pred_p = model.predict(Xp)
+        external["recent_phishtank_phishing_recall_estimate"] = round(_phishing_flag_rate(pred_p), 4)
+        external["recent_phishtank_from"] = str(sample["submission_time"].min())
+        external["recent_phishtank_to"] = str(sample["submission_time"].max())
+        external["recent_phishtank_status"] = "diagnostic_available"
+    else:
+        external["recent_phishtank_phishing_recall_estimate"] = None
+        external["recent_phishtank_from"] = None
+        external["recent_phishtank_to"] = None
+        external["recent_phishtank_status"] = "unavailable_empty_feed"
     external["recent_phishtank_label_note"] = "Verified PhishTank rows are phishing positives; flag rate is a recall-like diagnostic, not a full benchmark."
     legit = tranco.sample(min(4000, len(tranco)), random_state=SEED)["domain"].tolist()
     Xl = np.asarray([[extract_url_features("https://" + d + "/")[k] for k in ML_FEATURES]
