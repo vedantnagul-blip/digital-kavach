@@ -78,3 +78,8 @@ Run the full suite and dataset audit:
 python -m pytest -q tests
 python scripts/audit_datasets.py
 ```
+
+
+## Release gate register and deployment runbook
+
+The current task-by-task status and the distinction between repository evidence and deployment/data-dependent evidence are maintained in [PHASE_7_RELEASE_GATE_STATUS.md](PHASE_7_RELEASE_GATE_STATUS.md). Environment-specific security, backup/restore drill, monitoring and rollback procedures are in [PHASE_7_DEPLOYMENT_RUNBOOK.md](PHASE_7_DEPLOYMENT_RUNBOOK.md). Do not mark deployment-only checks complete based on CI.
