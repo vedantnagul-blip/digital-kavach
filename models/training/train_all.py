@@ -166,8 +166,9 @@ def _positive_scores(model, X: np.ndarray) -> np.ndarray:
         if 1 not in labels:
             raise ValueError("Classifier does not expose internal positive class label 1")
         positive_index = labels.index(1)
-        if probabilities.ndim != 2 or positive_index >= probabilities.shape[1]:
-            raise ValueError("Classifier probability columns do not match its class labels")
+        if (probabilities.ndim != 2 or probabilities.shape[0] != len(X)
+                or probabilities.shape[1] != len(labels) or positive_index >= probabilities.shape[1]):
+            raise ValueError("Classifier probability matrix does not match its class labels")
         return probabilities[:, positive_index]
     if hasattr(model, "decision_function"):
         margins = np.asarray(model.decision_function(X), dtype=float)
