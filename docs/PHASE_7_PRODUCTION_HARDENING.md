@@ -54,3 +54,9 @@ Reduce deployment risk and establish evidence-based release gates for Digital Ka
 ## Working method
 
 Complete one task at a time on the Phase 7 branch. Run focused tests, then the full regression suite. Fix failures and rerun. Open a pull request for review; merge only after required checks pass. Do not commit private messages, credentials, raw restricted datasets or model artifacts.
+
+## Operational evidence and release gate tracking
+
+- Use [Phase 7 release-gate status](PHASE_7_RELEASE_GATE_STATUS.md) as the canonical evidence-based status register.
+- Use [Phase 7 deployment security and operations runbook](PHASE_7_DEPLOYMENT_RUNBOOK.md) to record environment-specific controls, restore drills, monitoring and rollback sign-off.
+- Repository tests cannot complete real deployment checks or supply independent human-labelled multilingual data. Keep those gates blocked until the required evidence exists.
