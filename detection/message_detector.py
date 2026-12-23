@@ -23,6 +23,7 @@ URL_RE = re.compile(
 )
 UPI_ID_RE = re.compile(r"\b[\w.\-]{2,}@[a-z]{2,}\b", re.I)
 URL_TRAILING_PUNCTUATION = ".,!?;:]}>'\""
+MAX_EMBEDDED_URLS = 20
 
 
 def extract_message_urls(text: str) -> list[str]:
@@ -115,13 +116,23 @@ class MessageDetector:
         # 3) Links embedded in the message: separate URL/domain evidence.
         found = extract_message_urls(raw)
         details["embedded_urls"] = found
-        for u in found[:5]:
+        urls_to_analyse = found[:MAX_EMBEDDED_URLS]
+        details["embedded_urls_analysed"] = len(urls_to_analyse)
+        details["embedded_urls_omitted"] = max(0, len(found) - len(urls_to_analyse))
+        for u in urls_to_analyse:
             target = u if u.lower().startswith(("http://", "https://")) else "http://" + u
             r = self.urls.analyse(target)
             for s in r.signals:
                 signals.append(Signal(f"embedded_{s.id}", "embedded_url", s.severity,
                                       f"[link in message] {s.description}", s.source,
                                       s.confidence, s.weight))
+
+        if details["embedded_urls_omitted"]:
+            signals.append(Signal(
+                "embedded_url_analysis_truncated", "embedded_url", "moderate",
+                f"Message contains {details['embedded_urls_omitted']} additional link(s) beyond the analysis limit of {MAX_EMBEDDED_URLS}; those links were not analysed.",
+                "Message URL analysis limit", 0.8, 8,
+            ))
 
         # Narrow e-challan convergence rule: only fires when traffic/challan
         # impersonation, legal/payment pressure, and a fake-government link all
@@ -155,7 +166,7 @@ class MessageDetector:
                    for alias in candidates if len(alias.strip()) >= 3):
                 claimed_records.append(record)
         mismatched_brand_link = False
-        for link in found[:5]:
+        for link in urls_to_analyse:
             host = host_of(link)
             if not host:
                 continue
