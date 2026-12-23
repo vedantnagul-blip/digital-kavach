@@ -1,6 +1,7 @@
 """Model loading for offline inference. A missing model is not an error:
 the rule/knowledge-base engines still work fully offline."""
 from __future__ import annotations
+import hashlib
 import json
 import math
 import re
@@ -62,7 +63,35 @@ def load_metadata(name: str) -> dict[str, Any]:
         return {}
 
 
-def predict_proba(model: Any, values: list[str]) -> list[float]:
+def load_score_calibrator(name: str) -> dict[str, float] | None:
+    """Load a score calibrator only when it matches the current model hash."""
+    calibration_path = _model_file(name, ".calibration.json")
+    model_path = _model_file(name, ".joblib")
+    if not calibration_path.is_file() or not model_path.is_file():
+        return None
+    try:
+        document = json.loads(calibration_path.read_text(encoding="utf-8"))
+        digest = hashlib.sha256(model_path.read_bytes()).hexdigest()
+        intercept = float(document["intercept"])
+        coefficient = float(document["coefficient"])
+        if (document.get("schema_version") != 1
+                or document.get("model_sha256") != digest
+                or not math.isfinite(intercept) or not math.isfinite(coefficient)):
+            return None
+        return {"intercept": intercept, "coefficient": coefficient}
+    except (OSError, ValueError, TypeError, KeyError, json.JSONDecodeError):
+        return None
+
+
+def _apply_score_calibrator(scores: list[float], calibrator: dict[str, float] | None) -> list[float]:
+    if calibrator is None:
+        return scores
+    return [_sigmoid(calibrator["intercept"] + calibrator["coefficient"] * float(score))
+            for score in scores]
+
+
+def predict_proba(model: Any, values: list[str],
+                  calibrator: dict[str, float] | None = None) -> list[float]:
     """Return P(positive class) when the estimator supports probabilities.
 
     LinearSVC exposes decision_function instead: we return a *sigmoid-mapped
@@ -74,9 +103,9 @@ def predict_proba(model: Any, values: list[str]) -> list[float]:
         if hasattr(model, "predict_proba"):
             classes = list(model.classes_)
             pos = classes.index(1) if 1 in classes else len(classes) - 1
-            return [float(p[pos]) for p in model.predict_proba(values)]
+            return _apply_score_calibrator([float(p[pos]) for p in model.predict_proba(values)], calibrator)
         if hasattr(model, "decision_function"):
-            return [_sigmoid(float(v)) for v in model.decision_function(values)]
+            return _apply_score_calibrator([_sigmoid(float(v)) for v in model.decision_function(values)], calibrator)
     except Exception as exc:                                  # noqa: BLE001
         log.warning("prediction failed: %s", exc)
     return [0.0] * len(values)
