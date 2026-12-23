@@ -32,7 +32,7 @@ def _rows():
         for label, host in (("phishing", "phish-example"), ("benign", "legit-example")):
             index += 1
             rows.append({
-                "url": f"https://{host}-{split}-{index}.example/path",
+                "url": f"https://{host}-{split}-{index}.com/path",
                 "label": label,
                 "observed_at_utc": stamp,
                 "source": "independent-source",
