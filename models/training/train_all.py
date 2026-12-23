@@ -29,7 +29,8 @@ if str(ROOT) not in sys.path:
 from config.settings import DATA, DATA_REPORTS, MODELS, KB                    # noqa: E402
 from config.logging_config import get_logger                                   # noqa: E402
 from datasets.downloaders import utcnow                                         # noqa: E402
-from datasets.preprocessing import normalize_url, registered_domain            # noqa: E402
+from datasets.preprocessing import PREPROCESSING_VERSION, normalize_url, registered_domain  # noqa: E402
+from datasets.registry import SOURCES                                      # noqa: E402
 from features.text_features import build_char_pipeline, build_svm_pipeline, build_word_pipeline  # noqa: E402
 from features.url_features import ML_FEATURES, extract_url_features            # noqa: E402
 from models.evaluation.metrics import compute_metrics                          # noqa: E402
@@ -48,16 +49,47 @@ def _sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def _training_provenance(dataset_paths: list[Path], model_path: Path) -> dict:
-    """Record hashes and runtime versions needed to reproduce an artifact."""
+def _training_provenance(
+    dataset_paths: list[Path],
+    model_path: Path,
+    source_keys: list[str] | None = None,
+) -> dict:
+    """Record hashes, preprocessing version and declared source terms."""
+    source_manifest = []
+    for key in source_keys or []:
+        spec = SOURCES.get(key)
+        if spec is None:
+            raise ValueError(f"Unknown dataset source registry key: {key}")
+        source_manifest.append({
+            "source_key": key,
+            "name": spec.name,
+            "official_url": spec.official_url,
+            "licence": spec.licence,
+            "usage_restrictions": spec.usage_restrictions,
+            "verification_status": spec.verification_status,
+            "evidence_urls": list(spec.evidence_urls),
+        })
+    dataset_manifest = []
+    for path in dataset_paths:
+        if not path.is_file():
+            raise FileNotFoundError(f"Training dataset missing for provenance: {path}")
+        dataset_manifest.append({
+            "file_name": path.name,
+            "sha256": _sha256_file(path),
+            "size_bytes": path.stat().st_size,
+        })
     return {
+        "schema_version": 2,
         "random_seed": SEED,
         "code_commit": os.environ.get("GITHUB_SHA"),
+        "preprocessing_version": PREPROCESSING_VERSION,
         "python_version": sys.version.split()[0],
         "numpy_version": np.__version__,
         "pandas_version": pd.__version__,
         "scikit_learn_version": sklearn.__version__,
-        "dataset_sha256": {path.name: _sha256_file(path) for path in dataset_paths},
+        "dataset_sha256": {row["file_name"]: row["sha256"] for row in dataset_manifest},
+        "dataset_manifest": dataset_manifest,
+        "source_manifest": source_manifest,
         "model_sha256": _sha256_file(model_path),
     }
 
@@ -244,7 +276,7 @@ def train_url_models() -> dict:
     url_model_path = MODELS / "url_model.joblib"
     joblib.dump(model, url_model_path, compress=3)
     meta = {"name": "url_model",
-            "training_provenance": _training_provenance([PROC / "url_dataset.csv"], url_model_path), "version": f"url-{utcnow()[:10]}-group42", "algorithm": name,
+            "training_provenance": _training_provenance([PROC / "url_dataset.csv"], url_model_path, ["phiusiil", "tranco"]), "version": f"url-{utcnow()[:10]}-group42", "algorithm": name,
             "feature_set": ML_FEATURES, "n_features": len(ML_FEATURES),
             "training_rows": int(len(fit_indices)), "validation_rows": int(len(va)),
             "test_rows": int(len(te)),
@@ -503,7 +535,7 @@ def train_message_models() -> dict:
     meta = {"name": "message_model", "version": f"msg-{utcnow()[:10]}-group42", "algorithm": name,
             "training_provenance": _training_provenance(
                 [PROC / "sms_messages.csv", PROC / "indian_messages.csv", PROC / "holdout_eval.csv"],
-                message_model_path),
+                message_model_path, ["sms_spam_collection", "curated_indian_messages"]),
             "training_rows": int(len(fit_indices)), "validation_rows": int(len(va)),
             "test_rows": int(len(te)), "holdout_rows": int(len(Xh)),
             "holdout_rows_removed_overlap": holdout_overlap_removed,
@@ -595,7 +627,7 @@ def train_brand_model() -> dict:
     joblib.dump(model, brand_model_path, compress=3)
     meta = {"name": "brand_model",
             "training_provenance": _training_provenance(
-                [KB / "brand_domains.json", PROC / "tranco_domains.csv"], brand_model_path), "version": f"brand-{utcnow()[:10]}-group42",
+                [KB / "brand_domains.json", PROC / "tranco_domains.csv"], brand_model_path, ["tranco"]), "version": f"brand-{utcnow()[:10]}-group42",
             "algorithm": "char_wb TF-IDF + LogisticRegression",
             "training_rows": int(len(train_idx)), "test_rows": int(len(test_idx)),
             "split": "GroupShuffleSplit by brand family; generated variants of one brand never cross partitions",
