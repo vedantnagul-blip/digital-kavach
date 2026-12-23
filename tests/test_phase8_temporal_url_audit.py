@@ -64,6 +64,7 @@ def test_temporal_audit_accepts_disjoint_reviewed_splits(tmp_path):
 def test_temporal_audit_rejects_domain_leakage_between_splits(tmp_path):
     path = tmp_path / "urls.csv"
     rows = _rows()
+    rows[0]["url"] = "https://shared.example.com/train"
     rows[2]["url"] = "https://shared.example.com/validation"
     _write_csv(path, rows)
     report = audit(
