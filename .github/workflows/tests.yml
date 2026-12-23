@@ -39,3 +39,11 @@ jobs:
         run: python -m pytest -q tests
       - name: Audit committed message datasets
         run: python scripts/audit_datasets.py
+      - name: Parse PowerShell operational acceptance script
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile('scripts/phase7_windows_acceptance.ps1', [ref]$tokens, [ref]$errors) | Out-Null
+          if ($errors.Count -gt 0) { $errors | Format-List | Out-String | Write-Error }
