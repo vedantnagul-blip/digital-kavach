@@ -47,8 +47,10 @@ def _binary_label(value) -> int:
 def _phiusiil_internal_label(value) -> int:
     """Convert UCI PhiUSIIL labels to internal 1=phishing, 0=legitimate."""
     try:
-        numeric = int(value)
+        numeric = float(value)
     except (TypeError, ValueError):
+        raise ValueError(f"Unsupported PhiUSIIL label {value!r}; expected source label 0 or 1.")
+    if not numeric.is_integer():
         raise ValueError(f"Unsupported PhiUSIIL label {value!r}; expected source label 0 or 1.")
     if numeric == 0:
         return 1
