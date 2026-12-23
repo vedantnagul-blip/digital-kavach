@@ -83,3 +83,12 @@ python scripts/audit_datasets.py
 ## Release gate register and deployment runbook
 
 The current task-by-task status and the distinction between repository evidence and deployment/data-dependent evidence are maintained in [PHASE_7_RELEASE_GATE_STATUS.md](PHASE_7_RELEASE_GATE_STATUS.md). Environment-specific security, backup/restore drill, monitoring and rollback procedures are in [PHASE_7_DEPLOYMENT_RUNBOOK.md](PHASE_7_DEPLOYMENT_RUNBOOK.md). Do not mark deployment-only checks complete based on CI.
+
+
+## Local Windows monitoring and multilingual validation tooling
+
+Added `scripts/local_monitor.py` for a loopback-only dashboard and SMTP status-transition alerts. The dashboard reads aggregate SQLite counts only; it does not select message bodies, URLs, sender IDs or prediction evidence. SMTP delivery and scheduled execution require verification on the user's Windows host.
+
+Added `scripts/audit_message_validation.py` and `data/validation/message_validation_template.csv`. The audit requires public-source provenance, immutable revision, licence, human reviewer approval, both labels, all four languages in both calibration and untouched test splits, and no exact normalized duplicates. It is a schema/governance gate, not a proof of representativeness.
+
+Added `scripts/calibrate_message_model.py` and model-hash-bound calibrator loading. Calibration is fit only on the designated calibration split and evaluated on the untouched test split. Promotion is optional and refused unless both Brier score and 10-bin expected calibration error improve. No real calibration has been run because no qualifying reviewed dataset is currently available.
