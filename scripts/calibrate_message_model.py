@@ -70,7 +70,23 @@ def _load_rows(path: Path) -> dict[str, list[dict]]:
     return partitions
 
 
-def evaluate(path: Path, promote: bool = False) -> dict:
+def _validate_approval(path: Path, dataset_hash: str) -> dict:
+    approval = json.loads(path.read_text(encoding="utf-8"))
+    required_true = (
+        "licence_reviewed", "source_provenance_reviewed", "pii_reviewed",
+        "source_overlap_reviewed", "representativeness_reviewed",
+        "independent_test_split_preserved",
+    )
+    if approval.get("dataset_sha256") != dataset_hash:
+        raise ValueError("Approval dataset_sha256 does not match the reviewed CSV.")
+    if not approval.get("approved_by") or not approval.get("approved_at"):
+        raise ValueError("Approval must record approved_by and approved_at.")
+    if any(approval.get(key) is not True for key in required_true):
+        raise ValueError("Approval must confirm licence, provenance, PII, overlap, representativeness and split review.")
+    return approval
+
+
+def evaluate(path: Path, promote: bool = False, approval_path: Path | None = None) -> dict:
     audit = audit_file(path)
     if audit["status"] != "candidate_for_manual_signoff":
         raise ValueError("Validation CSV failed audit; inspect its redacted audit report.")
@@ -93,6 +109,8 @@ def evaluate(path: Path, promote: bool = False) -> dict:
     y_test, raw_test, test_languages = scores_for(partitions["test"])
     if len(set(y_cal)) != 2 or len(set(y_test)) != 2:
         raise ValueError("Both calibration and untouched test partitions must contain both labels.")
+    if len(np.unique(raw_cal)) < 2:
+        raise ValueError("Calibration scores have no variation; refusing to fit a meaningless mapping.")
 
     calibrator = LogisticRegression(solver="lbfgs", max_iter=1000, random_state=42)
     calibrator.fit(raw_cal.reshape(-1, 1), y_cal)
@@ -135,6 +153,7 @@ def evaluate(path: Path, promote: bool = False) -> dict:
             "brier_improved": calibrated_brier < raw_brier,
             "ece_improved": calibrated_ece < raw_ece,
             "promote_requested": promote,
+            "human_approval_present": approval is not None,
         },
         "calibrator": document,
         "limitations": (
@@ -163,10 +182,12 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("csv_path", type=Path, help="Audited human-reviewed public-source CSV")
     parser.add_argument("--promote", action="store_true",
-                        help="Promote only if Brier score and ECE both improve on untouched test data.")
+                        help="Promote only with human approval and improved Brier score + ECE on untouched test data.")
+    parser.add_argument("--approval", type=Path,
+                        help="Human sign-off JSON bound to the exact validation CSV SHA-256.")
     args = parser.parse_args()
     try:
-        report = evaluate(args.csv_path, promote=args.promote)
+        report = evaluate(args.csv_path, promote=args.promote, approval_path=args.approval)
     except (OSError, ValueError, KeyError, csv.Error) as exc:
         print(f"Calibration blocked: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 2
