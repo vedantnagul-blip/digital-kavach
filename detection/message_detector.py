@@ -21,6 +21,19 @@ URL_RE = re.compile(
     r")"
 )
 UPI_ID_RE = re.compile(r"\b[\w.\-]{2,}@[a-z]{2,}\b", re.I)
+URL_TRAILING_PUNCTUATION = ".,!?;:]}>'\""
+
+
+def extract_message_urls(text: str) -> list[str]:
+    """Extract unique URLs and remove surrounding sentence punctuation."""
+    found: list[str] = []
+    for match in URL_RE.finditer(text or ""):
+        candidate = match.group(0).rstrip(URL_TRAILING_PUNCTUATION)
+        while candidate.endswith(")") and candidate.count("(") < candidate.count(")"):
+            candidate = candidate[:-1]
+        if candidate and candidate not in found:
+            found.append(candidate)
+    return found
 
 
 def _sender_assessment(sender: str | None) -> tuple[str, list[Signal]]:
@@ -82,14 +95,12 @@ class MessageDetector:
             details["ml_score"] = None
 
         # 3) Links embedded in the message: separate URL/domain evidence.
-        found = URL_RE.findall(raw)
+        found = extract_message_urls(raw)
         details["embedded_urls"] = found
         for u in found[:5]:
             # URL_RE is case-insensitive, so scheme detection must be too.
             # Remove common sentence punctuation captured at the end of a link.
-            cleaned = u.rstrip(".,!?;:")
-            while cleaned.endswith(")") and cleaned.count("(") < cleaned.count(")"):
-                cleaned = cleaned[:-1]
+            cleaned = u
             target = cleaned if cleaned.lower().startswith(("http://", "https://")) else "http://" + cleaned
             r = self.urls.analyse(target)
             for s in r.signals:
