@@ -1,0 +1,102 @@
+# Phase 7 deployment security and operations runbook
+
+This runbook is intentionally an operator checklist. The repository is currently a local/offline Python detection project; no production host, API gateway, authentication provider, secret manager, backup destination or alerting account is defined here. Therefore, deployment controls cannot be marked verified from GitHub CI alone.
+
+## A. Before deployment
+
+Record the environment-specific values in the deployment team's private operations system, not in this repository:
+
+- Environment name, owner, region and data residency requirements.
+- Host/VM/container identity and operating-system patch owner.
+- Service account identity; run as a dedicated non-root account.
+- API exposure, ingress, egress and firewall policy.
+- TLS termination point and certificate renewal owner.
+- Authentication and authorization model for every non-public endpoint.
+- Secret manager location, access policy and rotation owner.
+- Database path, backup destination, encryption-at-rest and restore operator.
+- Model artifact source, immutable release identifier and SHA-256 hashes.
+- Retention period, deletion owner and incident-response contact.
+
+Never put credentials, real user messages, personal URLs or raw restricted datasets in Git, CI logs, issue comments or this runbook.
+
+## B. Host and process controls
+
+- [ ] Use a dedicated least-privilege service account; do not run as administrator/root.
+- [ ] Make source code and model artifacts read-only to the runtime process where possible.
+- [ ] Give write access only to explicitly required database, temporary and log directories.
+- [ ] Keep model artifacts in a trusted, access-controlled directory. Joblib is executable deserialization; never load user-uploaded or unverified artifacts.
+- [ ] Restrict inbound traffic to required ports and trusted callers.
+- [ ] Deny unnecessary outbound network access. URL scanning must remain offline and must not fetch submitted URLs.
+- [ ] Set CPU, memory, process and request-size limits at the process/container and ingress layers.
+- [ ] Keep operating system, Python and dependencies patched; review vulnerability findings before each release.
+- [ ] Disable debug mode and avoid exposing tracebacks, environment variables or filesystem paths to callers.
+
+## C. Secrets and identity
+
+- [ ] Use a managed secret store or platform secret injection; do not commit secrets or bake them into images.
+- [ ] Grant each service only the secrets it needs.
+- [ ] Rotate credentials on a documented schedule and after suspected exposure.
+- [ ] Require authentication and authorization for administrative, training, model-update and database-maintenance operations.
+- [ ] Record administrative actions without logging secret values or submitted detection content.
+
+## D. Data and privacy
+
+- [ ] Confirm the lawful basis, purpose, notice and retention policy for every category of data processed.
+- [ ] Keep raw message/URL content out of routine logs and analytics.
+- [ ] Restrict prediction-log access and apply the configured retention policy.
+- [ ] Encrypt backups and restrict access to the backup destination.
+- [ ] Test deletion and backup lifecycle behaviour under the applicable policy.
+- [ ] Never use private SMS, WhatsApp or email content for training without an appropriate lawful basis, consent where required, and a documented data-governance review.
+
+## E. Backup and restore drill
+
+Repository commands:
+
+```powershell
+python scripts/backup_database.py --output <secure-backup-path>
+python scripts/restore_database.py --backup <secure-backup-path> --output <isolated-restore-path>
+python scripts/healthcheck.py --db-path <isolated-restore-path> --models-dir <trusted-model-directory>
+```
+
+Operator procedure:
+
+1. Confirm the destination is encrypted, access-controlled and has sufficient free space.
+2. Create a backup using the online backup utility.
+3. Restore to an isolated path; never overwrite the live database during a drill.
+4. Run SQLite integrity and application schema checks on the restored copy.
+5. Compare expected application-level record counts and key invariants without exporting message text or personal data.
+6. Record date, operator, source database identifier, backup hash, restored database hash, integrity result, duration and any deviations in the private operations log.
+7. If restore fails, stop release and investigate before retrying.
+
+A CI test of backup/restore code is not a substitute for this environment-specific drill.
+
+## F. Monitoring and incident response
+
+At minimum, the deployment must expose privacy-safe operational metrics:
+
+- Request counts and response latency by endpoint.
+- Error and timeout rates.
+- Process memory/CPU and restart counts.
+- Database integrity/availability and backup age/result.
+- Model version/hash currently loaded and model-load failures.
+- Detection verdict counts as aggregate totals only, with no raw message, URL, sender or evidence payloads.
+
+Set explicit service-level objectives and alert thresholds with an owner. Route alerts to a monitored channel. Test alert delivery before launch. Document incident severity, triage owner, containment, evidence preservation, user notification and recovery steps.
+
+Do not expose raw inputs, personal identifiers or full prediction evidence in dashboards, traces or alert payloads.
+
+## G. Model update and rollback
+
+1. Accept model files only from the controlled training/release pipeline.
+2. Verify model SHA-256 and matching metadata before deployment.
+3. Review dataset hashes, source/licence record, code commit, Python/library versions and evaluation report.
+4. Stage the new model in a non-production environment and run smoke/regression tests.
+5. Promote atomically; retain the previous known-good artifact and metadata.
+6. On elevated errors or regression, restore the previous artifact by immutable version/hash and restart the service.
+7. Record the change, approver, model hash and rollback result.
+
+Never accept a model artifact uploaded by an end user or downloaded from an untrusted URL.
+
+## H. Sign-off
+
+Complete this checklist only against a named, deployed environment. Record each item as Pass, Fail or Not Applicable with evidence and reviewer. Any unresolved critical/high security issue blocks production release. A blank checklist is not evidence of compliance.
