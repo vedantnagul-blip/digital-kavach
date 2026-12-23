@@ -131,7 +131,7 @@ python scripts/calibrate_message_model.py data/validation/reviewed_public_messag
 Calibration produces a candidate report and calibrator. Promote only after a human data-governance sign-off and only when Brier score and expected calibration error both improve on the untouched test split:
 
 ```powershell
-python scripts/calibrate_message_model.py data/validation/reviewed_public_messages.csv --promote
+python scripts/calibrate_message_model.py data/validation/reviewed_public_messages.csv --promote --approval data/validation/approval.json
 ```
 
-The audit does not prove representativeness or source independence; reviewers must separately inspect provenance, licence, PII and near-duplicate families. No calibration run can be reported until a real reviewed corpus is supplied.
+The audit does not prove representativeness or source independence; reviewers must separately inspect provenance, licence, PII and near-duplicate families. Promotion requires a separate approval JSON bound to the exact CSV SHA-256, with all review attestations explicitly true. No calibration run can be reported until a real reviewed corpus is supplied.
