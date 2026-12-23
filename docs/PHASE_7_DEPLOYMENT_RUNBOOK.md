@@ -1,6 +1,6 @@
 # Phase 7 deployment security and operations runbook
 
-This runbook is intentionally an operator checklist. The repository is currently a local/offline Python detection project; no production host, API gateway, authentication provider, secret manager, backup destination or alerting account is defined here. Therefore, deployment controls cannot be marked verified from GitHub CI alone.
+This runbook is intentionally an operator checklist. The selected Phase 7 target is a local Windows computer with SQLite. A loopback-only dashboard and transition-based SMTP alert sender are now provided; neither is a substitute for a remotely hosted, authenticated production service. Cloud/server controls are not applicable to this local-only target and must be re-audited if the topology changes.
 
 ## A. Before deployment
 
@@ -68,7 +68,25 @@ Operator procedure:
 6. Record date, operator, source database identifier, backup hash, restored database hash, integrity result, duration and any deviations in the private operations log.
 7. If restore fails, stop release and investigate before retrying.
 
-A CI test of backup/restore code is not a substitute for this environment-specific drill.
+A CI test of backup/restore code is not a substitute for this environment-specific drill. Run the commands on the actual Windows host and record the restored copy's integrity and application-level row counts.
+
+## F. Local Windows dashboard and email alerts
+
+Start the local dashboard from PowerShell:
+
+```powershell
+python scripts/local_monitor.py --db-path data/processed/digital_kavach.db --models-dir models/saved
+```
+
+Open `http://127.0.0.1:8765/`. The `/health` and `/metrics` endpoints return redacted health state and aggregate counts. The dashboard deliberately binds to loopback only and refuses non-loopback bind addresses because it has no login or TLS layer.
+
+Configure SMTP in the process environment (never commit these values):
+
+- `DK_SMTP_HOST`, `DK_SMTP_PORT` (587 STARTTLS or 465 implicit TLS)
+- `DK_SMTP_FROM`, `DK_SMTP_TO` (comma-separated recipients)
+- `DK_SMTP_USER`, `DK_SMTP_PASSWORD` when the relay requires authentication
+
+The monitor sends email only when the health status changes, including initial failure and recovery. Start it with a monitored SMTP mailbox and test alert delivery before relying on it. Missing SMTP configuration leaves the dashboard working but email alerts are not delivered. The monitor reports aggregate prediction counts only and never selects raw message text, URLs, sender IDs or evidence.
 
 ## F. Monitoring and incident response
 
@@ -85,7 +103,7 @@ Set explicit service-level objectives and alert thresholds with an owner. Route 
 
 Do not expose raw inputs, personal identifiers or full prediction evidence in dashboards, traces or alert payloads.
 
-## G. Model update and rollback
+## H. Model update and rollback
 
 1. Accept model files only from the controlled training/release pipeline.
 2. Verify model SHA-256 and matching metadata before deployment.
@@ -97,6 +115,23 @@ Do not expose raw inputs, personal identifiers or full prediction evidence in da
 
 Never accept a model artifact uploaded by an end user or downloaded from an untrusted URL.
 
-## H. Sign-off
+## I. Sign-off
 
 Complete this checklist only against a named, deployed environment. Record each item as Pass, Fail or Not Applicable with evidence and reviewer. Any unresolved critical/high security issue blocks production release. A blank checklist is not evidence of compliance.
+
+## J. Multilingual validation and calibration
+
+Prepare the CSV using `data/validation/message_validation_template.csv`, split records into `calibration` and untouched `test` partitions, and obtain human approval for every row. Use only public-source material whose exact licence permits the intended use. The audit rejects synthetic rows and requires English, Hindi, Marathi and Hinglish in both partitions:
+
+```powershell
+python scripts/audit_message_validation.py data/validation/reviewed_public_messages.csv
+python scripts/calibrate_message_model.py data/validation/reviewed_public_messages.csv
+```
+
+Calibration produces a candidate report and calibrator. Promote only after a human data-governance sign-off and only when Brier score and expected calibration error both improve on the untouched test split:
+
+```powershell
+python scripts/calibrate_message_model.py data/validation/reviewed_public_messages.csv --promote
+```
+
+The audit does not prove representativeness or source independence; reviewers must separately inspect provenance, licence, PII and near-duplicate families. No calibration run can be reported until a real reviewed corpus is supplied.
