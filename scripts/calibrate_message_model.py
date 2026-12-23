@@ -116,6 +116,13 @@ def evaluate(path: Path, promote: bool = False, approval_path: Path | None = Non
     calibrator.fit(raw_cal.reshape(-1, 1), y_cal)
     calibrated_test = calibrator.predict_proba(raw_test.reshape(-1, 1))[:, 1]
 
+    dataset_hash = _sha256(path)
+    approval = None
+    if promote:
+        if approval_path is None or not approval_path.is_file():
+            raise ValueError("--promote requires a separate human approval JSON file.")
+        approval = _validate_approval(approval_path, dataset_hash)
+
     raw_brier = float(brier_score_loss(y_test, raw_test))
     calibrated_brier = float(brier_score_loss(y_test, calibrated_test))
     raw_ece = _ece(y_test, raw_test)
@@ -126,7 +133,8 @@ def evaluate(path: Path, promote: bool = False, approval_path: Path | None = Non
         "intercept": float(calibrator.intercept_[0]),
         "coefficient": float(calibrator.coef_[0][0]),
         "model_sha256": _sha256(model_path),
-        "dataset_sha256": _sha256(path),
+        "dataset_sha256": dataset_hash,
+        "approval_sha256": _sha256(approval_path) if approval_path is not None and approval_path.is_file() else None,
         "created_at": datetime.now(timezone.utc).isoformat(),
         "calibration_rows": len(y_cal),
         "test_rows": len(y_test),
