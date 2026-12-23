@@ -102,6 +102,7 @@ The staged SQLite database update succeeded with 40,662 phishing URLs, 40,660 th
 - [System documentation](docs/SYSTEM_DOCUMENTATION.md) — architecture, limitations, safe operating assumptions and production-readiness roadmap.
 - [Phase 8 model improvement and evaluation](docs/PHASE_8_MODEL_IMPROVEMENT.md) — label semantics, grouped evaluation, positive-class handling, provenance and remaining data gates.
 - [Phase 8 auxiliary dataset governance](docs/PHASE_8_AUXILIARY_DATASETS.md) — approved auxiliary Indian SMS source, provenance rules and independent benchmark gates.
+- [Complete project phase tracker](docs/PROJECT_PHASE_STATUS.md) — Phase 1–8 repository status, CI evidence and remaining operational/data sign-offs.
 
 ## Emergency reporting in India
 If money has been lost to cyber fraud, contact your bank immediately and call **1930**. You can also report at [https://cybercrime.gov.in](https://cybercrime.gov.in).
