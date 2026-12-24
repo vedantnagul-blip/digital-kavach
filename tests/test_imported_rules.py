@@ -92,3 +92,39 @@ def test_legitimate_bank_notice_does_not_match_revalidation_convergence():
     signals, hits, _ = engine.analyse(message)
     assert not any(hit["pattern_id"] == "behaviour_bank_revalidation_convergence" for hit in hits)
     assert not any(item.id == "bank_revalidation_convergence" for item in signals)
+
+
+def test_repository_import_contains_all_594_source_rules_and_valid_patterns():
+    import re
+    from features.text_features import load_kb
+
+    kb = load_kb()
+    rules = kb["imported_rules"]
+    assert len(rules) == 594
+    assert len({rule["id"] for rule in rules}) == 594
+    assert kb["imported_rules_metadata"]["imported_rule_count"] == 594
+    assert sum(rule["type"] == "regex" for rule in rules) == 572
+    assert sum(rule["type"] == "keyword_proximity" for rule in rules) == 15
+    assert sum(rule["type"] == "url_domain_rule" for rule in rules) == 4
+    assert sum(rule["type"] == "upi_rule" for rule in rules) == 2
+    assert sum(rule["type"] == "structure_rule" for rule in rules) == 1
+    for rule in rules:
+        if rule["type"] in {"regex", "keyword_proximity"}:
+            flags = re.I if "i" in rule.get("flags", "") else 0
+            re.compile(rule["pattern"], flags)
+
+
+def test_imported_rule_weight_is_aggregated_once_and_capped():
+    from detection.scam_patterns import ScamPatternEngine
+
+    rules = [
+        _rule("r_a", "fake_kyc", "regex", "kyc"),
+        _rule("r_b", "fake_kyc", "regex", "expire"),
+        _rule("r_c", "phishing_link", "regex", "verification"),
+    ]
+    engine = ScamPatternEngine({"patterns": [], "indicator_library": [], "imported_rules": rules})
+    signals, hits, _ = engine.analyse("KYC verification will expire")
+    imported = [signal for signal in signals if signal.id == "imported_rules_behaviour"]
+    assert len(imported) == 1
+    assert imported[0].weight <= 20.0
+    assert len({hit["pattern_id"] for hit in hits}) == 3
