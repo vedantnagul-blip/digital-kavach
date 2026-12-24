@@ -43,5 +43,7 @@
     "Regex syntax validation is not a formal ReDoS proof; Python re has no per-match timeout.",
     "Source metadata attribution and licensing were retained as claims, not independently verified.",
     "No new labelled training examples or model metrics were created."
-  ]
+  ],
+  "source_sha256": "da798adfb22e5628a6e049e58032b3d630aebe81ea04499e7942e236859d5805",
+  "normalized_snapshot_sha256": "de2ae1d827a04a8a9de37a24c069f4745b1865dfc6b5109bec14fed5711bec36"
 }
