@@ -39,10 +39,22 @@ class ScamPatternEngine:
                                   f"{p['category']}: {p['description']}",
                                   p["source"], float(p["confidence"]),
                                   40 if p["risk_level"] == "critical" else 25))
+        # This four-part behavioural convergence indicates suspicious account
+        # revalidation pressure, but is not proof of fraud on its own.
+        behavioural_hits = [hit for hit in imported_hits
+                            if hit["type"] == "behavioural_convergence"]
+        if behavioural_hits:
+            signals.append(Signal(
+                "bank_revalidation_convergence", "message_behaviour", "moderate",
+                "Bank/account context, unusual activity or access restrictions, a verification action, and pressure to keep service active converge.",
+                "Offline behavioural convergence heuristic; suspicious, not confirmed malicious",
+                0.78, 38.0))
         # Imported source weights are not severity labels. Aggregate at most
         # once per family and cap the contribution to avoid template inflation.
         imported_by_family = {}
         for hit in imported_hits:
+            if hit["type"] == "behavioural_convergence":
+                continue
             imported_by_family[hit["family"]] = max(
                 imported_by_family.get(hit["family"], 0.0), hit["weight"])
         if imported_by_family:

@@ -120,6 +120,32 @@ def _matches(rule: dict[str, Any], text: str, urls: list[tuple[str, str, str]]) 
     return False
 
 
+def _bank_revalidation_convergence(text: str) -> bool:
+    """Recognize account-risk + verification + consequence as one behaviour.
+
+    This deliberately returns only a moderate suspicious signal downstream:
+    without a malicious link, credential request, payment demand or confirmed
+    threat-intelligence hit it is not proof of fraud.
+    """
+    account = re.search(
+        r"\b(?:bank(?:ing)?|debit card|credit card|account|financial service)\b|बैंक|खाता|कार्ड",
+        text, re.I)
+    anomaly_or_restriction = re.search(
+        r"unusual activity|suspicious activity|unexpected activity|revalidation|revalidate|"
+        r"account restrictions|temporary restrictions|access (?:requires|needs)|"
+        r"असामान्य गतिविधि|खाते पर रोक|खाते पर प्रतिबंध",
+        text, re.I)
+    verification = re.search(
+        r"verify|verification|confirm|confirmation|security check|identity check|"
+        r"revalidat|सत्यापन|पुष्टि|पुनः सत्यापन",
+        text, re.I)
+    consequence = re.search(
+        r"failure to|if you fail|otherwise|to keep.{0,35}active|keep.{0,35}active|"
+        r"remain active|may result in|will result in|temporary.{0,25}restrict|"
+        r"will be blocked|will be suspended|अवरुद्ध|बंद हो जाएगा",
+        text, re.I)
+    return bool(account and anomaly_or_restriction and verification and consequence)
+
 def match_imported_rules(text: str, rules: list[dict[str, Any]]) -> list[dict[str, Any]]:
     if not isinstance(text, str) or not text or len(text) > MAX_RULE_TEXT_CHARS:
         return []
@@ -138,4 +164,16 @@ def match_imported_rules(text: str, rules: list[dict[str, Any]]) -> list[dict[st
         except (KeyError, TypeError, ValueError, re.error):
             # Keep malformed source records auditable without breaking scanning.
             continue
+    if _bank_revalidation_convergence(normalized):
+        matches.append({
+            "rule_id": "behaviour_bank_revalidation_convergence",
+            "family": "fake_kyc", "type": "behavioural_convergence",
+            "weight": 70.0,
+            "description": "Banking/account context, anomalous activity or access restriction, verification action, and service-retention pressure converge.",
+            "localized_hint": {
+                "en": "Banking access pressure combined with a request to revalidate or confirm security.",
+                "hi": "बैंकिंग एक्सेस पर दबाव और सुरक्षा की पुनः पुष्टि का अनुरोध।",
+                "mr": "बँकिंग प्रवेशावर दबाव आणि सुरक्षा पुन्हा तपासण्याची विनंती."
+            }
+        })
     return matches

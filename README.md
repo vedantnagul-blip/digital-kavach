@@ -20,6 +20,7 @@ See [the release-readiness register](docs/RELEASE_READINESS.md) for evidence and
 ## Current capabilities
 
 - Message analysis with English, Hindi, Marathi and mixed-language indicators.
+- 594 imported, explainable scam-pattern rules across 10 families, including regex, proximity, URL-domain, UPI and transaction-reference checks.
 - URL/domain analysis, including URL structure and curated brand-domain references.
 - Embedded-link analysis inside messages.
 - UPI payment-intent parsing without opening submitted links.
@@ -110,6 +111,7 @@ The independent validation workflow in `data/validation/` is intentionally empty
 
 ## Project documentation
 
+- [Supplied rules.json integration](docs/RULES_JSON_INTEGRATION.md) — imported rule inventory, compatibility, evidence scoring and limitations.
 - [System documentation](docs/SYSTEM_DOCUMENTATION.md) — architecture, limitations and operating assumptions.
 - [Phase 7 deployment runbook](docs/PHASE_7_DEPLOYMENT_RUNBOOK.md) — Windows operations, backup/restore, dashboard, SMTP and rollback procedures.
 - [Phase 7 release-gate register](docs/PHASE_7_RELEASE_GATE_STATUS.md) — implemented tooling and outstanding acceptance evidence.
