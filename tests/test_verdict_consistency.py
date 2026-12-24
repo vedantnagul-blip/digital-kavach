@@ -36,7 +36,7 @@ def test_high_risk_request_with_ml_warning_cannot_be_safe():
     ], high_risk=True))
     assert result.verdict == "SUSPICIOUS"
     assert result.risk_score > 29.9
-    assert "suspicious_high_risk_request" in result.explanation or result.verdict == "SUSPICIOUS"
+    assert "corroborated by additional positive evidence" in result.explanation
 
 
 def test_high_risk_request_with_embedded_link_evidence_cannot_be_safe():
