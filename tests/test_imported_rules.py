@@ -66,3 +66,29 @@ def test_malformed_rule_does_not_crash_or_match():
 def test_oversized_text_is_not_processed():
     rule = _rule("r_test_10", "fake_kyc", "regex", "kyc")
     assert match_imported_rules("x" * 50001, [rule]) == []
+
+
+def test_unseen_bank_revalidation_paraphrases_trigger_bounded_suspicion():
+    from detection.scam_patterns import ScamPatternEngine
+
+    engine = ScamPatternEngine({"patterns": [], "indicator_library": [], "imported_rules": []})
+    variations = [
+        "Dear customer, we noticed unusual activity on your debit card. Complete the security confirmation to keep your banking service active.",
+        "Your banking access requires revalidation. Failure to complete the verification may result in temporary account restrictions.",
+    ]
+    for message in variations:
+        signals, hits, _ = engine.analyse(message)
+        assert any(hit["pattern_id"] == "behaviour_bank_revalidation_convergence" for hit in hits)
+        signal = next(item for item in signals if item.id == "bank_revalidation_convergence")
+        assert signal.weight == 38.0
+        assert signal.severity == "moderate"
+
+
+def test_legitimate_bank_notice_does_not_match_revalidation_convergence():
+    from detection.scam_patterns import ScamPatternEngine
+
+    engine = ScamPatternEngine({"patterns": [], "indicator_library": [], "imported_rules": []})
+    message = "Your debit card payment was successful. Your monthly statement is ready in the official app. No action is required."
+    signals, hits, _ = engine.analyse(message)
+    assert not any(hit["pattern_id"] == "behaviour_bank_revalidation_convergence" for hit in hits)
+    assert not any(item.id == "bank_revalidation_convergence" for item in signals)
