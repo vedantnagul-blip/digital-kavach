@@ -1,0 +1,32 @@
+{
+  "name": "brand_model",
+  "version": "brand-2026-12-14-s42",
+  "algorithm": "char_wb TF-IDF + LogisticRegression",
+  "training_rows": 2808,
+  "test_rows": 937,
+  "selected_metrics": {
+    "accuracy": 1.0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "false_positive_rate": 0.0,
+    "false_negative_rate": 0.0,
+    "tn": 902,
+    "fp": 0,
+    "fn": 0,
+    "tp": 35,
+    "support": 937,
+    "confusion_matrix": [
+      [
+        902,
+        0
+      ],
+      [
+        0,
+        35
+      ]
+    ]
+  },
+  "trained_at": "2026-12-14T19:18:23+00:00",
+  "warning": "Trained entirely on SYNTHETIC .example lookalikes. Auxiliary weak signal only; never a confirmed-malicious verdict."
+}

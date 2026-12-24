@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "source_file": "rules.json",
+  "source_version": "5.0.0-maximum-500-defense",
+  "source_updated_at": "2026-09-20",
+  "source_rule_count": 594,
+  "existing_native_pattern_count": 20,
+  "existing_indicator_count": 16,
+  "imported_rule_count": 594,
+  "duplicate_count": 0,
+  "rejected_rule_count": 0,
+  "validation_errors": [],
+  "rule_type_counts": {
+    "regex": 572,
+    "keyword_proximity": 15,
+    "url_domain_rule": 4,
+    "upi_rule": 2,
+    "structure_rule": 1
+  },
+  "family_counts": {
+    "fake_kyc": 255,
+    "digital_arrest": 89,
+    "phishing_link": 77,
+    "investment_group": 72,
+    "fake_challan": 55,
+    "upi_collect_trap": 21,
+    "lottery": 8,
+    "sim_swap": 8,
+    "qr_impersonation": 5,
+    "fake_payment_screenshot": 4
+  },
+  "severity_levels_supplied": 0,
+  "per_rule_language_labels_supplied": 0,
+  "validation_checks": [
+    "JSON parsed successfully",
+    "594 unique non-empty rule IDs",
+    "all 5 declared rule types recognized",
+    "all required fields present",
+    "all weights are integers from 0 through 100",
+    "all regex and proximity expressions compile"
+  ],
+  "limitations": [
+    "Regex syntax validation is not a formal ReDoS proof; Python re has no per-match timeout.",
+    "Source metadata attribution and licensing were retained as claims, not independently verified.",
+    "No new labelled training examples or model metrics were created."
+  ],
+  "source_sha256": "da798adfb22e5628a6e049e58032b3d630aebe81ea04499e7942e236859d5805",
+  "normalized_snapshot_sha256": "de2ae1d827a04a8a9de37a24c069f4745b1865dfc6b5109bec14fed5711bec36",
+  "additional_behavioural_generalization": {
+    "rule_id": "behaviour_bank_revalidation_convergence",
+    "required_dimensions": [
+      "bank/account context",
+      "unusual activity or access restriction",
+      "verification action",
+      "service-retention pressure"
+    ],
+    "signal_weight": 38,
+    "severity": "moderate",
+    "unit_tests_added": 2,
+    "hard_negative_unit_tests_added": 1,
+    "note": "Synthetic unit-test coverage only; not an independent real-world evaluation."
+  }
+}

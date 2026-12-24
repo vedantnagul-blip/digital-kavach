@@ -1,0 +1,108 @@
+{
+  "version": "1.0",
+  "generated_at": "2026-12-14T20:40:45+00:00",
+  "last_updated": "2026-12-14",
+  "categories": [
+    {
+      "id": "banking_fraud",
+      "name": "Banking fraud",
+      "description": "Unauthorised account access, fake alerts and credential harvesting"
+    },
+    {
+      "id": "upi_fraud",
+      "name": "UPI fraud",
+      "description": "Collect requests, UPI PIN theft and payment-redirection tricks"
+    },
+    {
+      "id": "qr_code_fraud",
+      "name": "QR-code fraud",
+      "description": "Malicious QR codes and 'scan to receive money' reversal"
+    },
+    {
+      "id": "whatsapp_fraud",
+      "name": "WhatsApp fraud",
+      "description": "Account takeover, impersonation and WhatsApp-Web renting"
+    },
+    {
+      "id": "sms_phishing",
+      "name": "SMS phishing",
+      "description": "Smishing links and fake bank alerts over SMS"
+    },
+    {
+      "id": "fake_kyc",
+      "name": "Fake KYC",
+      "description": "e-KYC / PAN / Aadhaar re-verification lures"
+    },
+    {
+      "id": "digital_arrest",
+      "name": "Digital arrest",
+      "description": "Video-call law-enforcement impersonation and virtual confinement"
+    },
+    {
+      "id": "fake_job_offer",
+      "name": "Fake job offers",
+      "description": "Work-from-home, task-based and CAPTCHA job rackets"
+    },
+    {
+      "id": "investment_fraud",
+      "name": "Investment / stock-market fraud",
+      "description": "Fake trading apps, guaranteed returns and pig-butchering"
+    },
+    {
+      "id": "loan_fraud",
+      "name": "Loan fraud",
+      "description": "Instant-loan apps demanding upfront fees and data"
+    },
+    {
+      "id": "courier_scam",
+      "name": "Courier / parcel scams",
+      "description": "Fake customs holds and redelivery fees"
+    },
+    {
+      "id": "government_impersonation",
+      "name": "Government impersonation",
+      "description": "Fake officials, schemes and subsidy lures"
+    },
+    {
+      "id": "fake_customer_care",
+      "name": "Fake customer-care support",
+      "description": "Fraudulent helplines and remote-access demands"
+    },
+    {
+      "id": "social_media_impersonation",
+      "name": "Social-media impersonation",
+      "description": "Cloned profiles and fake brand pages"
+    },
+    {
+      "id": "electricity_bill_scam",
+      "name": "Electricity / utility bill scams",
+      "description": "Threats of immediate disconnection"
+    },
+    {
+      "id": "sim_card_scam",
+      "name": "SIM-card scams",
+      "description": "Fake SIM blocking / e-SIM upgrade lures"
+    },
+    {
+      "id": "insurance_scam",
+      "name": "Insurance scams",
+      "description": "Fake policy lapse, premium refund and maturity claims"
+    },
+    {
+      "id": "scholarship_fraud",
+      "name": "Education / scholarship fraud",
+      "description": "Fake scholarships, fees and admission offers"
+    },
+    {
+      "id": "ecommerce_fraud",
+      "name": "E-commerce fraud",
+      "description": "Fake refunds, fake delivery and payment-page clones"
+    },
+    {
+      "id": "deepfake_ai_impersonation",
+      "name": "Deepfake / AI impersonation",
+      "description": "Cloned voices and video used to request money"
+    }
+  ],
+  "note": "Taxonomy of scam behaviours; not a keyword blocklist."
+}
