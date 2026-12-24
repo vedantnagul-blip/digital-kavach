@@ -25,12 +25,14 @@ except ImportError as exc:  # pragma: no cover - dependency message
     raise SystemExit("Install project requirements first; tldextract is required.") from exc
 
 REQUIRED = {
-    "url", "label", "observed_at_utc", "source", "source_snapshot_id",
+    "url", "label", "observed_at_utc", "source", "source_snapshot_id", "source_snapshot_sha256",
     "source_revision", "source_record_id", "label_method", "reviewer_id",
     "review_status", "split",
 }
 SPLITS = ("train", "validation", "test")
 LABELS = {"phishing", "benign"}
+# Never download/update the PSL during an offline CI audit.
+_EXTRACT = tldextract.TLDExtract(suffix_list_urls=())
 
 
 def parse_utc(value: str) -> datetime:
@@ -60,7 +62,7 @@ def canonical_url(value: str) -> tuple[str, str]:
         netloc += f":{port}"
     path = parsed.path or "/"
     normalized = urlunsplit((parsed.scheme.lower(), netloc, path, parsed.query, ""))
-    ext = tldextract.extract(host)
+    ext = _EXTRACT(host)
     domain = ext.top_domain_under_public_suffix
     if not domain:
         raise ValueError("URL host has no registrable public suffix")
@@ -77,7 +79,9 @@ def audit(path: Path, validation_from: datetime, test_from: datetime,
     url_splits: dict[str, set[str]] = defaultdict(set)
     url_counts: Counter[str] = Counter()
     domain_splits: dict[str, set[str]] = defaultdict(set)
-    seen_ids: set[tuple[str, str]] = set()
+    seen_ids: set[tuple[str, str, str]] = set()
+    snapshot_hashes: dict[tuple[str, str], str] = {}
+    conflicting_snapshot_hashes = 0
     duplicate_url_rows = 0
     duplicate_record_ids = 0
 
@@ -99,6 +103,7 @@ def audit(path: Path, validation_from: datetime, test_from: datetime,
             split = (row.get("split") or "").strip().lower()
             source = (row.get("source") or "").strip()
             snapshot = (row.get("source_snapshot_id") or "").strip()
+            snapshot_sha256 = (row.get("source_snapshot_sha256") or "").strip().lower()
             revision = (row.get("source_revision") or "").strip()
             record_id = (row.get("source_record_id") or "").strip()
             method = (row.get("label_method") or "").strip().lower()
@@ -116,8 +121,19 @@ def audit(path: Path, validation_from: datetime, test_from: datetime,
                 row_errors.append("label must be phishing or benign")
             if split not in SPLITS:
                 row_errors.append("split must be train, validation or test")
-            if not all((source, snapshot, revision, record_id, method)):
-                row_errors.append("source, snapshot, revision, record ID and label method are required")
+            if not all((source, snapshot, snapshot_sha256, revision, record_id, method)):
+                row_errors.append("source, snapshot ID/hash, revision, record ID and label method are required")
+            if snapshot_sha256 and (
+                len(snapshot_sha256) != 64
+                or any(char not in "0123456789abcdef" for char in snapshot_sha256)
+            ):
+                row_errors.append("source_snapshot_sha256 must be a 64-character hexadecimal SHA-256")
+            elif snapshot_sha256:
+                snapshot_key = (source, snapshot)
+                previous_hash = snapshot_hashes.setdefault(snapshot_key, snapshot_sha256)
+                if previous_hash != snapshot_sha256:
+                    conflicting_snapshot_hashes += 1
+                    row_errors.append("one source snapshot ID maps to multiple SHA-256 hashes")
             if not reviewer or review != "approved":
                 row_errors.append("human reviewer and approved review_status are required")
             if label == "benign" and method != "independent_manual_verification":
@@ -135,7 +151,7 @@ def audit(path: Path, validation_from: datetime, test_from: datetime,
                 url_splits[normalized_url].add(split)
                 url_counts[normalized_url] += 1
                 domain_splits[domain].add(split)
-                key = (source, record_id)
+                key = (source, snapshot, record_id)
                 if key in seen_ids:
                     duplicate_record_ids += 1
                 seen_ids.add(key)
@@ -164,7 +180,9 @@ def audit(path: Path, validation_from: datetime, test_from: datetime,
     if cross_split_domains:
         errors.append(f"{cross_split_domains} registrable domains occur in multiple splits")
     if duplicate_record_ids:
-        errors.append(f"{duplicate_record_ids} duplicate source+record IDs found")
+        errors.append(f"{duplicate_record_ids} duplicate source+snapshot+record IDs found")
+    if conflicting_snapshot_hashes:
+        errors.append(f"{conflicting_snapshot_hashes} conflicting source snapshot hashes found")
 
     bounds = {
         split: {
@@ -182,6 +200,8 @@ def audit(path: Path, validation_from: datetime, test_from: datetime,
         "cross_split_url_leakage_count": cross_split_url_rows,
         "cross_split_domain_leakage_count": cross_split_domains,
         "duplicate_source_record_id_count": duplicate_record_ids,
+        "conflicting_source_snapshot_hash_count": conflicting_snapshot_hashes,
+        "source_snapshot_count": len(snapshot_hashes),
         "validation_from_utc": validation_from.isoformat(),
         "test_from_utc": test_from.isoformat(),
         "errors": errors,
