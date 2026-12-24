@@ -168,6 +168,30 @@ class MessageDetector:
                 "Deterministic KYC-phishing rule", 0.9, 40,
             ))
 
+        # Bank impersonation + account pressure + an embedded link is a
+        # high-risk verification request even when the generic indicator
+        # vocabulary does not classify it as a credential/payment request.
+        bank_impersonation = re.search(
+            r"\\b(?:hdfc|sbi|icici|axis bank|kotak|bank of baroda|punjab national bank)\\b",
+            low_raw,
+        )
+        account_pressure = re.search(
+            r"\\b(?:account|debit card|bank)\\b.{0,100}\\b(?:suspend(?:ed|sion)?|block(?:ed)?|freeze|unusual activity|verify your identity|verification)\\b"
+            r"|\\b(?:suspend(?:ed|sion)?|block(?:ed)?|freeze|unusual activity|verify your identity|verification)\\b.{0,100}\\b(?:account|debit card|bank)\\b",
+            low_raw,
+        )
+        identity_action = re.search(
+            r"\\b(?:verify|confirm|validate)\\b.{0,45}\\b(?:identity|account|card|details)\\b"
+            r"|\\b(?:identity|account|card|details)\\b.{0,45}\\b(?:verify|confirm|validate)\\b",
+            low_raw,
+        )
+        if has_embedded_link and bank_impersonation and account_pressure and identity_action:
+            signals.append(Signal(
+                "bank_impersonation_identity_link", "message_behaviour", "strong",
+                "A bank brand is combined with account-risk pressure and an identity-verification link.",
+                "Deterministic bank-phishing convergence rule", 0.9, 40,
+            ))
+
         if UPI_ID_RE.search(raw) and any(i.group == "payment" for i in inds):
             signals.append(Signal("upi_id_with_payment_pressure", "message_behaviour", "weak",
                                   "A UPI ID appears together with payment-related pressure.",
