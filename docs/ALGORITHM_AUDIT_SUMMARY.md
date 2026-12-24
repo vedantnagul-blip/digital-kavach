@@ -52,27 +52,22 @@ There is no verified transformer/LLM, neural network, Naive Bayes or XGBoost det
 
 ## Most important audit discoveries
 
-<box border radius="lg" padding={3} gap={2}>
-  <badge color="danger">Important</badge>
-  **1. ML model binaries are not in the audited Git tree.**
+**1. ML model binaries are not in the audited Git tree.**
 
   Metadata files exist, but the required `.joblib` files are not tracked. On a clean clone, rules and knowledge-base detection can still work, but ML inference is not guaranteed.
-  <divider color="subtle"/>
-  <badge color="warning">Needs attention</badge>
-  **2. Training datasets are not fully reproducible from the clone.**
+
+**2. Training datasets are not fully reproducible from the clone.**
 
   The raw and processed data directories contain placeholders rather than the CSV inputs required by the trainer.
-  <divider color="subtle"/>
-  <badge color="warning">Needs attention</badge>
-  **3. Multilingual accuracy is not independently established.**
+
+**3. Multilingual accuracy is not independently established.**
 
   Hindi/Marathi phrase rules exist, but much of the Indian-language model data is synthetic. There is no independent human-reviewed multilingual benchmark in the tracked validation directory.
-  <divider color="subtle"/>
-  <badge color="warning">Needs attention</badge>
-  **4. Historical model metadata needs regeneration.**
+
+**4. Historical model metadata needs regeneration.**
 
   The committed message-model metadata describes a random split, while current training code uses grouped stratification. URL metadata also does not fully reflect the current trainer's validation/control flow.
-</box>
+
 
 ## What the model files mean
 
