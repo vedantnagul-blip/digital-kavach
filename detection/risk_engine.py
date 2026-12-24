@@ -181,6 +181,8 @@ class RiskEngine:
         guards = res.details.get("legitimate_context_guards", [])
         if guards:
             parts.append("Genuine-service wording was also detected and reduced the score.")
+        if res.details.get("decision_floor"):
+            parts.append("A high-risk request was corroborated by additional positive evidence, so it is treated as suspicious pending independent verification.")
         parts.append("A model score is only a signal, not proof of fraud. Verify through official channels.")
         return " ".join(parts)
 
