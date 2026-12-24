@@ -1,0 +1,67 @@
+name: Independent temporal URL benchmark eligibility audit
+
+on:
+  workflow_dispatch:
+    inputs:
+      dataset_path:
+        description: Reviewed CSV path in the repository
+        required: true
+        default: data/validation/reviewed_url_temporal.csv
+        type: string
+      validation_from:
+        description: UTC ISO-8601 cutoff for validation period
+        required: true
+        type: string
+      test_from:
+        description: UTC ISO-8601 cutoff for frozen test period
+        required: true
+        type: string
+      min_per_class:
+        description: Minimum phishing and benign examples in each split
+        required: true
+        default: "30"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Audit independent time-separated URL data
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Validate temporal URL benchmark provenance and leakage
+        env:
+          DATASET_PATH: ${{ inputs.dataset_path }}
+          VALIDATION_FROM: ${{ inputs.validation_from }}
+          TEST_FROM: ${{ inputs.test_from }}
+          MIN_PER_CLASS: ${{ inputs.min_per_class }}
+        run: |
+          python scripts/audit_url_temporal_validation.py "$DATASET_PATH" \
+            --validation-from "$VALIDATION_FROM" \
+            --test-from "$TEST_FROM" \
+            --min-per-class "$MIN_PER_CLASS" \
+            --output data/reports/url_temporal_audit.json
+
+      - name: Upload audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: temporal-url-benchmark-audit
+          path: data/reports/url_temporal_audit.json
+          if-no-files-found: warn
+          retention-days: 30
