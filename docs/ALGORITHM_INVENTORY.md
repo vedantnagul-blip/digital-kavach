@@ -61,16 +61,16 @@ A dependency, comment, metadata field, or README claim is not sufficient evidenc
 | Feature scaling | Conditional | Conditional | StandardScaler is part of the URL Logistic Regression candidate pipeline. | `models/training/train_all.py::train_url_models` |
 | Model probability / decision-score inference | Conditional | Conditional | Uses positive class label 1 explicitly; handles predict_proba and decision_function. | `models/prediction.py::predict_proba`, `predict_proba_features` |
 | Platt-style score calibration | Conditional | Optional | Applies a sigmoid mapping from a model-hash-bound calibration JSON; the calibration workflow is message-focused. | `models/prediction.py::load_score_calibrator`, `_apply_score_calibrator`; `scripts/calibrate_message_model.py` |
-| Domain-grouped URL splitting | Yes | Active in training | Keeps registered domains disjoint between train, validation and test. | `models/training/train_all.py::_grouped_url_splits` |
-| Stratified grouped message splitting | Yes | Active in training | Uses grouped stratification to reduce template/source leakage across partitions. | `models/training/train_all.py::_grouped_message_splits` |
-| Grouped cross-validation | Yes | Active in training | Uses StratifiedGroupKFold for message partitions. | `models/training/train_all.py::_grouped_message_splits` |
+| Domain-grouped URL splitting | Yes | Active | Keeps registered domains disjoint between train, validation and test. | `models/training/train_all.py::_grouped_url_splits` |
+| Stratified grouped message splitting | Yes | Active | Uses grouped stratification to reduce template/source leakage across partitions. | `models/training/train_all.py::_grouped_message_splits` |
+| Grouped cross-validation | Yes | Active | Uses StratifiedGroupKFold for message partitions. | `models/training/train_all.py::_grouped_message_splits` |
 | Candidate model selection / guardrails | Yes | Active in training | Selects on validation metrics and false-positive/control rates before one-time test evaluation. | `models/training/train_all.py::_select_url_candidate`, `_select_message_candidate` |
-| Dataset deduplication | Yes | Active in cleaning/training | Removes duplicate rows and handles conflicting-label groups. | `datasets/deduplication.py::dedupe_urls`, `dedupe_messages` |
-| Dataset label mapping | Yes | Active in cleaning | Maps external labels to internal binary semantics and rejects unknown labels. | `scripts/clean_data.py::_binary_label`, `_phiusiil_internal_label` |
+| Dataset deduplication | Yes | Active | Removes duplicate rows and handles conflicting-label groups. | `datasets/deduplication.py::dedupe_urls`, `dedupe_messages` |
+| Dataset label mapping | Yes | Active | Maps external labels to internal binary semantics and rejects unknown labels. | `scripts/clean_data.py::_binary_label`, `_phiusiil_internal_label` |
 | Dataset/provenance hashing | Yes | Active in training | Records SHA-256, dataset manifests, versions, source terms and model hash. | `models/training/train_all.py::_training_provenance` |
-| Evaluation metrics | Yes | Active in evaluation | Computes accuracy, precision, recall, F1, confusion matrix and optional average precision. | `models/evaluation/metrics.py::compute_metrics` |
-| Temporal URL benchmark audit | Yes | Test/audit path | Validates timestamp, provenance, URL/domain separation and snapshot hashes; it does not itself train a model. | `scripts/audit_url_temporal_validation.py` |
-| Message validation audit | Yes | Test/audit path | Checks provenance, labels, language coverage and duplicates without printing message text. | `scripts/audit_message_validation.py` |
+| Evaluation metrics | Yes | Active | Computes accuracy, precision, recall, F1, confusion matrix and optional average precision. | `models/evaluation/metrics.py::compute_metrics` |
+| Temporal URL benchmark audit | Yes | Test-only | Validates timestamp, provenance, URL/domain separation and snapshot hashes; it does not itself train a model. | `scripts/audit_url_temporal_validation.py` |
+| Message validation audit | Yes | Test-only | Checks provenance, labels, language coverage and duplicates without printing message text. | `scripts/audit_message_validation.py` |
 | Risk signal aggregation | Yes | Active | Separates message, domain, sender, and threat-intelligence evidence classes. | `detection/risk_engine.py::_dimensions`, `_combine` |
 | Threshold-based verdict | Yes | Active | Maps bounded risk score to SAFE, SUSPICIOUS or SCAM using fixed thresholds. | `detection/risk_engine.py::SAFE_MAX`, `SCAM_MIN`, `_combine` |
 | Confidence indicator | Yes | Active | Derives a heuristic confidence indicator from evidence counts/classes; not a calibrated fraud probability. | `detection/risk_engine.py::_combine` |
@@ -80,8 +80,8 @@ A dependency, comment, metadata field, or README claim is not sufficient evidenc
 | Transformer / LLM inference | No | Not implemented | No transformer inference or hosted AI call is used by the local scan path. | No implementation found |
 | Naive Bayes | No | Not implemented | No Naive Bayes estimator found in training pipeline. | No implementation found |
 | XGBoost | No | Not implemented | No XGBoost estimator found in training pipeline. | No implementation found |
-| DNS resolution / DNS reputation | No | Not implemented in scan path | No DNS query is performed during URL/domain scanning. | `detection/url_detector.py` module contract; no DNS call in scan path |
-| WHOIS / domain-age lookup | No | Not implemented in scan path | No WHOIS query or domain-age feature is computed during scanning. | No scan-path call found |
+| DNS resolution / DNS reputation | No | Not implemented | No DNS query is performed during URL/domain scanning. | `detection/url_detector.py` module contract; no DNS call in scan path |
+| WHOIS / domain-age lookup | No | Not implemented | No WHOIS query or domain-age feature is computed during scanning. | No scan-path call found |
 | TLS certificate analysis | No | Not implemented | No certificate retrieval or validation logic in scan path. | No implementation found |
 | Redirect following / destination expansion | No | Not implemented | Submitted links are not opened and redirects are not followed. | `detection/url_detector.py` module contract; README |
 | Page HTML/content analysis | No | Not implemented | No target page is fetched or inspected during local scan. | `detection/url_detector.py` module contract |
