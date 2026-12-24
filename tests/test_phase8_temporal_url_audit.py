@@ -144,3 +144,14 @@ def test_temporal_audit_rejects_malformed_snapshot_hash(tmp_path):
                    parse_utc("2026-10-01T00:00:00Z"), min_per_class=1)
     assert report["status"] == "blocked"
     assert any("64-character hexadecimal SHA-256" in error for error in report["errors"])
+
+
+def test_temporal_audit_fails_closed_when_dataset_is_missing(tmp_path):
+    report = audit(
+        tmp_path / "missing.csv",
+        parse_utc("2026-09-01T00:00:00Z"),
+        parse_utc("2026-10-01T00:00:00Z"),
+        min_per_class=1,
+    )
+    assert report["status"] == "blocked"
+    assert "does not exist" in report["errors"][0]
