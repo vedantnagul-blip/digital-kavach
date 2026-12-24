@@ -45,14 +45,16 @@ class ScamPatternEngine:
         for hit in imported_hits:
             imported_by_family[hit["family"]] = max(
                 imported_by_family.get(hit["family"], 0.0), hit["weight"])
-        for family, source_weight in sorted(imported_by_family.items()):
-            bounded = min(12.0, 4.0 + source_weight / 15.0)
-            family_count = sum(1 for hit in imported_hits if hit["family"] == family)
+        if imported_by_family:
+            family_weights = [min(12.0, 4.0 + weight / 15.0)
+                              for weight in imported_by_family.values()]
+            imported_score = min(20.0, sum(family_weights))
+            family_names = ", ".join(sorted(imported_by_family))
             signals.append(Signal(
-                f"imported_rule_family_{family}", "message_behaviour", "moderate",
-                f"Imported {family.replace('_', ' ')} scam-pattern evidence matched ({family_count} rule(s)).",
+                "imported_rules_behaviour", "message_behaviour", "moderate",
+                f"Imported rules matched {len(imported_hits)} rule(s) across {len(imported_by_family)} family/families: {family_names}.",
                 "User-supplied rules.json v5.0.0; unverified pattern evidence",
-                0.65, bounded))
+                0.65, imported_score))
         groups = sorted({i.group for i in inds})
         if len(groups) >= 2:
             signals.append(Signal("multi_group_behaviour", "message_behaviour", "moderate",
