@@ -1,28 +1,44 @@
 # Digital Kavach (Python)
 
-**Digital Kavach** is an offline-first Python project for analysing suspicious messages, URLs, domains and UPI QR payloads, with an India-focused scam knowledge base and local SQLite threat-intelligence store.
+**Digital Kavach** is an offline-first Python project for analysing suspicious messages, URLs, domains and UPI QR payloads. It combines explainable rules, URL/domain intelligence, a local SQLite store and optional locally trained ML models. It does not require a paid AI API or hosted inference service.
 
-It combines explainable behavioural rules, URL/domain intelligence and optional locally stored ML models. It does not require a paid AI API or cloud inference service.
+> **Safety notice:** Digital Kavach is an assistive screening tool, not a guarantee that a message or website is safe. Do not use it as the sole basis for financial, legal or law-enforcement decisions. Never share OTPs, PINs or passwords. Verify financial requests in the service's official app or using a trusted number.
 
-> **Important:** A SAFE result is not a guarantee that a message or website is legitimate. Never share OTPs, PINs or passwords. Verify financial requests using the official app or a trusted number.
+## Release status — 24 December 2026
+
+**Development / validation build — NOT CERTIFIED FOR PRODUCTION USE.**
+
+- Main-branch CI at commit `a227ceec2824b216def045e0f15fde3b511452cc` passed on Windows and Ubuntu with Python 3.11 and 3.12 (GitHub Actions run [51622419638](https://github.com/vedantnagul-blip/digital-kavach/actions/runs/51622419638)).
+- Independent human-reviewed English, Hindi, Marathi and Hinglish validation data has not been supplied and approved.
+- Message-model metadata explicitly warns that most Indian-language examples are synthetic; its separate synthetic holdout is small and is not real-world validation.
+- Windows backup/restore, SMTP delivery, dashboard and rollback acceptance must be executed on the deployment host.
+- PR #1 is an old, divergent branch (151 commits behind main at the last repository audit) and must not be merged blindly. Its useful changes require selective reconciliation and fresh tests.
+- No signed/published production release exists yet.
+
+See [the release-readiness register](docs/RELEASE_READINESS.md) for evidence and acceptance gates. A green CI result proves only that the committed automated checks passed; it does not prove scam-detection accuracy or operational readiness.
 
 ## Current capabilities
-- Message analysis for English, Hindi, Marathi and mixed-language indicators.
-- URL and domain analysis, including brand impersonation and URL structure.
+
+- Message analysis with English, Hindi, Marathi and mixed-language indicators.
+- URL/domain analysis, including URL structure and curated brand-domain references.
 - Embedded-link analysis inside messages.
-- UPI payment-intent parsing without opening links.
+- UPI payment-intent parsing without opening submitted links.
 - Offline threat-intelligence lookup and SQLite prediction logging.
-- Explainable SCAM / SUSPICIOUS / SAFE verdicts.
-- Optional locally trained ML models; rule-based analysis remains available when models are absent.
+- Explainable risk scores, matched evidence and recommended actions.
+- Optional locally trained ML models; rule-based analysis remains available when model binaries are absent.
+
+Unknown or malformed inputs must not be interpreted as proof of safety. A low risk score is not a certificate of legitimacy. Check the actual verdict and evidence in each JSON report.
 
 ## Requirements
+
 - Python 3.11 or newer.
 - Windows PowerShell, macOS or Linux.
-- Internet is not required for local scanning. It is required only for optional dataset collection and intelligence updates.
+- Network access is not required for local scans. Optional dataset collection and intelligence updates require network access.
 
 ## Installation
 
 ### Windows PowerShell
+
 ```powershell
 py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
@@ -33,6 +49,7 @@ python main.py status
 ```
 
 ### macOS / Linux
+
 ```bash
 python3.11 -m venv .venv
 source .venv/bin/activate
@@ -43,6 +60,7 @@ python main.py status
 ```
 
 ## Run scans
+
 The supported CLI interface is `scan --value ... --type ...`:
 
 ```bash
@@ -54,15 +72,19 @@ python main.py batch --input data/synthetic/indian_holdout_eval.csv --column tex
 python main.py status
 ```
 
-Each scan prints a JSON report containing the verdict, risk score, confidence, matched evidence and recommended action. Scanning does not visit submitted URLs, follow redirects or perform DNS lookups.
+Each scan prints JSON containing the verdict, risk score, confidence, matched evidence and recommended action. Scanning does not visit submitted URLs, follow redirects or perform DNS lookups.
 
 ## Tests
-```bash
-pytest -q
+
+```powershell
+python -m pytest -q tests
+python scripts/audit_datasets.py
 ```
-The repository includes unit and end-to-end evaluation cases. The latest Phase 6 GitHub Actions run passed on Windows and Ubuntu with Python 3.11 and 3.12: **203 passed, 10 skipped, 0 failed in each environment**. See [the latest Phase 6 CI run](https://github.com/vedantnagul-blip/digital-kavach/actions/runs/51140801716). The training workflow also ran the complete regression suite: **213 passed**.
+
+The current main-branch CI matrix covers Windows and Ubuntu with Python 3.11 and 3.12. See the [verified main-branch CI run](https://github.com/vedantnagul-blip/digital-kavach/actions/runs/51622419638).
 
 ## Training and data
+
 ```bash
 python main.py collect
 python main.py clean
@@ -71,43 +93,36 @@ python main.py evaluate
 python main.py update
 python main.py report
 ```
-Review source terms and dataset licences before collecting, training on, or redistributing data. Public accessibility does not automatically grant commercial-use or redistribution rights.
 
-### Train from GitHub Actions (no local clone required)
-1. Open the repository's **Actions** tab.
-2. Select **Train offline Digital Kavach models**.
-3. Select **Run workflow**, choose `all` (or one model), and run it.
-4. When it completes, download the `digital-kavach-models-*` artifact. It contains the trained model files, metadata and evaluation reports; raw source archives are not uploaded.
+Review exact source terms and dataset licences before collecting, training on, or redistributing data. Public accessibility does not automatically grant commercial-use or redistribution rights.
 
-This workflow uses the project's local scikit-learn/LightGBM training code, not a paid AI API. It downloads public datasets and runs training on a temporary GitHub-hosted runner. Artifacts are retained for 14 days. Check the run's collection and audit output before trusting any model metrics.
+### Train locally or with GitHub Actions
 
-Synthetic examples are useful for development and hard-negative tests, but are not representative evidence of real-world scam prevalence. Never present synthetic-only metrics as deployed real-world accuracy. Review model metadata and reports alongside every metric.
+The training code uses local scikit-learn/LightGBM workflows, not paid AI APIs. The GitHub Actions workflow **Train offline Digital Kavach models** can run collection, training and evaluation on a temporary GitHub-hosted runner. Download its model/report artifact from the completed workflow run; artifacts expire according to the workflow's retention setting. Review collection and audit output before trusting any metric.
 
-### Phase 6 fresh training snapshot
-The latest successful GitHub-hosted run trained URL, message and brand models, built the SQLite intelligence database, and uploaded model/report artifacts: [training run](https://github.com/vedantnagul-blip/digital-kavach/actions/runs/51140788892).
+Model files under `models/saved/*.joblib` are intentionally not committed. Obtain trusted model artifacts from a controlled training run and verify their metadata and hashes before use. Never load model files supplied by an untrusted user.
 
-| Model | Selected model | Test F1 | Test PR-AUC | Test FPR |
-|---|---|---:|---:|---:|
-| URL | LightGBM | 0.9832 | 0.9973 | 0.0016 |
-| Message | Character TF-IDF + logistic regression | 0.9651 | 0.9882 | 0.0065 |
-| Brand | Character TF-IDF + logistic regression | 1.0000 | 1.0000 | 0.0000 |
+### Model-metric limitations
 
-The URL model's held-out Tranco control flag rate was 0.0010; a separate 4,000-row recent PhishTank phishing sample had a 0.9245 flag-rate estimate. These are dataset diagnostics, not guarantees of deployed accuracy. Tranco popularity does not prove a domain is safe.
+Historical training reports are development diagnostics, not production accuracy claims. The committed message-model metadata records a small synthetic holdout (14 rows) with F1 0.80 and false-positive rate 0.20, and explicitly warns that most Indian-language examples are synthetic. Other historical reports use different splits and data snapshots and must not be compared as if they were one current benchmark. Hinglish coverage has been especially small.
 
-The message test split contains 1,079 rows. The 22-row synthetic holdout F1 was 0.8000 with a 0.2857 false-positive rate, so message holdout performance still needs improvement and independent human-labelled traffic. Hinglish test coverage is only six rows. Brand positives are synthetic lookalikes; the perfect brand score is not a real-world benchmark.
-
-The staged SQLite database update succeeded with 40,662 phishing URLs, 40,660 threat indicators, 20 scam patterns, 232 synthetic message records, 5,000 dataset records and 3 model-version records. No malware URL rows were ingested in this run.
+The independent validation workflow in `data/validation/` is intentionally empty except for templates. Do not populate it with fabricated or synthetic examples and call them independent evidence. A qualifying corpus must have traceable public provenance, exact licence review, human labels, PII review, source/near-duplicate analysis, all four target languages in calibration and untouched test partitions, and documented reviewer sign-off.
 
 ## Project documentation
-- [System documentation](docs/SYSTEM_DOCUMENTATION.md) — architecture, limitations, safe operating assumptions and production-readiness roadmap.
-- [Phase 8 model improvement and evaluation](docs/PHASE_8_MODEL_IMPROVEMENT.md) — label semantics, grouped evaluation, positive-class handling, provenance and remaining data gates.
+
+- [System documentation](docs/SYSTEM_DOCUMENTATION.md) — architecture, limitations and operating assumptions.
+- [Phase 7 deployment runbook](docs/PHASE_7_DEPLOYMENT_RUNBOOK.md) — Windows operations, backup/restore, dashboard, SMTP and rollback procedures.
+- [Phase 7 release-gate register](docs/PHASE_7_RELEASE_GATE_STATUS.md) — implemented tooling and outstanding acceptance evidence.
+- [Phase 8 model improvement and evaluation](docs/PHASE_8_MODEL_IMPROVEMENT.md) — label semantics, grouped evaluation, provenance and data gates.
+- [Release-readiness register](docs/RELEASE_READINESS.md) — current evidence-based release decision.
 
 ## Emergency reporting in India
+
 If money has been lost to cyber fraud, contact your bank immediately and call **1930**. You can also report at [https://cybercrime.gov.in](https://cybercrime.gov.in).
 
 ## Prediction-log retention
 
-Prediction logs contain verdicts, scores, evidence summaries and model versions, not raw submitted messages or URLs. They are stored locally in SQLite. Retention is **operator-controlled** and no rows are deleted automatically.
+Prediction logs contain verdicts, scores, evidence summaries and model versions, not raw submitted messages or URLs. They are stored locally in SQLite. Retention is operator-controlled; no rows are deleted automatically.
 
 Preview records older than 90 days:
 
@@ -115,28 +130,28 @@ Preview records older than 90 days:
 python scripts/prune_prediction_logs.py --older-than-days 90
 ```
 
-Delete the previewed expired records only after reviewing the count:
+Delete only after reviewing the preview and backing up the database:
 
 ```powershell
 python scripts/prune_prediction_logs.py --older-than-days 90 --apply
 ```
 
-Choose a retention period that meets your legal, operational and incident-response requirements. Back up the database before destructive maintenance.
+Choose a retention period that meets applicable legal, operational and incident-response requirements.
 
 ## Security and responsible use
+
 - Never use Digital Kavach as the sole basis for financial or law-enforcement decisions.
 - Treat submitted message text, URLs and QR payloads as untrusted input.
 - Do not open suspicious links to test them.
 - Keep local datasets, databases and model artifacts backed up and access-controlled.
 - Do not commit secrets, personal messages or private datasets to Git.
+- Use only trusted, hash-verified model artifacts.
+- Keep administrative/training operations restricted to trusted local operators.
 
-
-## Operational health check (Phase 7)
-
-Run a read-only check of the local SQLite database and model-artifact metadata:
+## Local operational health check
 
 ```powershell
 python scripts/healthcheck.py
 ```
 
-The command checks database integrity and required tables, and reports whether each local model artifact has metadata. It does not load joblib files and does not collect or print submitted messages, URLs, sender details or prediction evidence. A warning means model metadata needs review; a failed database check exits with a non-zero status. This is a local health check, not a hosted monitoring or alerting service.
+The read-only health check inspects SQLite integrity and required tables and reports model-artifact metadata presence. It does not deserialize joblib models or print submitted message/URL content. It is a local health check, not hosted monitoring or an authenticated remote service.
