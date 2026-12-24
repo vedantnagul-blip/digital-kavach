@@ -85,6 +85,14 @@ def audit(path: Path, validation_from: datetime, test_from: datetime,
     duplicate_url_rows = 0
     duplicate_record_ids = 0
 
+    if not path.is_file():
+        return {
+            "status": "blocked", "rows": 0, "missing_columns": [],
+            "errors": ["Benchmark CSV does not exist; no independent benchmark can be approved."],
+            "split_counts": {}, "label_counts": {},
+            "limitations": "No dataset was evaluated; no performance or accuracy claim.",
+        }
+
     with path.open("r", encoding="utf-8-sig", newline="") as stream:
         reader = csv.DictReader(stream)
         columns = set(reader.fieldnames or [])
