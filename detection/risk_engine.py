@@ -93,6 +93,42 @@ class RiskEngine:
         if len(critical) >= 1 and len(groups) >= 3:
             score = max(score, 78.0)
 
+        # A high-risk request must not be labelled SAFE merely because its
+        # individual ML/rule weights are conservative. Require BOTH a
+        # high-risk semantic group and at least one positive corroborating
+        # signal. Explicit legitimate-context guards prevent this floor from
+        # firing on ordinary OTP warnings, completed KYC notices, etc.
+        positive_groups = {s.group for s in res.signals if s.weight > 0}
+        high_risk_context = bool(res.details.get("high_risk_group_present"))
+        # Some high-risk social-engineering flows are not represented by the
+        # credential/payment/remote-access keyword groups. Treat only explicit
+        # multi-part detector signals as high-risk semantic evidence; never
+        # promote a lone keyword, generic link, or ML score by itself.
+        high_risk_behaviour_ids = {
+            "upi_collect_to_receive_refund",
+            "explicit_otp_disclosure_request",
+            "delivery_details_update_link",
+            "kyc_block_threat_with_link",
+            "bank_impersonation_identity_link",
+        }
+        has_high_risk_behaviour = any(
+            signal.id in high_risk_behaviour_ids and signal.weight > 0
+            for signal in res.signals
+        )
+        high_risk_context = high_risk_context or has_high_risk_behaviour
+        has_legitimate_guard = bool(res.details.get("legitimate_context_guards"))
+        corroborating_groups = {
+            "message_behaviour", "ml", "embedded_url", "url_ml",
+            "url_structure", "domain_reputation", "brand_impersonation",
+            "verified_threat_intelligence", "threat_intelligence_unverified",
+        }
+        if (high_risk_context and not has_legitimate_guard
+                and positive_groups.intersection(corroborating_groups)):
+            score = max(score, SAFE_MAX + 0.1)
+            res.details["decision_floor"] = (
+                "suspicious_high_risk_request_with_corrobating_evidence"
+            )
+
         # Domain heuristics are bounded evidence floors, not calibrated probabilities.
         lure_tokens = res.details.get("domain_lure_tokens", res.details.get("lure_tokens", []))
         fake_gov = bool(res.details.get("domain_fake_government_domain",
