@@ -1,0 +1,16 @@
+{
+  "url": {
+    "selected": "hist_gradient_boosting",
+    "f1": 0.9889,
+    "fpr": 0.0034
+  },
+  "message": {
+    "selected": "tfidf_word_linear_svm",
+    "f1": 0.9639,
+    "fpr": 0.0055
+  },
+  "brand": {
+    "f1": 1.0,
+    "fpr": 0.0
+  }
+}

@@ -1,0 +1,77 @@
+{
+  "name": "url_model",
+  "version": "url-2026-12-14-rf42",
+  "algorithm": "hist_gradient_boosting",
+  "feature_set": [
+    "url_length",
+    "host_length",
+    "path_length",
+    "query_length",
+    "num_dots",
+    "num_hyphens",
+    "num_digits",
+    "digit_ratio",
+    "num_special_chars",
+    "num_subdomains",
+    "has_ip_host",
+    "has_punycode",
+    "non_ascii_host",
+    "has_at_symbol",
+    "has_explicit_port",
+    "num_slashes",
+    "tld_length",
+    "suspicious_extension",
+    "host_entropy",
+    "url_entropy",
+    "longest_host_token",
+    "num_query_params",
+    "percent_encoded",
+    "double_slash_in_path",
+    "credential_token_in_path",
+    "credential_token_in_host",
+    "domain_length",
+    "hyphen_in_domain",
+    "digit_in_domain",
+    "path_has_brand_token"
+  ],
+  "n_features": 30,
+  "training_rows": 182418,
+  "test_rows": 50906,
+  "split": "GroupShuffleSplit by registered domain, test_size=0.2, seed=42",
+  "leakage_controls": [
+    "excluded is_https/has_www (collection artifacts)",
+    "excluded all HTML/page-derived PhiUSIIL columns",
+    "deduplicated URLs",
+    "dropped domains with conflicting labels",
+    "grouped train/test by registered domain"
+  ],
+  "selected_metrics": {
+    "model": "hist_gradient_boosting",
+    "accuracy": 0.9896,
+    "precision": 0.9962,
+    "recall": 0.9818,
+    "f1": 0.9889,
+    "false_positive_rate": 0.0034,
+    "false_negative_rate": 0.0182,
+    "tn": 26671,
+    "fp": 91,
+    "fn": 440,
+    "tp": 23704,
+    "support": 50906,
+    "confusion_matrix": [
+      [
+        26671,
+        91
+      ],
+      [
+        440,
+        23704
+      ]
+    ],
+    "training_seconds": 4.43,
+    "inference_ms_per_1000": 11.69,
+    "model_size_bytes": 234441
+  },
+  "trained_at": "2026-12-14T19:18:03+00:00",
+  "note": "Trained on historical PhiUSIIL URLs. Model output is a signal, not proof of fraud."
+}

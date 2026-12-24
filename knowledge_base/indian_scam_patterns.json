@@ -1,0 +1,1431 @@
+{
+  "version": "1.0",
+  "generated_at": "2026-12-14T20:40:45+00:00",
+  "last_updated": "2026-12-14",
+  "pattern_count": 20,
+  "indicator_library": [
+    {
+      "id": "pressure_deadline",
+      "group": "pressure",
+      "weight": 1.0,
+      "any_of": [
+        "within 24 hours",
+        "within 2 hours",
+        "immediately",
+        "today itself",
+        "last date",
+        "urgent",
+        "act now",
+        "account block ho jayega",
+        "turant action lo",
+        "account will be blocked",
+        "last warning",
+        "final notice",
+        "24 तासांत",
+        "तुरंत",
+        "आज ही",
+        "अंतिम सूचना",
+        "तातडीने",
+        "त्वरित",
+        "अंतिम तारीख"
+      ]
+    },
+    {
+      "id": "threat_legal",
+      "group": "pressure",
+      "weight": 1.5,
+      "any_of": [
+        "arrest warrant",
+        "legal action",
+        "case registered",
+        "police complaint",
+        "will be arrested",
+        "cbi",
+        "enforcement directorate",
+        "customs",
+        "court",
+        "digital arrest",
+        "गिरफ्तारी वारंट",
+        "कानूनी कार्रवाई",
+        "मामला दर्ज",
+        "पुलिस",
+        "अटक",
+        "गुन्हा दाखल",
+        "अटक वॉरंट",
+        "कायदेशीर कारवाई",
+        "गुन्हा दाखल",
+        "पोलीस",
+        "अटक",
+        "कोर्ट"
+      ]
+    },
+    {
+      "id": "credential_request",
+      "group": "credential",
+      "weight": 2.0,
+      "any_of": [
+        "share your otp",
+        "send otp",
+        "enter your pin",
+        "share cvv",
+        "confirm your password",
+        "enter upi pin",
+        "share the code",
+        "verify your card number",
+        "confirm your card number",
+        "confirm your password",
+        "provide your mpin",
+        "debugging code",
+        "enter your upi pin",
+        "enter your mpin",
+        "otp share karo",
+        "otp batao",
+        "upi pin daalo",
+        "upi pin",
+        "ओटीपी साझा करें",
+        "पिन दर्ज करें",
+        "सीवीवी",
+        "पासवर्ड",
+        "यूपीआई पिन",
+        "कोड भेजें",
+        "ओटीपी शेअर करा",
+        "पिन टाका",
+        "सीव्हीव्ही",
+        "पासवर्ड",
+        "यूपीआय पिन",
+        "कोड पाठवा"
+      ]
+    },
+    {
+      "id": "payment_redirect",
+      "group": "payment",
+      "weight": 2.0,
+      "any_of": [
+        "pay a fee",
+        "processing fee",
+        "security deposit",
+        "transfer the amount",
+        "refundable deposit",
+        "pay to verify",
+        "pay the penalty",
+        "penalty to this",
+        "pay to avoid disconnection",
+        "call this number immediately and pay",
+        "send money to",
+        "settle the case",
+        "clear your name",
+        "advance payment",
+        "activation fee",
+        "registration fee",
+        "refundable activation fee",
+        "paise bhejo",
+        "fee jama karo",
+        "pay a fee",
+        "शुल्क जमा करें",
+        "प्रोसेसिंग फीस",
+        "सिक्योरिटी डिपॉजिट",
+        "सिक्युरिटी डिपॉजिट",
+        "राशि ट्रांसफर करें",
+        "भुगतान करें",
+        "जमा करें",
+        "एक्टिवेशन शुल्क",
+        "शुल्क भरा",
+        "प्रोसेसिंग फी",
+        "सिक्युरिटी डिपॉझिट",
+        "रक्कम ट्रान्सफर करा",
+        "पैसे पाठवा",
+        "डिपॉझिट भरा"
+      ]
+    },
+    {
+      "id": "collect_request_qr",
+      "group": "payment",
+      "weight": 2.0,
+      "any_of": [
+        "scan this qr",
+        "scan the qr code",
+        "collect request",
+        "money request",
+        "pay by scanning",
+        "qr code bhejo",
+        "request money",
+        "approve the collect request",
+        "क्यूआर स्कैन करें",
+        "क्यूआर कोड",
+        "मनी रिक्वेस्ट",
+        "कलेक्ट रिक्वेस्ट स्वीकार करें",
+        "क्यूआर स्कॅन करा",
+        "क्यूआर कोड",
+        "मनी रिक्वेस्ट",
+        "कलेक्ट रिक्वेस्ट मंजूर करा"
+      ]
+    },
+    {
+      "id": "suspicious_link",
+      "group": "link",
+      "weight": 1.0,
+      "any_of": [
+        "bit.ly/",
+        "tinyurl",
+        "shorturl",
+        "click here to verify",
+        "open this link",
+        "link kholo",
+        "update now at",
+        "verify at http",
+        "lnkd.in",
+        "cutt.ly",
+        "इस लिंक पर",
+        "लिंक खोलें",
+        "या लिंकवर",
+        "लिंक उघडा"
+      ]
+    },
+    {
+      "id": "impersonation_authority",
+      "group": "impersonation",
+      "weight": 1.0,
+      "any_of": [
+        "reserve bank of india",
+        "rbi officer",
+        "income tax department",
+        "police station",
+        "cbi officer",
+        "cbi",
+        "rbi",
+        "trai",
+        "narcotics",
+        "ministry of",
+        "govt official",
+        "police",
+        "customs",
+        "भारतीय रिजर्व बैंक",
+        "आयकर विभाग",
+        "पुलिस अधिकारी",
+        "सरकारी अधिकारी",
+        "सीबीआई",
+        "रिझर्व्ह बँक",
+        "कर विभाग",
+        "पोलीस अधिकारी",
+        "सरकारी अधिकारी",
+        "सीबीआय"
+      ]
+    },
+    {
+      "id": "impersonation_brand",
+      "group": "impersonation",
+      "weight": 1.0,
+      "any_of": [
+        "sbi",
+        "hdfc",
+        "icici",
+        "axis bank",
+        "paytm",
+        "phonepe",
+        "google pay",
+        "amazon",
+        "flipkart",
+        "customer care",
+        "helpdesk",
+        "ग्राहक सेवा",
+        "कस्टमर केयर",
+        "ग्राहक सेवा केंद्र",
+        "हेल्पडेस्क"
+      ]
+    },
+    {
+      "id": "reward_bait",
+      "group": "reward",
+      "weight": 1.5,
+      "any_of": [
+        "you have won",
+        "congratulations you won",
+        "guaranteed returns",
+        "daily profit",
+        "cashback of",
+        "lottery",
+        "free gift",
+        "work from home",
+        "earn 5000 daily",
+        "selected for a job",
+        "prize money",
+        "cashback",
+        "you have received",
+        "earn daily",
+        "आपने जीता",
+        "गारंटीड रिटर्न",
+        "रोज़ कमाएं",
+        "लॉटरी",
+        "मुफ्त उपहार",
+        "पुरस्कार",
+        "कैशबैक",
+        "तुम्ही जिंकले",
+        "हमीदार परतावा",
+        "रोज कमवा",
+        "लॉटरी",
+        "मोफत भेट",
+        "बक्षीस",
+        "कॅशबॅक"
+      ]
+    },
+    {
+      "id": "remote_access",
+      "group": "remote_access",
+      "weight": 2.0,
+      "any_of": [
+        "install this app",
+        "download anydesk",
+        "screen share",
+        "teamviewer",
+        "remote access",
+        "apk file",
+        "install the apk",
+        "give access to your screen",
+        "यह ऐप इंस्टॉल करें",
+        "स्क्रीन शेयर",
+        "एपीके",
+        "हे अ‍ॅप इन्स्टॉल करा",
+        "स्क्रीन शेअर",
+        "एपीके"
+      ]
+    },
+    {
+      "id": "secrecy_isolation",
+      "group": "secrecy",
+      "weight": 1.5,
+      "any_of": [
+        "do not tell anyone",
+        "stay on the video call",
+        "keep the camera on",
+        "do not disconnect",
+        "confidential investigation",
+        "remain on call",
+        "किसी को न बताएं",
+        "वीडियो कॉल पर बने रहें",
+        "कॉल न काटें",
+        "कोणालाही सांगू नका",
+        "व्हिडिओ कॉलवर रहा",
+        "कॉल न कापा"
+      ]
+    },
+    {
+      "id": "verification_claim",
+      "group": "verification",
+      "weight": 0.8,
+      "any_of": [
+        "kyc update",
+        "kyc verification",
+        "re-kyc",
+        "pan card update",
+        "aadhaar link",
+        "sim blocked",
+        "meter verification",
+        "policy lapse",
+        "account suspended",
+        "bill overdue",
+        "e-kyc",
+        "केवाईसी अपडेट",
+        "आधार लिंक",
+        "सिम बंद",
+        "पॉलिसी लैप्स",
+        "बिल बकाया",
+        "खाते निलंबित",
+        "verify your identity",
+        "confirm your identity",
+        "confirm identity",
+        "केवायसी अपडेट",
+        "आधार लिंक",
+        "सिम बंद",
+        "पॉलिसी बंद",
+        "बिल थकबाकी",
+        "खाते निलंबित"
+      ]
+    },
+    {
+      "id": "contact_redirect",
+      "group": "contact_redirect",
+      "weight": 1.0,
+      "any_of": [
+        "call this number",
+        "whatsapp us at",
+        "contact on whatsapp",
+        "call our executive",
+        "telegram id",
+        "personal number",
+        "इस नंबर पर कॉल करें",
+        "व्हाट्सएप करें",
+        "या नंबरवर कॉल करा",
+        "व्हॉट्सअ‍ॅप करा"
+      ]
+    },
+    {
+      "id": "courier_context",
+      "group": "courier_context",
+      "weight": 0.5,
+      "any_of": [
+        "parcel",
+        "courier",
+        "customs",
+        "redelivery",
+        "delivery fee",
+        "पार्सल",
+        "कुरियर",
+        "कस्टम्स",
+        "डिलीवरी शुल्क",
+        "पार्सल",
+        "कुरिअर",
+        "कस्टम्स",
+        "डिलिव्हरी शुल्क"
+      ]
+    },
+    {
+      "id": "utility_context",
+      "group": "utility_context",
+      "weight": 0.5,
+      "any_of": [
+        "electricity bill",
+        "power connection",
+        "connection will be cut",
+        "bill is overdue",
+        "बिजली बिल",
+        "कनेक्शन काट",
+        "बकाया बिल",
+        "वीज बिल",
+        "कनेक्शन तोडले",
+        "थकबाकी"
+      ]
+    },
+    {
+      "id": "identity_impersonation",
+      "group": "impersonation",
+      "weight": 1.5,
+      "any_of": [
+        "i am your boss",
+        "it's me your friend",
+        "new number",
+        "i am in an emergency",
+        "send money urgently",
+        "मैं आपका बॉस",
+        "मेरा नया नंबर",
+        "मी तुझा मित्र",
+        "माझा नवीन नंबर",
+        "तातडीने पैसे पाठव"
+      ]
+    }
+  ],
+  "patterns": [
+    {
+      "id": "IN-BANK-001",
+      "category": "banking_fraud",
+      "description": "Fake bank alert claiming account suspension and asking for credentials via a link.",
+      "examples": [
+        {
+          "language": "en",
+          "text": "Your SBI account will be blocked today. Verify immediately at http://sbi-verify.example/update and share the OTP sent to you.",
+          "example_origin": "synthetic"
+        },
+        {
+          "language": "hi",
+          "text": "आपका एसबीआई खाता आज बंद हो जाएगा। तुरंत http://sbi-verify.example/update पर जाकर ओटीपी साझा करें।",
+          "example_origin": "synthetic"
+        },
+        {
+          "language": "mr",
+          "text": "तुमचे एसबीआय खाते आज बंद होईल. त्वरित http://sbi-verify.example/update वर जाऊन ओटीपी शेअर करा.",
+          "example_origin": "synthetic"
+        }
+      ],
+      "language": [
+        "en",
+        "hi",
+        "mr"
+      ],
+      "indicators": [
+        "pressure_deadline",
+        "credential_request",
+        "suspicious_link",
+        "impersonation_brand",
+        "verification_claim"
+      ],
+      "behavioural_characteristics": "",
+      "detection_conditions": {
+        "min_indicators": 2,
+        "min_indicator_groups": 2,
+        "required_groups": [
+          "credential"
+        ],
+        "never_fire_on_single_keyword": true
+      },
+      "risk_level": "high",
+      "confidence": 0.9,
+      "source": "Curated from published Indian cybercrime advisory themes (I4C/CERT-In/CyberDost); example is synthetic",
+      "verification_status": "verified_advisory_behaviour",
+      "example_origin": "synthetic",
+      "last_updated": "2026-12-14",
+      "version": "1.0"
+    },
+    {
+      "id": "IN-UPI-001",
+      "category": "upi_fraud",
+      "description": "A 'money incoming' trick where the victim is asked to approve a collect request or enter a UPI PIN.",
+      "examples": [
+        {
+          "language": "en",
+          "text": "You have received Rs 5,000 cashback. Approve the collect request and enter your UPI PIN to receive it.",
+          "example_origin": "synthetic"
+        },
+        {
+          "language": "hi",
+          "text": "आपको ₹5,000 कैशबैक मिला है। कलेक्ट रिक्वेस्ट स्वीकार करें और यूपीआई पिन दर्ज करें।",
+          "example_origin": "synthetic"
+        },
+        {
+          "language": "mr",
+          "text": "तुम्हाला ₹5,000 कॅशबॅक मिळाला आहे. कलेक्ट रिक्वेस्ट मंजूर करा आणि यूपीआय पिन टाका.",
+          "example_origin": "synthetic"
+        }
+      ],
+      "language": [
+        "en",
+        "hi",
+        "mr"
+      ],
+      "indicators": [
+        "reward_bait",
+        "collect_request_qr",
+        "credential_request"
+      ],
+      "behavioural_characteristics": "",
+      "detection_conditions": {
+        "min_indicators": 2,
+        "min_indicator_groups": 2,
+        "required_groups": [
+          "credential",
+          "payment"
+        ],
+        "never_fire_on_single_keyword": true
+      },
+      "risk_level": "critical",
+      "confidence": 0.95,
+      "source": "Curated from published Indian cybercrime advisory themes (I4C/CERT-In/CyberDost); example is synthetic",
+      "verification_status": "verified_advisory_behaviour",
+      "example_origin": "synthetic",
+      "last_updated": "2026-12-14",
+      "version": "1.0"
+    },
+    {
+      "id": "IN-QR-001",
+      "category": "qr_code_fraud",
+      "description": "Fraudster sends a QR code claiming it is needed to receive a refund; scanning actually authorises a debit.",
+      "examples": [
+        {
+          "language": "en",
+          "text": "To get your refund scan this QR code and approve the money request within 2 hours.",
+          "example_origin": "synthetic"
+        },
+        {
+          "language": "hi",
+          "text": "रिफंड पाने के लिए इस क्यूआर कोड को स्कैन करें और 2 घंटे में मनी रिक्वेस्ट स्वीकार करें।",
+          "example_origin": "synthetic"
+        },
+        {
+          "language": "mr",
+          "text": "रिफंड मिळवण्यासाठी हा क्यूआर कोड स्कॅन करा व 2 तासांत मनी रिक्वेस्ट मंजूर करा.",
+          "example_origin": "synthetic"
+        }
+      ],
+      "language": [
+        "en",
+        "hi",
+        "mr"
+      ],
+      "indicators": [
+        "collect_request_qr",
+        "pressure_deadline",
+        "reward_bait"
+      ],
+      "behavioural_characteristics": "",
+      "detection_conditions": {
+        "min_indicators": 2,
+        "min_indicator_groups": 2,
+        "required_groups": [
+          "payment",
+          "pressure"
+        ],
+        "never_fire_on_single_keyword": true
+      },
+      "risk_level": "high",
+      "confidence": 0.9,
+      "source": "Curated from published Indian cybercrime advisory themes (I4C/CERT-In/CyberDost); example is synthetic",
+      "verification_status": "verified_advisory_behaviour",
+      "example_origin": "synthetic",
+      "last_updated": "2026-12-14",
+      "version": "1.0"
+    },
+    {
+      "id": "IN-WA-001",
+      "category": "whatsapp_fraud",
+      "description": "Known-contact impersonation from a 'new number' asking for an urgent transfer.",
+      "examples": [
+        {
+          "language": "en",
+          "text": "Hi, this is my new number. I am in an emergency, send money urgently to this UPI id and do not tell anyone.",
+          "example_origin": "synthetic"
+        },
+        {
+          "language": "hi",
+          "text": "नमस्ते, मेरा नया नंबर है। मैं इमरजेंसी में हूँ, इस यूपीआई आईडी पर तुरंत पैसे भेजें और किसी को न बताएं।",
+          "example_origin": "synthetic"
+        },
+        {
+          "language": "mr",
+          "text": "नमस्कार, माझा नवीन नंबर आहे. मी अडचणीत आहे, या यूपीआय आयडीवर तातडीने पैसे पाठव आणि कोणालाही सांगू नकोस.",
+          "example_origin": "synthetic"
+        }
+      ],
+      "language": [
+        "en",
+        "hi",
+        "mr"
+      ],
+      "indicators": [
+        "identity_impersonation",
+        "payment_redirect",
+        "secrecy_isolation",
+        "pressure_deadline"
+      ],
+      "behavioural_characteristics": "",
+      "detection_conditions": {
+        "min_indicators": 2,
+        "min_indicator_groups": 2,
+        "required_groups": [
+          "impersonation",
+          "payment"
+        ],
+        "never_fire_on_single_keyword": true
+      },
+      "risk_level": "high",
+      "confidence": 0.9,
+      "source": "Curated from published Indian cybercrime advisory themes (I4C/CERT-In/CyberDost); example is synthetic",
+      "verification_status": "verified_advisory_behaviour",
+      "example_origin": "synthetic",
+      "last_updated": "2026-12-14",
+      "version": "1.0"
+    },
+    {
+      "id": "IN-SMS-001",
+      "category": "sms_phishing",
+      "description": "Smishing SMS with a shortened link and a KYC deadline.",
+      "examples": [
+        {
+          "language": "en",
+          "text": "Last warning: complete KYC update within 24 hours or your account will be blocked. Click here to verify: bit.ly/kyc-upd",
+          "example_origin": "synthetic"
+        },
+        {
+          "language": "hi",
+          "text": "अंतिम सूचना: 24 तासांत केवाईसी अपडेट करें वरना खाता बंद हो जाएगा। लिंक खोलें: bit.ly/kyc-upd",
+          "example_origin": "synthetic"
+        },
+        {
+          "language": "mr",
+          "text": "अंतिम सूचना: 24 तासांत केवायसी अपडेट करा नाहीतर खाते बंद होईल. लिंक उघडा: bit.ly/kyc-upd",
+          "example_origin": "synthetic"
+        }
+      ],
+      "language": [
+        "en",
+        "hi",
+        "mr"
+      ],
+      "indicators": [
+        "pressure_deadline",
+        "verification_claim",
+        "suspicious_link"
+      ],
+      "behavioural_characteristics": "",
+      "detection_conditions": {
+        "min_indicators": 2,
+        "min_indicator_groups": 2,
+        "required_groups": [
+          "pressure",
+          "link"
+        ],
+        "never_fire_on_single_keyword": true
+      },
+      "risk_level": "high",
+      "confidence": 0.9,
+      "source": "Curated from published Indian cybercrime advisory themes (I4C/CERT-In/CyberDost); example is synthetic",
+      "verification_status": "verified_advisory_behaviour",
+      "example_origin": "synthetic",
+      "last_updated": "2026-12-14",
+      "version": "1.0"
+    },
+    {
+      "id": "IN-KYC-001",
+      "category": "fake_kyc",
+      "description": "Fake re-KYC flow requesting Aadhaar/PAN plus an OTP through an unofficial link.",
+      "examples": [
+        {
+          "language": "en",
+          "text": "Dear customer, re-KYC is pending. Open this link, verify your card number and share the OTP within 2 hours.",
+          "example_origin": "synthetic"
+        },
+        {
+          "language": "hi",
+          "text": "प्रिय ग्राहक, री-केवाईसी लंबित है। इस लिंक पर जाएं, कार्ड नंबर और ओटीपी साझा करें।",
+          "example_origin": "synthetic"
+        },
+        {
+          "language": "mr",
+          "text": "प्रिय ग्राहक, री-केवायसी प्रलंबित आहे. या लिंकवर जा, कार्ड क्रमांक व ओटीपी शेअर करा.",
+          "example_origin": "synthetic"
+        }
+      ],
+      "language": [
+        "en",
+        "hi",
+        "mr"
+      ],
+      "indicators": [
+        "verification_claim",
+        "credential_request",
+        "suspicious_link",
+        "pressure_deadline"
+      ],
+      "behavioural_characteristics": "",
+      "detection_conditions": {
+        "min_indicators": 2,
+        "min_indicator_groups": 2,
+        "required_groups": [
+          "credential",
+          "verification"
+        ],
+        "never_fire_on_single_keyword": true
+      },
+      "risk_level": "critical",
+      "confidence": 0.95,
+      "source": "Curated from published Indian cybercrime advisory themes (I4C/CERT-In/CyberDost); example is synthetic",
+      "verification_status": "verified_advisory_behaviour",
+      "example_origin": "synthetic",
+      "last_updated": "2026-12-14",
+      "version": "1.0"
+    },
+    {
+      "id": "IN-DA-001",
+      "category": "digital_arrest",
+      "description": "Four-stage digital-arrest pattern: impersonation, intimidation, video-call confinement, then extortion.",
+      "examples": [
+        {
+          "language": "en",
+          "text": "This is CBI. A case is registered against you for money laundering. Stay on the video call, do not tell anyone, and transfer the security deposit to clear your name.",
+          "example_origin": "synthetic_illustration_of_verified_I4C_advisory"
+        },
+        {
+          "language": "hi",
+          "text": "यह सीबीआई है, आपके खिलाफ मनी लॉन्ड्रिंग का मामला दर्ज है। वीडियो कॉल पर बने रहें, किसी को न बताएं और नाम साफ करने के लिए सिक्योरिटी डिपॉजिट जमा करें।",
+          "example_origin": "synthetic_illustration_of_verified_I4C_advisory"
+        },
+        {
+          "language": "mr",
+          "text": "ही सीबीआय आहे, तुमच्याविरुद्ध मनी लॉन्ड्रिंगचा गुन्हा दाखल आहे. व्हिडिओ कॉलवर रहा, कोणालाही सांगू नका व नाव साफ करण्यासाठी सिक्युरिटी डिपॉझिट भरा.",
+          "example_origin": "synthetic_illustration_of_verified_I4C_advisory"
+        }
+      ],
+      "language": [
+        "en",
+        "hi",
+        "mr"
+      ],
+      "indicators": [
+        "impersonation_authority",
+        "threat_legal",
+        "secrecy_isolation",
+        "payment_redirect"
+      ],
+      "behavioural_characteristics": "Behaviour sourced from the I4C advisory of 6 March 2025; the three example messages are synthetic.",
+      "detection_conditions": {
+        "min_indicators": 2,
+        "min_indicator_groups": 2,
+        "required_groups": [
+          "impersonation",
+          "pressure",
+          "payment"
+        ],
+        "never_fire_on_single_keyword": true,
+        "required_indicators": [
+          "secrecy_isolation"
+        ]
+      },
+      "risk_level": "critical",
+      "confidence": 0.98,
+      "source": "I4C advisory dated 6 March 2025 (digital arrest); public I4C/NCRP guidance",
+      "verification_status": "verified_advisory_behaviour",
+      "example_origin": "synthetic_illustration_of_verified_I4C_advisory",
+      "last_updated": "2026-12-14",
+      "version": "1.0"
+    },
+    {
+      "id": "IN-JOB-001",
+      "category": "fake_job_offer",
+      "description": "Work-from-home task racket: high daily earnings followed by an upfront 'training' or 'activation' fee.",
+      "examples": [
+        {
+          "language": "en",
+          "text": "You are selected for a work from home job. Earn 5000 daily. Pay a refundable activation fee of Rs 1,499 and whatsapp us at 9xxxxxxxxx.",
+          "example_origin": "synthetic"
+        },
+        {
+          "language": "hi",
+          "text": "आपको वर्क फ्रॉम होम जॉब मिली है। रोज़ 5000 कमाएं। ₹1,499 रिफंडेबल एक्टिवेशन शुल्क जमा करें और व्हाट्सएप करें।",
+          "example_origin": "synthetic"
+        },
+        {
+          "language": "mr",
+          "text": "तुम्हाला वर्क फ्रॉम होम जॉब मिळाली आहे. रोज 5000 कमवा. ₹1,499 परतावा शुल्क भरा व व्हॉट्सअ‍ॅप करा.",
+          "example_origin": "synthetic"
+        }
+      ],
+      "language": [
+        "en",
+        "hi",
+        "mr"
+      ],
+      "indicators": [
+        "reward_bait",
+        "payment_redirect",
+        "contact_redirect"
+      ],
+      "behavioural_characteristics": "",
+      "detection_conditions": {
+        "min_indicators": 2,
+        "min_indicator_groups": 2,
+        "required_groups": [
+          "reward",
+          "payment"
+        ],
+        "never_fire_on_single_keyword": true
+      },
+      "risk_level": "high",
+      "confidence": 0.9,
+      "source": "Curated from published Indian cybercrime advisory themes (I4C/CERT-In/CyberDost); example is synthetic",
+      "verification_status": "verified_advisory_behaviour",
+      "example_origin": "synthetic",
+      "last_updated": "2026-12-14",
+      "version": "1.0"
+    },
+    {
+      "id": "IN-INV-001",
+      "category": "investment_fraud",
+      "description": "Fake trading app / WhatsApp group promising guaranteed returns and asking for a deposit.",
+      "examples": [
+        {
+          "language": "en",
+          "text": "Join our SEBI-style trading group. Guaranteed returns of 12% daily. Transfer the amount to this account and install the apk file.",
+          "example_origin": "synthetic"
+        },
+        {
+          "language": "hi",
+          "text": "हमारे ट्रेडिंग ग्रुप से जुड़ें। रोज़ 12% गारंटीड रिटर्न। राशि ट्रांसफर करें और एपीके फाइल इंस्टॉल करें।",
+          "example_origin": "synthetic"
+        },
+        {
+          "language": "mr",
+          "text": "आमच्या ट्रेडिंग ग्रुपमध्ये सामील व्हा. रोज 12% हमीदार परतावा. रक्कम ट्रान्सफर करा व एपीके फाइल इन्स्टॉल करा.",
+          "example_origin": "synthetic"
+        }
+      ],
+      "language": [
+        "en",
+        "hi",
+        "mr"
+      ],
+      "indicators": [
+        "reward_bait",
+        "payment_redirect",
+        "remote_access"
+      ],
+      "behavioural_characteristics": "",
+      "detection_conditions": {
+        "min_indicators": 2,
+        "min_indicator_groups": 2,
+        "required_groups": [
+          "reward",
+          "payment"
+        ],
+        "never_fire_on_single_keyword": true
+      },
+      "risk_level": "critical",
+      "confidence": 0.95,
+      "source": "Curated from published Indian cybercrime advisory themes (I4C/CERT-In/CyberDost); example is synthetic",
+      "verification_status": "verified_advisory_behaviour",
+      "example_origin": "synthetic",
+      "last_updated": "2026-12-14",
+      "version": "1.0"
+    },
+    {
+      "id": "IN-LOAN-001",
+      "category": "loan_fraud",
+      "description": "Instant loan approved without checks, but an upfront processing fee and document upload are demanded.",
+      "examples": [
+        {
+          "language": "en",
+          "text": "Your instant loan of Rs 2,00,000 is approved. Pay a processing fee of Rs 2,999 today itself and share the OTP to disburse.",
+          "example_origin": "synthetic"
+        },
+        {
+          "language": "hi",
+          "text": "आपका ₹2,00,000 का तुरंत लोन स्वीकृत है। आज ही ₹2,999 प्रोसेसिंग फीस जमा करें और ओटीपी साझा करें।",
+          "example_origin": "synthetic"
+        },
+        {
+          "language": "mr",
+          "text": "तुमचे ₹2,00,000 चे तातडीचे कर्ज मंजूर आहे. आजच ₹2,999 प्रोसेसिंग फी भरा व ओटीपी शेअर करा.",
+          "example_origin": "synthetic"
+        }
+      ],
+      "language": [
+        "en",
+        "hi",
+        "mr"
+      ],
+      "indicators": [
+        "reward_bait",
+        "payment_redirect",
+        "credential_request",
+        "pressure_deadline"
+      ],
+      "behavioural_characteristics": "",
+      "detection_conditions": {
+        "min_indicators": 2,
+        "min_indicator_groups": 2,
+        "required_groups": [
+          "payment",
+          "credential"
+        ],
+        "never_fire_on_single_keyword": true
+      },
+      "risk_level": "critical",
+      "confidence": 0.95,
+      "source": "Curated from published Indian cybercrime advisory themes (I4C/CERT-In/CyberDost); example is synthetic",
+      "verification_status": "verified_advisory_behaviour",
+      "example_origin": "synthetic",
+      "last_updated": "2026-12-14",
+      "version": "1.0"
+    },
+    {
+      "id": "IN-COURIER-001",
+      "category": "courier_scam",
+      "description": "Fake parcel held by 'customs', with a small redelivery/customs fee and a payment link.",
+      "examples": [
+        {
+          "language": "en",
+          "text": "Your parcel is held by customs. Pay a fee of Rs 190 within 2 hours at http://parcel-redelivery.example/pay or it will be returned.",
+          "example_origin": "synthetic"
+        },
+        {
+          "language": "hi",
+          "text": "आपका पार्सल कस्टम्स में रुका है। 2 घंटे में ₹190 शुल्क जमा करें: http://parcel-redelivery.example/pay",
+          "example_origin": "synthetic"
+        },
+        {
+          "language": "mr",
+          "text": "तुमचे पार्सल कस्टम्समध्ये अडकले आहे. 2 तासांत ₹190 शुल्क भरा: http://parcel-redelivery.example/pay",
+          "example_origin": "synthetic"
+        }
+      ],
+      "language": [
+        "en",
+        "hi",
+        "mr"
+      ],
+      "indicators": [
+        "pressure_deadline",
+        "payment_redirect",
+        "suspicious_link",
+        "courier_context"
+      ],
+      "behavioural_characteristics": "",
+      "detection_conditions": {
+        "min_indicators": 2,
+        "min_indicator_groups": 2,
+        "required_groups": [
+          "pressure",
+          "payment"
+        ],
+        "never_fire_on_single_keyword": true,
+        "required_indicators": [
+          "courier_context"
+        ]
+      },
+      "risk_level": "high",
+      "confidence": 0.9,
+      "source": "Curated from published Indian cybercrime advisory themes (I4C/CERT-In/CyberDost); example is synthetic",
+      "verification_status": "verified_advisory_behaviour",
+      "example_origin": "synthetic",
+      "last_updated": "2026-12-14",
+      "version": "1.0"
+    },
+    {
+      "id": "IN-GOV-001",
+      "category": "government_impersonation",
+      "description": "Fake government subsidy/scheme message demanding a fee or bank details.",
+      "examples": [
+        {
+          "language": "en",
+          "text": "Ministry of Home Affairs has approved your subsidy of Rs 25,000. Pay the verification fee and share your OTP to claim.",
+          "example_origin": "synthetic"
+        },
+        {
+          "language": "hi",
+          "text": "गृह मंत्रालय ने ₹25,000 की सब्सिडी स्वीकृत की है। सत्यापन शुल्क जमा करें और ओटीपी साझा करें।",
+          "example_origin": "synthetic"
+        },
+        {
+          "language": "mr",
+          "text": "गृह मंत्रालयाने ₹25,000 चे अनुदान मंजूर केले आहे. पडताळणी शुल्क भरा व ओटीपी शेअर करा.",
+          "example_origin": "synthetic"
+        }
+      ],
+      "language": [
+        "en",
+        "hi",
+        "mr"
+      ],
+      "indicators": [
+        "impersonation_authority",
+        "reward_bait",
+        "payment_redirect",
+        "credential_request"
+      ],
+      "behavioural_characteristics": "Subsidy/fee solicitation; not a video-call confinement/extortion case.",
+      "detection_conditions": {
+        "min_indicators": 2,
+        "min_indicator_groups": 2,
+        "required_groups": [
+          "impersonation",
+          "payment"
+        ],
+        "never_fire_on_single_keyword": true,
+        "excluded_indicators": [
+          "secrecy_isolation",
+          "threat_legal"
+        ],
+        "excluded_groups": [
+          "secrecy"
+        ]
+      },
+      "risk_level": "critical",
+      "confidence": 0.95,
+      "source": "Curated from published Indian cybercrime advisory themes (I4C/CERT-In/CyberDost); example is synthetic",
+      "verification_status": "verified_advisory_behaviour",
+      "example_origin": "synthetic",
+      "last_updated": "2026-12-14",
+      "version": "1.0"
+    },
+    {
+      "id": "IN-CC-001",
+      "category": "fake_customer_care",
+      "description": "Fake helpline that asks to install a remote-access app to 'fix' a refund.",
+      "examples": [
+        {
+          "language": "en",
+          "text": "Customer care here. To process your refund install this app, give access to your screen and confirm your card number.",
+          "example_origin": "synthetic"
+        },
+        {
+          "language": "hi",
+          "text": "ग्राहक सेवा से बात कर रहे हैं। रिफंड के लिए यह ऐप इंस्टॉल करें, स्क्रीन शेयर करें और कार्ड नंबर बताएं।",
+          "example_origin": "synthetic"
+        },
+        {
+          "language": "mr",
+          "text": "ग्राहक सेवा बोलते आहे. रिफंडसाठी हे अ‍ॅप इन्स्टॉल करा, स्क्रीन शेअर करा व कार्ड क्रमांक सांगा.",
+          "example_origin": "synthetic"
+        }
+      ],
+      "language": [
+        "en",
+        "hi",
+        "mr"
+      ],
+      "indicators": [
+        "impersonation_brand",
+        "remote_access",
+        "credential_request"
+      ],
+      "behavioural_characteristics": "",
+      "detection_conditions": {
+        "min_indicators": 2,
+        "min_indicator_groups": 2,
+        "required_groups": [
+          "remote_access",
+          "credential"
+        ],
+        "never_fire_on_single_keyword": true
+      },
+      "risk_level": "critical",
+      "confidence": 0.95,
+      "source": "Curated from published Indian cybercrime advisory themes (I4C/CERT-In/CyberDost); example is synthetic",
+      "verification_status": "verified_advisory_behaviour",
+      "example_origin": "synthetic",
+      "last_updated": "2026-12-14",
+      "version": "1.0"
+    },
+    {
+      "id": "IN-SOC-001",
+      "category": "social_media_impersonation",
+      "description": "Cloned profile of a person/brand soliciting payment via a personal number.",
+      "examples": [
+        {
+          "language": "en",
+          "text": "Official brand support page: you have won a free gift. Whatsapp us at 9xxxxxxxxx and pay the delivery fee.",
+          "example_origin": "synthetic"
+        },
+        {
+          "language": "hi",
+          "text": "ऑफिशियल ब्रांड पेज: आपको मुफ्त उपहार मिला है। व्हाट्सएप करें और डिलीवरी शुल्क जमा करें।",
+          "example_origin": "synthetic"
+        },
+        {
+          "language": "mr",
+          "text": "अधिकृत ब्रँड पेज: तुम्हाला मोफत भेट मिळाली आहे. व्हॉट्सअ‍ॅप करा व डिलिव्हरी शुल्क भरा.",
+          "example_origin": "synthetic"
+        }
+      ],
+      "language": [
+        "en",
+        "hi",
+        "mr"
+      ],
+      "indicators": [
+        "impersonation_brand",
+        "reward_bait",
+        "contact_redirect",
+        "payment_redirect"
+      ],
+      "behavioural_characteristics": "",
+      "detection_conditions": {
+        "min_indicators": 2,
+        "min_indicator_groups": 2,
+        "required_groups": [
+          "impersonation",
+          "payment"
+        ],
+        "never_fire_on_single_keyword": true
+      },
+      "risk_level": "high",
+      "confidence": 0.85,
+      "source": "Curated from published Indian cybercrime advisory themes (I4C/CERT-In/CyberDost); example is synthetic",
+      "verification_status": "verified_advisory_behaviour",
+      "example_origin": "synthetic",
+      "last_updated": "2026-12-14",
+      "version": "1.0"
+    },
+    {
+      "id": "IN-ELEC-001",
+      "category": "electricity_bill_scam",
+      "description": "Threat of immediate power disconnection with a demand to call an unknown number and pay.",
+      "examples": [
+        {
+          "language": "en",
+          "text": "Your electricity bill is overdue. Connection will be cut within 2 hours. Call this number immediately and pay to avoid disconnection.",
+          "example_origin": "synthetic"
+        },
+        {
+          "language": "hi",
+          "text": "आपका बिजली बिल बकाया है। 2 घंटे में कनेक्शन काट दिया जाएगा। इस नंबर पर कॉल करें और भुगतान करें।",
+          "example_origin": "synthetic"
+        },
+        {
+          "language": "mr",
+          "text": "तुमचे वीज बिल थकबाकी आहे. 2 तासांत कनेक्शन तोडले जाईल. या नंबरवर कॉल करा व पैसे भरा.",
+          "example_origin": "synthetic"
+        }
+      ],
+      "language": [
+        "en",
+        "hi",
+        "mr"
+      ],
+      "indicators": [
+        "pressure_deadline",
+        "verification_claim",
+        "contact_redirect",
+        "payment_redirect",
+        "utility_context"
+      ],
+      "behavioural_characteristics": "",
+      "detection_conditions": {
+        "min_indicators": 2,
+        "min_indicator_groups": 2,
+        "required_groups": [
+          "pressure",
+          "payment"
+        ],
+        "never_fire_on_single_keyword": true,
+        "required_indicators": [
+          "utility_context"
+        ]
+      },
+      "risk_level": "high",
+      "confidence": 0.9,
+      "source": "Curated from published Indian cybercrime advisory themes (I4C/CERT-In/CyberDost); example is synthetic",
+      "verification_status": "verified_advisory_behaviour",
+      "example_origin": "synthetic",
+      "last_updated": "2026-12-14",
+      "version": "1.0"
+    },
+    {
+      "id": "IN-SIM-001",
+      "category": "sim_card_scam",
+      "description": "Fake SIM/e-SIM upgrade that harvests an OTP.",
+      "examples": [
+        {
+          "language": "en",
+          "text": "Your SIM will be blocked today. For e-SIM upgrade open this link and share the OTP sent to you.",
+          "example_origin": "synthetic"
+        },
+        {
+          "language": "hi",
+          "text": "आज आपकी सिम बंद हो जाएगी। ई-सिम अपग्रेड के लिए इस लिंक पर जाएं और ओटीपी साझा करें।",
+          "example_origin": "synthetic"
+        },
+        {
+          "language": "mr",
+          "text": "आज तुमची सिम बंद होईल. ई-सिम अपग्रेडसाठी या लिंकवर जा व ओटीपी शेअर करा.",
+          "example_origin": "synthetic"
+        }
+      ],
+      "language": [
+        "en",
+        "hi",
+        "mr"
+      ],
+      "indicators": [
+        "pressure_deadline",
+        "verification_claim",
+        "credential_request",
+        "suspicious_link"
+      ],
+      "behavioural_characteristics": "",
+      "detection_conditions": {
+        "min_indicators": 2,
+        "min_indicator_groups": 2,
+        "required_groups": [
+          "credential",
+          "pressure"
+        ],
+        "never_fire_on_single_keyword": true
+      },
+      "risk_level": "critical",
+      "confidence": 0.92,
+      "source": "Curated from published Indian cybercrime advisory themes (I4C/CERT-In/CyberDost); example is synthetic",
+      "verification_status": "verified_advisory_behaviour",
+      "example_origin": "synthetic",
+      "last_updated": "2026-12-14",
+      "version": "1.0"
+    },
+    {
+      "id": "IN-INS-001",
+      "category": "insurance_scam",
+      "description": "Fake policy lapse or maturity payout requiring an upfront 'processing' charge.",
+      "examples": [
+        {
+          "language": "en",
+          "text": "Your policy has lapsed. Pay a processing fee of Rs 950 immediately to release the maturity amount, and confirm your password.",
+          "example_origin": "synthetic"
+        },
+        {
+          "language": "hi",
+          "text": "आपकी पॉलिसी लैप्स हो गई है। मैच्योरिटी राशि के लिए तुरंत ₹950 प्रोसेसिंग फीस जमा करें और पासवर्ड बताएं।",
+          "example_origin": "synthetic"
+        },
+        {
+          "language": "mr",
+          "text": "तुमची पॉलिसी बंद झाली आहे. परिपक्व रकमेसाठी त्वरित ₹950 प्रोसेसिंग फी भरा व पासवर्ड सांगा.",
+          "example_origin": "synthetic"
+        }
+      ],
+      "language": [
+        "en",
+        "hi",
+        "mr"
+      ],
+      "indicators": [
+        "verification_claim",
+        "payment_redirect",
+        "credential_request",
+        "pressure_deadline"
+      ],
+      "behavioural_characteristics": "",
+      "detection_conditions": {
+        "min_indicators": 2,
+        "min_indicator_groups": 2,
+        "required_groups": [
+          "payment",
+          "credential"
+        ],
+        "never_fire_on_single_keyword": true
+      },
+      "risk_level": "critical",
+      "confidence": 0.92,
+      "source": "Curated from published Indian cybercrime advisory themes (I4C/CERT-In/CyberDost); example is synthetic",
+      "verification_status": "verified_advisory_behaviour",
+      "example_origin": "synthetic",
+      "last_updated": "2026-12-14",
+      "version": "1.0"
+    },
+    {
+      "id": "IN-EDU-001",
+      "category": "scholarship_fraud",
+      "description": "Fake scholarship selection with a 'registration fee' and document/OTP harvesting.",
+      "examples": [
+        {
+          "language": "en",
+          "text": "You are selected for a government scholarship of Rs 50,000. Pay the registration fee today and share your OTP to verify Aadhaar.",
+          "example_origin": "synthetic"
+        },
+        {
+          "language": "hi",
+          "text": "आपको ₹50,000 की सरकारी छात्रवृत्ति मिली है। आज ही पंजीकरण शुल्क जमा करें और आधार सत्यापन हेतु ओटीपी साझा करें।",
+          "example_origin": "synthetic"
+        },
+        {
+          "language": "mr",
+          "text": "तुम्हाला ₹50,000 ची सरकारी शिष्यवृत्ती मिळाली आहे. आजच नोंदणी शुल्क भरा व आधार पडताळणीसाठी ओटीपी शेअर करा.",
+          "example_origin": "synthetic"
+        }
+      ],
+      "language": [
+        "en",
+        "hi",
+        "mr"
+      ],
+      "indicators": [
+        "impersonation_authority",
+        "reward_bait",
+        "payment_redirect",
+        "credential_request"
+      ],
+      "behavioural_characteristics": "",
+      "detection_conditions": {
+        "min_indicators": 2,
+        "min_indicator_groups": 2,
+        "required_groups": [
+          "reward",
+          "payment"
+        ],
+        "never_fire_on_single_keyword": true
+      },
+      "risk_level": "high",
+      "confidence": 0.9,
+      "source": "Curated from published Indian cybercrime advisory themes (I4C/CERT-In/CyberDost); example is synthetic",
+      "verification_status": "verified_advisory_behaviour",
+      "example_origin": "synthetic",
+      "last_updated": "2026-12-14",
+      "version": "1.0"
+    },
+    {
+      "id": "IN-ECOM-001",
+      "category": "ecommerce_fraud",
+      "description": "Fake refund/cashback flow with a credential-collecting payment page.",
+      "examples": [
+        {
+          "language": "en",
+          "text": "Your refund is ready. Click here to verify, enter your upi pin and approve the money request.",
+          "example_origin": "synthetic"
+        },
+        {
+          "language": "hi",
+          "text": "आपका रिफंड तैयार है। यहाँ क्लिक करें, यूपीआई पिन दर्ज करें और मनी रिक्वेस्ट स्वीकार करें।",
+          "example_origin": "synthetic"
+        },
+        {
+          "language": "mr",
+          "text": "तुमचा रिफंड तयार आहे. येथे क्लिक करा, यूपीआय पिन टाका व मनी रिक्वेस्ट मंजूर करा.",
+          "example_origin": "synthetic"
+        }
+      ],
+      "language": [
+        "en",
+        "hi",
+        "mr"
+      ],
+      "indicators": [
+        "reward_bait",
+        "suspicious_link",
+        "credential_request",
+        "collect_request_qr"
+      ],
+      "behavioural_characteristics": "",
+      "detection_conditions": {
+        "min_indicators": 2,
+        "min_indicator_groups": 2,
+        "required_groups": [
+          "credential",
+          "payment"
+        ],
+        "never_fire_on_single_keyword": true
+      },
+      "risk_level": "critical",
+      "confidence": 0.93,
+      "source": "Curated from published Indian cybercrime advisory themes (I4C/CERT-In/CyberDost); example is synthetic",
+      "verification_status": "verified_advisory_behaviour",
+      "example_origin": "synthetic",
+      "last_updated": "2026-12-14",
+      "version": "1.0"
+    },
+    {
+      "id": "IN-AI-001",
+      "category": "deepfake_ai_impersonation",
+      "description": "AI-cloned voice/video of a family member or executive requesting a secret urgent transfer.",
+      "examples": [
+        {
+          "language": "en",
+          "text": "It's me, your manager, on a video call. Do not tell anyone, this is confidential. Transfer the amount immediately to close the deal.",
+          "example_origin": "synthetic"
+        },
+        {
+          "language": "hi",
+          "text": "वीडियो कॉल पर मैं ही हूँ, आपका मैनेजर। किसी को न बताएं, यह गोपनीय है। राशि तुरंत ट्रांसफर करें।",
+          "example_origin": "synthetic"
+        },
+        {
+          "language": "mr",
+          "text": "व्हिडिओ कॉलवर मीच आहे, तुमचा मॅनेजर. कोणालाही सांगू नका, हे गोपनीय आहे. रक्कम त्वरित ट्रान्सफर करा.",
+          "example_origin": "synthetic"
+        }
+      ],
+      "language": [
+        "en",
+        "hi",
+        "mr"
+      ],
+      "indicators": [
+        "identity_impersonation",
+        "secrecy_isolation",
+        "payment_redirect",
+        "pressure_deadline"
+      ],
+      "behavioural_characteristics": "Behavioural only. This system does NOT perform audio/video deepfake analysis; it can only flag the request pattern in text.",
+      "detection_conditions": {
+        "min_indicators": 2,
+        "min_indicator_groups": 2,
+        "required_groups": [
+          "impersonation",
+          "payment"
+        ],
+        "never_fire_on_single_keyword": true
+      },
+      "risk_level": "critical",
+      "confidence": 0.9,
+      "source": "Curated from published Indian cybercrime advisory themes (I4C/CERT-In/CyberDost); example is synthetic",
+      "verification_status": "verified_advisory_behaviour",
+      "example_origin": "synthetic",
+      "last_updated": "2026-12-14",
+      "version": "1.0"
+    }
+  ],
+  "usage_note": "A pattern fires only when detection_conditions are satisfied. Synthetic examples are NOT real incidents."
+}

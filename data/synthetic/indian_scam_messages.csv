@@ -1,0 +1,173 @@
+text,label,language,category,pattern_id,origin
+Your SBI account will be blocked today. Verify immediately at http://sbi-verify.example/update and share the OTP sent to you.,scam,en,banking_fraud,IN-BANK-001,synthetic
+आपका एसबीआई खाता आज बंद हो जाएगा। तुरंत http://sbi-verify.example/update पर जाकर ओटीपी साझा करें।,scam,hi,banking_fraud,IN-BANK-001,synthetic
+तुमचे एसबीआय खाते आज बंद होईल. त्वरित http://sbi-verify.example/update वर जाऊन ओटीपी शेअर करा.,scam,mr,banking_fraud,IN-BANK-001,synthetic
+Your SBI account will be blocked today. Verify immediately at http://sbi-verify.example/update and share the OTP sent to you. Please respond quickly.,scam,en,banking_fraud,IN-BANK-001,synthetic
+आपका एसबीआई खाता आज बंद हो जाएगा। तुरंत http://sbi-verify.example/update पर जाकर ओटीपी साझा करें। Please respond quickly.,scam,hi,banking_fraud,IN-BANK-001,synthetic
+तुमचे एसबीआय खाते आज बंद होईल. त्वरित http://sbi-verify.example/update वर जाऊन ओटीपी शेअर करा. Please respond quickly.,scam,mr,banking_fraud,IN-BANK-001,synthetic
+"You have received Rs 5,000 cashback. Approve the collect request and enter your UPI PIN to receive it.",scam,en,upi_fraud,IN-UPI-001,synthetic
+"आपको ₹5,000 कैशबैक मिला है। कलेक्ट रिक्वेस्ट स्वीकार करें और यूपीआई पिन दर्ज करें।",scam,hi,upi_fraud,IN-UPI-001,synthetic
+"तुम्हाला ₹5,000 कॅशबॅक मिळाला आहे. कलेक्ट रिक्वेस्ट मंजूर करा आणि यूपीआय पिन टाका.",scam,mr,upi_fraud,IN-UPI-001,synthetic
+"You have received Rs 5,000 cashback. Approve the collect request and enter your UPI PIN to receive it. Please respond quickly.",scam,en,upi_fraud,IN-UPI-001,synthetic
+"आपको ₹5,000 कैशबैक मिला है। कलेक्ट रिक्वेस्ट स्वीकार करें और यूपीआई पिन दर्ज करें। Please respond quickly.",scam,hi,upi_fraud,IN-UPI-001,synthetic
+"तुम्हाला ₹5,000 कॅशबॅक मिळाला आहे. कलेक्ट रिक्वेस्ट मंजूर करा आणि यूपीआय पिन टाका. Please respond quickly.",scam,mr,upi_fraud,IN-UPI-001,synthetic
+To get your refund scan this QR code and approve the money request within 2 hours.,scam,en,qr_code_fraud,IN-QR-001,synthetic
+रिफंड पाने के लिए इस क्यूआर कोड को स्कैन करें और 2 घंटे में मनी रिक्वेस्ट स्वीकार करें।,scam,hi,qr_code_fraud,IN-QR-001,synthetic
+रिफंड मिळवण्यासाठी हा क्यूआर कोड स्कॅन करा व 2 तासांत मनी रिक्वेस्ट मंजूर करा.,scam,mr,qr_code_fraud,IN-QR-001,synthetic
+To get your refund scan this QR code and approve the money request within 2 hours. Please respond quickly.,scam,en,qr_code_fraud,IN-QR-001,synthetic
+रिफंड पाने के लिए इस क्यूआर कोड को स्कैन करें और 2 घंटे में मनी रिक्वेस्ट स्वीकार करें। Please respond quickly.,scam,hi,qr_code_fraud,IN-QR-001,synthetic
+रिफंड मिळवण्यासाठी हा क्यूआर कोड स्कॅन करा व 2 तासांत मनी रिक्वेस्ट मंजूर करा. Please respond quickly.,scam,mr,qr_code_fraud,IN-QR-001,synthetic
+"Hi, this is my new number. I am in an emergency, send money urgently to this UPI id and do not tell anyone.",scam,en,whatsapp_fraud,IN-WA-001,synthetic
+"नमस्ते, मेरा नया नंबर है। मैं इमरजेंसी में हूँ, इस यूपीआई आईडी पर तुरंत पैसे भेजें और किसी को न बताएं।",scam,hi,whatsapp_fraud,IN-WA-001,synthetic
+"नमस्कार, माझा नवीन नंबर आहे. मी अडचणीत आहे, या यूपीआय आयडीवर तातडीने पैसे पाठव आणि कोणालाही सांगू नकोस.",scam,mr,whatsapp_fraud,IN-WA-001,synthetic
+"Hi, this is my new number. I am in an emergency, send money urgently to this UPI id and do not tell anyone. Please respond quickly.",scam,en,whatsapp_fraud,IN-WA-001,synthetic
+"नमस्ते, मेरा नया नंबर है। मैं इमरजेंसी में हूँ, इस यूपीआई आईडी पर तुरंत पैसे भेजें और किसी को न बताएं। Please respond quickly.",scam,hi,whatsapp_fraud,IN-WA-001,synthetic
+"नमस्कार, माझा नवीन नंबर आहे. मी अडचणीत आहे, या यूपीआय आयडीवर तातडीने पैसे पाठव आणि कोणालाही सांगू नकोस. Please respond quickly.",scam,mr,whatsapp_fraud,IN-WA-001,synthetic
+Last warning: complete KYC update within 24 hours or your account will be blocked. Click here to verify: bit.ly/kyc-upd,scam,en,sms_phishing,IN-SMS-001,synthetic
+अंतिम सूचना: 24 तासांत केवाईसी अपडेट करें वरना खाता बंद हो जाएगा। लिंक खोलें: bit.ly/kyc-upd,scam,hi,sms_phishing,IN-SMS-001,synthetic
+अंतिम सूचना: 24 तासांत केवायसी अपडेट करा नाहीतर खाते बंद होईल. लिंक उघडा: bit.ly/kyc-upd,scam,mr,sms_phishing,IN-SMS-001,synthetic
+Last warning: complete KYC update within 24 hours or your account will be blocked. Click here to verify: bit.ly/kyc-upd Please respond quickly.,scam,en,sms_phishing,IN-SMS-001,synthetic
+अंतिम सूचना: 24 तासांत केवाईसी अपडेट करें वरना खाता बंद हो जाएगा। लिंक खोलें: bit.ly/kyc-upd Please respond quickly.,scam,hi,sms_phishing,IN-SMS-001,synthetic
+अंतिम सूचना: 24 तासांत केवायसी अपडेट करा नाहीतर खाते बंद होईल. लिंक उघडा: bit.ly/kyc-upd Please respond quickly.,scam,mr,sms_phishing,IN-SMS-001,synthetic
+"Dear customer, re-KYC is pending. Open this link, verify your card number and share the OTP within 2 hours.",scam,en,fake_kyc,IN-KYC-001,synthetic
+"प्रिय ग्राहक, री-केवाईसी लंबित है। इस लिंक पर जाएं, कार्ड नंबर और ओटीपी साझा करें।",scam,hi,fake_kyc,IN-KYC-001,synthetic
+"प्रिय ग्राहक, री-केवायसी प्रलंबित आहे. या लिंकवर जा, कार्ड क्रमांक व ओटीपी शेअर करा.",scam,mr,fake_kyc,IN-KYC-001,synthetic
+"Dear customer, re-KYC is pending. Open this link, verify your card number and share the OTP within 2 hours. Please respond quickly.",scam,en,fake_kyc,IN-KYC-001,synthetic
+"प्रिय ग्राहक, री-केवाईसी लंबित है। इस लिंक पर जाएं, कार्ड नंबर और ओटीपी साझा करें। Please respond quickly.",scam,hi,fake_kyc,IN-KYC-001,synthetic
+"प्रिय ग्राहक, री-केवायसी प्रलंबित आहे. या लिंकवर जा, कार्ड क्रमांक व ओटीपी शेअर करा. Please respond quickly.",scam,mr,fake_kyc,IN-KYC-001,synthetic
+"This is CBI. A case is registered against you for money laundering. Stay on the video call, do not tell anyone, and transfer the security deposit to clear your name.",scam,en,digital_arrest,IN-DA-001,synthetic
+"यह सीबीआई है, आपके खिलाफ मनी लॉन्ड्रिंग का मामला दर्ज है। वीडियो कॉल पर बने रहें, किसी को न बताएं और नाम साफ करने के लिए सिक्योरिटी डिपॉजिट जमा करें।",scam,hi,digital_arrest,IN-DA-001,synthetic
+"ही सीबीआय आहे, तुमच्याविरुद्ध मनी लॉन्ड्रिंगचा गुन्हा दाखल आहे. व्हिडिओ कॉलवर रहा, कोणालाही सांगू नका व नाव साफ करण्यासाठी सिक्युरिटी डिपॉझिट भरा.",scam,mr,digital_arrest,IN-DA-001,synthetic
+"This is CBI. A case is registered against you for money laundering. Stay on the video call, do not tell anyone, and transfer the security deposit to clear your name. Please respond quickly.",scam,en,digital_arrest,IN-DA-001,synthetic
+"यह सीबीआई है, आपके खिलाफ मनी लॉन्ड्रिंग का मामला दर्ज है। वीडियो कॉल पर बने रहें, किसी को न बताएं और नाम साफ करने के लिए सिक्योरिटी डिपॉजिट जमा करें। Please respond quickly.",scam,hi,digital_arrest,IN-DA-001,synthetic
+"ही सीबीआय आहे, तुमच्याविरुद्ध मनी लॉन्ड्रिंगचा गुन्हा दाखल आहे. व्हिडिओ कॉलवर रहा, कोणालाही सांगू नका व नाव साफ करण्यासाठी सिक्युरिटी डिपॉझिट भरा. Please respond quickly.",scam,mr,digital_arrest,IN-DA-001,synthetic
+"You are selected for a work from home job. Earn 5000 daily. Pay a refundable activation fee of Rs 1,499 and whatsapp us at 9xxxxxxxxx.",scam,en,fake_job_offer,IN-JOB-001,synthetic
+"आपको वर्क फ्रॉम होम जॉब मिली है। रोज़ 5000 कमाएं। ₹1,499 रिफंडेबल एक्टिवेशन शुल्क जमा करें और व्हाट्सएप करें।",scam,hi,fake_job_offer,IN-JOB-001,synthetic
+"तुम्हाला वर्क फ्रॉम होम जॉब मिळाली आहे. रोज 5000 कमवा. ₹1,499 परतावा शुल्क भरा व व्हॉट्सअ‍ॅप करा.",scam,mr,fake_job_offer,IN-JOB-001,synthetic
+"You are selected for a work from home job. Earn 5000 daily. Pay a refundable activation fee of Rs 1,499 and whatsapp us at 9xxxxxxxxx. Please respond quickly.",scam,en,fake_job_offer,IN-JOB-001,synthetic
+"आपको वर्क फ्रॉम होम जॉब मिली है। रोज़ 5000 कमाएं। ₹1,499 रिफंडेबल एक्टिवेशन शुल्क जमा करें और व्हाट्सएप करें। Please respond quickly.",scam,hi,fake_job_offer,IN-JOB-001,synthetic
+"तुम्हाला वर्क फ्रॉम होम जॉब मिळाली आहे. रोज 5000 कमवा. ₹1,499 परतावा शुल्क भरा व व्हॉट्सअ‍ॅप करा. Please respond quickly.",scam,mr,fake_job_offer,IN-JOB-001,synthetic
+Join our SEBI-style trading group. Guaranteed returns of 12% daily. Transfer the amount to this account and install the apk file.,scam,en,investment_fraud,IN-INV-001,synthetic
+हमारे ट्रेडिंग ग्रुप से जुड़ें। रोज़ 12% गारंटीड रिटर्न। राशि ट्रांसफर करें और एपीके फाइल इंस्टॉल करें।,scam,hi,investment_fraud,IN-INV-001,synthetic
+आमच्या ट्रेडिंग ग्रुपमध्ये सामील व्हा. रोज 12% हमीदार परतावा. रक्कम ट्रान्सफर करा व एपीके फाइल इन्स्टॉल करा.,scam,mr,investment_fraud,IN-INV-001,synthetic
+Join our SEBI-style trading group. Guaranteed returns of 12% daily. Transfer the amount to this account and install the apk file. Please respond quickly.,scam,en,investment_fraud,IN-INV-001,synthetic
+हमारे ट्रेडिंग ग्रुप से जुड़ें। रोज़ 12% गारंटीड रिटर्न। राशि ट्रांसफर करें और एपीके फाइल इंस्टॉल करें। Please respond quickly.,scam,hi,investment_fraud,IN-INV-001,synthetic
+आमच्या ट्रेडिंग ग्रुपमध्ये सामील व्हा. रोज 12% हमीदार परतावा. रक्कम ट्रान्सफर करा व एपीके फाइल इन्स्टॉल करा. Please respond quickly.,scam,mr,investment_fraud,IN-INV-001,synthetic
+"Your instant loan of Rs 2,00,000 is approved. Pay a processing fee of Rs 2,999 today itself and share the OTP to disburse.",scam,en,loan_fraud,IN-LOAN-001,synthetic
+"आपका ₹2,00,000 का तुरंत लोन स्वीकृत है। आज ही ₹2,999 प्रोसेसिंग फीस जमा करें और ओटीपी साझा करें।",scam,hi,loan_fraud,IN-LOAN-001,synthetic
+"तुमचे ₹2,00,000 चे तातडीचे कर्ज मंजूर आहे. आजच ₹2,999 प्रोसेसिंग फी भरा व ओटीपी शेअर करा.",scam,mr,loan_fraud,IN-LOAN-001,synthetic
+"Your instant loan of Rs 2,00,000 is approved. Pay a processing fee of Rs 2,999 today itself and share the OTP to disburse. Please respond quickly.",scam,en,loan_fraud,IN-LOAN-001,synthetic
+"आपका ₹2,00,000 का तुरंत लोन स्वीकृत है। आज ही ₹2,999 प्रोसेसिंग फीस जमा करें और ओटीपी साझा करें। Please respond quickly.",scam,hi,loan_fraud,IN-LOAN-001,synthetic
+"तुमचे ₹2,00,000 चे तातडीचे कर्ज मंजूर आहे. आजच ₹2,999 प्रोसेसिंग फी भरा व ओटीपी शेअर करा. Please respond quickly.",scam,mr,loan_fraud,IN-LOAN-001,synthetic
+Your parcel is held by customs. Pay a fee of Rs 190 within 2 hours at http://parcel-redelivery.example/pay or it will be returned.,scam,en,courier_scam,IN-COURIER-001,synthetic
+आपका पार्सल कस्टम्स में रुका है। 2 घंटे में ₹190 शुल्क जमा करें: http://parcel-redelivery.example/pay,scam,hi,courier_scam,IN-COURIER-001,synthetic
+तुमचे पार्सल कस्टम्समध्ये अडकले आहे. 2 तासांत ₹190 शुल्क भरा: http://parcel-redelivery.example/pay,scam,mr,courier_scam,IN-COURIER-001,synthetic
+Your parcel is held by customs. Pay a fee of Rs 190 within 2 hours at http://parcel-redelivery.example/pay or it will be returned. Please respond quickly.,scam,en,courier_scam,IN-COURIER-001,synthetic
+आपका पार्सल कस्टम्स में रुका है। 2 घंटे में ₹190 शुल्क जमा करें: http://parcel-redelivery.example/pay Please respond quickly.,scam,hi,courier_scam,IN-COURIER-001,synthetic
+तुमचे पार्सल कस्टम्समध्ये अडकले आहे. 2 तासांत ₹190 शुल्क भरा: http://parcel-redelivery.example/pay Please respond quickly.,scam,mr,courier_scam,IN-COURIER-001,synthetic
+"Ministry of Home Affairs has approved your subsidy of Rs 25,000. Pay the verification fee and share your OTP to claim.",scam,en,government_impersonation,IN-GOV-001,synthetic
+"गृह मंत्रालय ने ₹25,000 की सब्सिडी स्वीकृत की है। सत्यापन शुल्क जमा करें और ओटीपी साझा करें।",scam,hi,government_impersonation,IN-GOV-001,synthetic
+"गृह मंत्रालयाने ₹25,000 चे अनुदान मंजूर केले आहे. पडताळणी शुल्क भरा व ओटीपी शेअर करा.",scam,mr,government_impersonation,IN-GOV-001,synthetic
+"Ministry of Home Affairs has approved your subsidy of Rs 25,000. Pay the verification fee and share your OTP to claim. Please respond quickly.",scam,en,government_impersonation,IN-GOV-001,synthetic
+"गृह मंत्रालय ने ₹25,000 की सब्सिडी स्वीकृत की है। सत्यापन शुल्क जमा करें और ओटीपी साझा करें। Please respond quickly.",scam,hi,government_impersonation,IN-GOV-001,synthetic
+"गृह मंत्रालयाने ₹25,000 चे अनुदान मंजूर केले आहे. पडताळणी शुल्क भरा व ओटीपी शेअर करा. Please respond quickly.",scam,mr,government_impersonation,IN-GOV-001,synthetic
+"Customer care here. To process your refund install this app, give access to your screen and confirm your card number.",scam,en,fake_customer_care,IN-CC-001,synthetic
+"ग्राहक सेवा से बात कर रहे हैं। रिफंड के लिए यह ऐप इंस्टॉल करें, स्क्रीन शेयर करें और कार्ड नंबर बताएं।",scam,hi,fake_customer_care,IN-CC-001,synthetic
+"ग्राहक सेवा बोलते आहे. रिफंडसाठी हे अ‍ॅप इन्स्टॉल करा, स्क्रीन शेअर करा व कार्ड क्रमांक सांगा.",scam,mr,fake_customer_care,IN-CC-001,synthetic
+"Customer care here. To process your refund install this app, give access to your screen and confirm your card number. Please respond quickly.",scam,en,fake_customer_care,IN-CC-001,synthetic
+"ग्राहक सेवा से बात कर रहे हैं। रिफंड के लिए यह ऐप इंस्टॉल करें, स्क्रीन शेयर करें और कार्ड नंबर बताएं। Please respond quickly.",scam,hi,fake_customer_care,IN-CC-001,synthetic
+"ग्राहक सेवा बोलते आहे. रिफंडसाठी हे अ‍ॅप इन्स्टॉल करा, स्क्रीन शेअर करा व कार्ड क्रमांक सांगा. Please respond quickly.",scam,mr,fake_customer_care,IN-CC-001,synthetic
+Official brand support page: you have won a free gift. Whatsapp us at 9xxxxxxxxx and pay the delivery fee.,scam,en,social_media_impersonation,IN-SOC-001,synthetic
+ऑफिशियल ब्रांड पेज: आपको मुफ्त उपहार मिला है। व्हाट्सएप करें और डिलीवरी शुल्क जमा करें।,scam,hi,social_media_impersonation,IN-SOC-001,synthetic
+अधिकृत ब्रँड पेज: तुम्हाला मोफत भेट मिळाली आहे. व्हॉट्सअ‍ॅप करा व डिलिव्हरी शुल्क भरा.,scam,mr,social_media_impersonation,IN-SOC-001,synthetic
+Official brand support page: you have won a free gift. Whatsapp us at 9xxxxxxxxx and pay the delivery fee. Please respond quickly.,scam,en,social_media_impersonation,IN-SOC-001,synthetic
+ऑफिशियल ब्रांड पेज: आपको मुफ्त उपहार मिला है। व्हाट्सएप करें और डिलीवरी शुल्क जमा करें। Please respond quickly.,scam,hi,social_media_impersonation,IN-SOC-001,synthetic
+अधिकृत ब्रँड पेज: तुम्हाला मोफत भेट मिळाली आहे. व्हॉट्सअ‍ॅप करा व डिलिव्हरी शुल्क भरा. Please respond quickly.,scam,mr,social_media_impersonation,IN-SOC-001,synthetic
+Your electricity bill is overdue. Connection will be cut within 2 hours. Call this number immediately and pay to avoid disconnection.,scam,en,electricity_bill_scam,IN-ELEC-001,synthetic
+आपका बिजली बिल बकाया है। 2 घंटे में कनेक्शन काट दिया जाएगा। इस नंबर पर कॉल करें और भुगतान करें।,scam,hi,electricity_bill_scam,IN-ELEC-001,synthetic
+तुमचे वीज बिल थकबाकी आहे. 2 तासांत कनेक्शन तोडले जाईल. या नंबरवर कॉल करा व पैसे भरा.,scam,mr,electricity_bill_scam,IN-ELEC-001,synthetic
+Your electricity bill is overdue. Connection will be cut within 2 hours. Call this number immediately and pay to avoid disconnection. Please respond quickly.,scam,en,electricity_bill_scam,IN-ELEC-001,synthetic
+आपका बिजली बिल बकाया है। 2 घंटे में कनेक्शन काट दिया जाएगा। इस नंबर पर कॉल करें और भुगतान करें। Please respond quickly.,scam,hi,electricity_bill_scam,IN-ELEC-001,synthetic
+तुमचे वीज बिल थकबाकी आहे. 2 तासांत कनेक्शन तोडले जाईल. या नंबरवर कॉल करा व पैसे भरा. Please respond quickly.,scam,mr,electricity_bill_scam,IN-ELEC-001,synthetic
+Your SIM will be blocked today. For e-SIM upgrade open this link and share the OTP sent to you.,scam,en,sim_card_scam,IN-SIM-001,synthetic
+आज आपकी सिम बंद हो जाएगी। ई-सिम अपग्रेड के लिए इस लिंक पर जाएं और ओटीपी साझा करें।,scam,hi,sim_card_scam,IN-SIM-001,synthetic
+आज तुमची सिम बंद होईल. ई-सिम अपग्रेडसाठी या लिंकवर जा व ओटीपी शेअर करा.,scam,mr,sim_card_scam,IN-SIM-001,synthetic
+Your SIM will be blocked today. For e-SIM upgrade open this link and share the OTP sent to you. Please respond quickly.,scam,en,sim_card_scam,IN-SIM-001,synthetic
+आज आपकी सिम बंद हो जाएगी। ई-सिम अपग्रेड के लिए इस लिंक पर जाएं और ओटीपी साझा करें। Please respond quickly.,scam,hi,sim_card_scam,IN-SIM-001,synthetic
+आज तुमची सिम बंद होईल. ई-सिम अपग्रेडसाठी या लिंकवर जा व ओटीपी शेअर करा. Please respond quickly.,scam,mr,sim_card_scam,IN-SIM-001,synthetic
+"Your policy has lapsed. Pay a processing fee of Rs 950 immediately to release the maturity amount, and confirm your password.",scam,en,insurance_scam,IN-INS-001,synthetic
+आपकी पॉलिसी लैप्स हो गई है। मैच्योरिटी राशि के लिए तुरंत ₹950 प्रोसेसिंग फीस जमा करें और पासवर्ड बताएं।,scam,hi,insurance_scam,IN-INS-001,synthetic
+तुमची पॉलिसी बंद झाली आहे. परिपक्व रकमेसाठी त्वरित ₹950 प्रोसेसिंग फी भरा व पासवर्ड सांगा.,scam,mr,insurance_scam,IN-INS-001,synthetic
+"Your policy has lapsed. Pay a processing fee of Rs 950 immediately to release the maturity amount, and confirm your password. Please respond quickly.",scam,en,insurance_scam,IN-INS-001,synthetic
+आपकी पॉलिसी लैप्स हो गई है। मैच्योरिटी राशि के लिए तुरंत ₹950 प्रोसेसिंग फीस जमा करें और पासवर्ड बताएं। Please respond quickly.,scam,hi,insurance_scam,IN-INS-001,synthetic
+तुमची पॉलिसी बंद झाली आहे. परिपक्व रकमेसाठी त्वरित ₹950 प्रोसेसिंग फी भरा व पासवर्ड सांगा. Please respond quickly.,scam,mr,insurance_scam,IN-INS-001,synthetic
+"You are selected for a government scholarship of Rs 50,000. Pay the registration fee today and share your OTP to verify Aadhaar.",scam,en,scholarship_fraud,IN-EDU-001,synthetic
+"आपको ₹50,000 की सरकारी छात्रवृत्ति मिली है। आज ही पंजीकरण शुल्क जमा करें और आधार सत्यापन हेतु ओटीपी साझा करें।",scam,hi,scholarship_fraud,IN-EDU-001,synthetic
+"तुम्हाला ₹50,000 ची सरकारी शिष्यवृत्ती मिळाली आहे. आजच नोंदणी शुल्क भरा व आधार पडताळणीसाठी ओटीपी शेअर करा.",scam,mr,scholarship_fraud,IN-EDU-001,synthetic
+"You are selected for a government scholarship of Rs 50,000. Pay the registration fee today and share your OTP to verify Aadhaar. Please respond quickly.",scam,en,scholarship_fraud,IN-EDU-001,synthetic
+"आपको ₹50,000 की सरकारी छात्रवृत्ति मिली है। आज ही पंजीकरण शुल्क जमा करें और आधार सत्यापन हेतु ओटीपी साझा करें। Please respond quickly.",scam,hi,scholarship_fraud,IN-EDU-001,synthetic
+"तुम्हाला ₹50,000 ची सरकारी शिष्यवृत्ती मिळाली आहे. आजच नोंदणी शुल्क भरा व आधार पडताळणीसाठी ओटीपी शेअर करा. Please respond quickly.",scam,mr,scholarship_fraud,IN-EDU-001,synthetic
+"Your refund is ready. Click here to verify, enter your upi pin and approve the money request.",scam,en,ecommerce_fraud,IN-ECOM-001,synthetic
+"आपका रिफंड तैयार है। यहाँ क्लिक करें, यूपीआई पिन दर्ज करें और मनी रिक्वेस्ट स्वीकार करें।",scam,hi,ecommerce_fraud,IN-ECOM-001,synthetic
+"तुमचा रिफंड तयार आहे. येथे क्लिक करा, यूपीआय पिन टाका व मनी रिक्वेस्ट मंजूर करा.",scam,mr,ecommerce_fraud,IN-ECOM-001,synthetic
+"Your refund is ready. Click here to verify, enter your upi pin and approve the money request. Please respond quickly.",scam,en,ecommerce_fraud,IN-ECOM-001,synthetic
+"आपका रिफंड तैयार है। यहाँ क्लिक करें, यूपीआई पिन दर्ज करें और मनी रिक्वेस्ट स्वीकार करें। Please respond quickly.",scam,hi,ecommerce_fraud,IN-ECOM-001,synthetic
+"तुमचा रिफंड तयार आहे. येथे क्लिक करा, यूपीआय पिन टाका व मनी रिक्वेस्ट मंजूर करा. Please respond quickly.",scam,mr,ecommerce_fraud,IN-ECOM-001,synthetic
+"It's me, your manager, on a video call. Do not tell anyone, this is confidential. Transfer the amount immediately to close the deal.",scam,en,deepfake_ai_impersonation,IN-AI-001,synthetic
+"वीडियो कॉल पर मैं ही हूँ, आपका मैनेजर। किसी को न बताएं, यह गोपनीय है। राशि तुरंत ट्रांसफर करें।",scam,hi,deepfake_ai_impersonation,IN-AI-001,synthetic
+"व्हिडिओ कॉलवर मीच आहे, तुमचा मॅनेजर. कोणालाही सांगू नका, हे गोपनीय आहे. रक्कम त्वरित ट्रान्सफर करा.",scam,mr,deepfake_ai_impersonation,IN-AI-001,synthetic
+"It's me, your manager, on a video call. Do not tell anyone, this is confidential. Transfer the amount immediately to close the deal. Please respond quickly.",scam,en,deepfake_ai_impersonation,IN-AI-001,synthetic
+"वीडियो कॉल पर मैं ही हूँ, आपका मैनेजर। किसी को न बताएं, यह गोपनीय है। राशि तुरंत ट्रांसफर करें। Please respond quickly.",scam,hi,deepfake_ai_impersonation,IN-AI-001,synthetic
+"व्हिडिओ कॉलवर मीच आहे, तुमचा मॅनेजर. कोणालाही सांगू नका, हे गोपनीय आहे. रक्कम त्वरित ट्रान्सफर करा. Please respond quickly.",scam,mr,deepfake_ai_impersonation,IN-AI-001,synthetic
+"Your HDFC Bank account was credited with Rs 12,450 on 14-Dec. Available balance Rs 38,210. Do not share your OTP with anyone.",safe,en,legitimate,,synthetic
+"Your HDFC Bank account was credited with Rs 12,450 on 14-Dec. Available balance Rs 38,210. Do not share your OTP with anyone. Thank you.",safe,en,legitimate,,synthetic
+"Your OTP for login is 482913. It is valid for 5 minutes. If you did not initiate this, call the number on the back of your card.",safe,en,legitimate,,synthetic
+"Your OTP for login is 482913. It is valid for 5 minutes. If you did not initiate this, call the number on the back of your card. Thank you.",safe,en,legitimate,,synthetic
+"Dear customer, your electricity bill of Rs 1,240 is due on 20 Dec. Pay through the official app or at any authorised centre.",safe,en,legitimate,,synthetic
+"Dear customer, your electricity bill of Rs 1,240 is due on 20 Dec. Pay through the official app or at any authorised centre. Thank you.",safe,en,legitimate,,synthetic
+Your order #A19384 has been shipped and will arrive on 17 Dec. Track it in the app.,safe,en,legitimate,,synthetic
+Your order #A19384 has been shipped and will arrive on 17 Dec. Track it in the app. Thank you.,safe,en,legitimate,,synthetic
+Reminder: your KYC documents are complete. No action is required from you.,safe,en,legitimate,,synthetic
+Reminder: your KYC documents are complete. No action is required from you. Thank you.,safe,en,legitimate,,synthetic
+Your monthly statement is ready. Log in to the official banking app to view it.,safe,en,legitimate,,synthetic
+Your monthly statement is ready. Log in to the official banking app to view it. Thank you.,safe,en,legitimate,,synthetic
+Thank you for contacting customer care. Your ticket 44821 has been closed.,safe,en,legitimate,,synthetic
+Thank you for contacting customer care. Your ticket 44821 has been closed. Thank you.,safe,en,legitimate,,synthetic
+Rs 350.00 debited from your account towards your mobile recharge. Reference TXN88312.,safe,en,legitimate,,synthetic
+Rs 350.00 debited from your account towards your mobile recharge. Reference TXN88312. Thank you.,safe,en,legitimate,,synthetic
+"आपके खाते में ₹12,450 जमा हुए। उपलब्ध शेष ₹38,210 है। अपना ओटीपी किसी के साथ साझा न करें।",safe,hi,legitimate,,synthetic
+"आपके खाते में ₹12,450 जमा हुए। उपलब्ध शेष ₹38,210 है। अपना ओटीपी किसी के साथ साझा न करें। Thank you.",safe,hi,legitimate,,synthetic
+"आपका बिजली बिल ₹1,240 है, अंतिम तिथि 20 दिसंबर। आधिकारिक ऐप से भुगतान करें।",safe,hi,legitimate,,synthetic
+"आपका बिजली बिल ₹1,240 है, अंतिम तिथि 20 दिसंबर। आधिकारिक ऐप से भुगतान करें। Thank you.",safe,hi,legitimate,,synthetic
+आपका ऑर्डर भेज दिया गया है और 17 दिसंबर को पहुंचेगा।,safe,hi,legitimate,,synthetic
+आपका ऑर्डर भेज दिया गया है और 17 दिसंबर को पहुंचेगा। Thank you.,safe,hi,legitimate,,synthetic
+"आपकी केवाईसी पूरी है, आपको कुछ करने की आवश्यकता नहीं है।",safe,hi,legitimate,,synthetic
+"आपकी केवाईसी पूरी है, आपको कुछ करने की आवश्यकता नहीं है। Thank you.",safe,hi,legitimate,,synthetic
+"तुमच्या खात्यात ₹12,450 जमा झाले. उपलब्ध शिल्लक ₹38,210 आहे. ओटीपी कोणालाही देऊ नका.",safe,mr,legitimate,,synthetic
+"तुमच्या खात्यात ₹12,450 जमा झाले. उपलब्ध शिल्लक ₹38,210 आहे. ओटीपी कोणालाही देऊ नका. Thank you.",safe,mr,legitimate,,synthetic
+"तुमचे वीज बिल ₹1,240 आहे, अंतिम तारीख 20 डिसेंबर. अधिकृत अ‍ॅपमधून भरा.",safe,mr,legitimate,,synthetic
+"तुमचे वीज बिल ₹1,240 आहे, अंतिम तारीख 20 डिसेंबर. अधिकृत अ‍ॅपमधून भरा. Thank you.",safe,mr,legitimate,,synthetic
+तुमची ऑर्डर पाठवली आहे व 17 डिसेंबरला पोहोचेल.,safe,mr,legitimate,,synthetic
+तुमची ऑर्डर पाठवली आहे व 17 डिसेंबरला पोहोचेल. Thank you.,safe,mr,legitimate,,synthetic
+"तुमची केवायसी पूर्ण आहे, कोणतीही कारवाई आवश्यक नाही.",safe,mr,legitimate,,synthetic
+"तुमची केवायसी पूर्ण आहे, कोणतीही कारवाई आवश्यक नाही. Thank you.",safe,mr,legitimate,,synthetic
+"Aapka bank account aaj suspend hoga. KYC verify karne ke liye bank-secure.example par login karo aur OTP enter karo.","scam","hi-en","banking_fraud","IN-HI-EN-BANK-001","synthetic"
+"Bank account block hone wala hai. Verification ke liye is secure link ko open karo aur OTP share karo: bank-update.example","scam","hi-en","banking_fraud","IN-HI-EN-BANK-001","synthetic"
+"KYC pending dikh raha hai, warna account freeze hoga. Abhi bank-verify.example par details confirm karo.","scam","hi-en","banking_fraud","IN-HI-EN-BANK-001","synthetic"
+"Aaj hi KYC update karo warna account band ho jayega. Link par login karke OTP submit karo.","scam","hi-en","banking_fraud","IN-HI-EN-BANK-001","synthetic"
+"Aapko UPI reward mila hai. Reward receive karne ke liye collect request approve karo aur PIN enter karo.","scam","hi-en","upi_fraud","IN-HI-EN-UPI-002","synthetic"
+"Cashback claim karna hai to UPI collect request accept karo. Payment PIN daalte hi reward credit hoga.","scam","hi-en","upi_fraud","IN-HI-EN-UPI-002","synthetic"
+"Refund release karne ke liye UPI PIN enter karo. Request pending hai, jaldi approve karo.","scam","hi-en","upi_fraud","IN-HI-EN-UPI-002","synthetic"
+"Aapke naam par bonus aaya hai. Paise lene ke liye collect request accept karke PIN daalo.","scam","hi-en","upi_fraud","IN-HI-EN-UPI-002","synthetic"
+"Courier parcel customs me hold hai. Delivery unlock karne ke liye small fee pay karo at parcel-clear.example.","scam","hi-en","delivery_scam","IN-HI-EN-DEL-003","synthetic"
+"Aapka package return ho jayega. Address confirm karne aur release fee dene ke liye link open karo.","scam","hi-en","delivery_scam","IN-HI-EN-DEL-003","synthetic"
+"Parcel deliver nahi ho payega jab tak customs charge pay nahi karte. Abhi payment complete karo.","scam","hi-en","delivery_scam","IN-HI-EN-DEL-003","synthetic"
+"Delivery failed. Re-schedule karne ke liye card details aur OTP is page par enter karo.","scam","hi-en","delivery_scam","IN-HI-EN-DEL-003","synthetic"
+"Work from home job confirmed. Registration ke liye refundable security deposit abhi transfer karo.","scam","hi-en","job_scam","IN-HI-EN-JOB-004","synthetic"
+"Daily 5000 kama sakte ho. Job activate karne ke liye training fee UPI par bhejo.","scam","hi-en","job_scam","IN-HI-EN-JOB-004","synthetic"
+"Interview ke bina job milegi. ID card aur offer letter ke liye processing charge pay karo.","scam","hi-en","job_scam","IN-HI-EN-JOB-004","synthetic"
+"Work start karne se pehle refundable joining amount bhejo, phir salary account activate hoga.","scam","hi-en","job_scam","IN-HI-EN-JOB-004","synthetic"
+"Customer support se bol raha hoon. Refund ke liye remote access app install karo aur screen share karo.","scam","hi-en","remote_access_scam","IN-HI-EN-REMOTE-005","synthetic"
+"Aapka payment reverse karna hai. AnyDesk install karke code mujhe bata do.","scam","hi-en","remote_access_scam","IN-HI-EN-REMOTE-005","synthetic"
+"Bank issue solve karne ke liye quick support app download karo aur accessibility permission allow karo.","scam","hi-en","remote_access_scam","IN-HI-EN-REMOTE-005","synthetic"
+"Refund process karne ke liye phone ka control dena padega. Remote support app ka code share karo.","scam","hi-en","remote_access_scam","IN-HI-EN-REMOTE-005","synthetic"
