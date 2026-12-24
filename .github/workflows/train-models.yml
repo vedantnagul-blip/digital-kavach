@@ -25,6 +25,9 @@ permissions:
 
 jobs:
   train:
+    # Phase 8 audit-gate changes must not silently retrain models on push.
+    # Training remains an explicit workflow_dispatch action (or Phase 6 push).
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/phase-6/')
     name: Collect, audit and train offline models
     runs-on: ubuntu-latest
     timeout-minutes: 90
