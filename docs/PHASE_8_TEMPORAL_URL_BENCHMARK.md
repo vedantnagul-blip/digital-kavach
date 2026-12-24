@@ -7,12 +7,12 @@ The CSV template at data/validation/url_temporal_validation_template.csv is inte
 - url: full absolute HTTP(S) URL, not only a root domain.
 - label: phishing or benign.
 - observed_at_utc: source observation/first-seen time in UTC, not the date a feed was downloaded.
-- source, source_snapshot_id, source_revision, source_record_id: immutable source provenance.
+- source, source_snapshot_id, source_snapshot_sha256, source_revision, source_record_id: immutable source provenance. The snapshot hash must be a 64-character hexadecimal SHA-256 and must remain identical for a given source + snapshot ID.
 - label_method: verified_threat_feed or independent_manual_verification for phishing; independent_manual_verification for benign.
 - reviewer_id and review_status: human reviewer and approved status.
 - split: train, validation or test.
 
-Benign URLs must be independently verified, not inferred from Tranco popularity, allowlists or the absence of a threat-feed hit. Preserve source snapshots and file hashes outside the test pipeline.
+Benign URLs must be independently verified, not inferred from Tranco popularity, allowlists or the absence of a threat-feed hit. Preserve immutable source snapshots and verify their SHA-256 hashes before review. The audit uses the bundled Public Suffix List and does not need network access.
 
 ## Time split
 
