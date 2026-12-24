@@ -87,6 +87,12 @@ streamlit run app.py
 
 Open the local URL printed by Streamlit (normally `http://localhost:8501`). The UI supports auto, message, URL and QR scans, evidence reports, and local model/database status. It disables prediction-log writes for UI scans. See [the Streamlit UI guide](docs/STREAMLIT_UI.md).
 
+## Algorithm and source-code audit
+
+The source-backed algorithm audit documents what is implemented, what is conditional on local artifacts, and what is not implemented. Start with the [beginner-friendly audit summary](docs/ALGORITHM_AUDIT_SUMMARY.md), then review the [per-file algorithm inventory](docs/ALGORITHM_INVENTORY.md), [verified detection pipeline](docs/DETECTION_PIPELINE.md), [knowledge-base usage](docs/KNOWLEDGE_BASE_USAGE.md), [ML model inventory](docs/ML_MODEL_INVENTORY.md), and [algorithm gaps and recommendations](docs/ALGORITHM_GAPS_AND_RECOMMENDATIONS.md).
+
+The audit baseline is `main` commit `e208071bdea3fdccc126dbd025a5c61b8f1d3115` (24 December 2026). It is a documentation/source-code audit, not a production certification. In particular, the tracked tree contains model metadata but no `.joblib` model binaries, and model inference on a clean clone is therefore conditional on locally provisioning the artifacts.
+
 ## Tests
 
 ```powershell
