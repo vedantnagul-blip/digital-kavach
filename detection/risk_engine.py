@@ -178,9 +178,16 @@ class RiskEngine:
         matched = [x.as_dict() for x in signals if x.weight != 0]
         sources = sorted({x.source for x in signals})
         expl = self._explain(verdict, signals, res, dims)
+        recommended_action = ACTIONS[verdict]
+        if verdict == "SAFE" and any(signal.weight > 0 for signal in signals):
+            recommended_action = (
+                "Weak indicators were observed, but they do not establish a scam. "
+                "This is not proof of fraud. Continue normal caution: never share "
+                "an OTP, PIN or password, and open banking links only from the official app."
+            )
         out = RiskResult(risk_score=score, verdict=verdict, matched_indicators=matched,
                          explanation=expl, evidence_sources=sources, confidence=conf,
-                         recommended_action=ACTIONS[verdict],
+                         recommended_action=recommended_action,
                          dimensions=dims,
                          sender_authenticity=res.details.get("sender_authenticity", "not_applicable"),
                          input_type=res.input_type,
