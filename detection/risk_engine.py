@@ -29,7 +29,8 @@ BARE_URL_RE = re.compile(
 )
 
 ACTIONS = {
-    "SAFE": "No high-confidence scam pattern was established. This is not proof that the message or link is safe; never share an OTP, PIN or password, and open banking links only from the official app.",
+    "UNVERIFIED": "No evidence either way. Do not enter credentials or OTP. Verify through the service's official app or contact number.",
+    "SAFE": "No high-confidence scam evidence was established. Continue normal caution: never share an OTP, PIN or password, and open banking links only from the official app.",
     "SUSPICIOUS": "Do not click, pay, install anything or share codes. Verify through the official app/website or the number on your card. If in doubt, call 1930 or visit cybercrime.gov.in.",
     "SCAM": "Do not respond, transfer money, scan the code or share any code. Block the sender and report to the 1930 helpline / cybercrime.gov.in. If money was sent, contact your bank immediately.",
 }
@@ -71,6 +72,8 @@ class RiskEngine:
         }
 
     def _combine(self, res: DetectionResult) -> RiskResult:
+        if any(signal.id == "ERROR_HANDLED" for signal in res.signals):
+            return self._error_result(res.input_type, res.value, RuntimeError("analysis error handled"))
         dims = self._dimensions(res)
         m, dom, ver = (dims["message_content_risk"], dims["domain_reputation_risk"],
                        dims["verified_threat_intelligence"])
@@ -82,6 +85,13 @@ class RiskEngine:
         else:
             score = 0.0
         score = max(score, ver)
+
+        # Strong, corroborated behavioural evidence can reach SCAM without a feed match.
+        critical = [s for s in res.signals if s.group == "message_behaviour"
+                    and s.id.startswith("pattern_") and s.confidence >= 0.9]
+        groups = set(res.details.get("indicator_groups", []))
+        if len(critical) >= 1 and len(groups) >= 3:
+            score = max(score, 78.0)
 
         # A high-risk request must not be labelled SAFE merely because its
         # individual ML/rule weights are conservative. Require BOTH a
@@ -119,14 +129,29 @@ class RiskEngine:
                 "suspicious_high_risk_request_with_corrobating_evidence"
             )
 
-        # Strong, corroborated behavioural evidence can reach SCAM without a feed match.
-        critical = [s for s in res.signals if s.group == "message_behaviour"
-                    and s.id.startswith("pattern_") and s.confidence >= 0.9]
-        groups = set(res.details.get("indicator_groups", []))
-        if len(critical) >= 1 and len(groups) >= 3:
-            score = max(score, 78.0)
+        # Domain heuristics are bounded evidence floors, not calibrated probabilities.
+        lure_tokens = res.details.get("domain_lure_tokens", res.details.get("lure_tokens", []))
+        fake_gov = bool(res.details.get("domain_fake_government_domain",
+                                        res.details.get("fake_government_domain", False)))
+        brand_impersonation = any(s.group == "brand_impersonation" and s.weight > 0
+                                  for s in res.signals)
+        random_label = any(s.id == "random_mixed_domain_label" for s in res.signals)
+        credential_surface = any(s.id in {"credential_token_in_host", "credential_token_in_path"}
+                                 for s in res.signals)
+        if fake_gov:
+            score = max(score, 80.0)
+        elif (len(lure_tokens) >= 2 or (brand_impersonation and lure_tokens)
+              or (random_label and credential_surface)):
+            score = max(score, 35.0)
+
         score = round(max(0.0, min(100.0, score)), 2)
         verdict = "SCAM" if score >= SCAM_MIN else "SUSPICIOUS" if score > SAFE_MAX else "SAFE"
+        positive_allowlist = bool(res.details.get("positive_allowlist")
+                                  or res.details.get("domain_positive_allowlist")
+                                  or any(s.id in {"brand_official_domain", "verified_domain"}
+                                         for s in res.signals))
+        if res.input_type in {"url", "domain"} and not positive_allowlist and verdict == "SAFE":
+            verdict = "UNVERIFIED"
 
         signals = res.signals
         n_verified = sum(1 for x in signals if x.group == "verified_threat_intelligence")
@@ -146,16 +171,23 @@ class RiskEngine:
             conf = 0.65
         elif independent == 1:
             conf = 0.5
-        if verdict == "SAFE":
+        if verdict in {"SAFE", "UNVERIFIED"}:
             conf = min(conf, 0.6)
         conf = round(min(0.95, max(0.2, conf)), 2)
 
         matched = [x.as_dict() for x in signals if x.weight != 0]
         sources = sorted({x.source for x in signals})
         expl = self._explain(verdict, signals, res, dims)
+        recommended_action = ACTIONS[verdict]
+        if verdict == "SAFE" and any(signal.weight > 0 for signal in signals):
+            recommended_action = (
+                "Weak indicators were observed, but they do not establish a scam. "
+                "This is not proof of fraud. Continue normal caution: never share "
+                "an OTP, PIN or password, and open banking links only from the official app."
+            )
         out = RiskResult(risk_score=score, verdict=verdict, matched_indicators=matched,
                          explanation=expl, evidence_sources=sources, confidence=conf,
-                         recommended_action=ACTIONS[verdict],
+                         recommended_action=recommended_action,
                          dimensions=dims,
                          sender_authenticity=res.details.get("sender_authenticity", "not_applicable"),
                          input_type=res.input_type,
@@ -198,20 +230,55 @@ class RiskEngine:
         if guards:
             parts.append("Genuine-service wording was also detected and reduced the score.")
         if res.details.get("decision_floor"):
-            parts.append("A high-risk request was corroborated by additional positive evidence, so it is treated as suspicious pending independent verification.")
+            parts.append(
+                "A high-risk request was corroborated by additional positive evidence "
+                "and is treated as suspicious pending independent verification."
+            )
         parts.append("A model score is only a signal, not proof of fraud. Verify through official channels.")
         return " ".join(parts)
 
     # ------------------------------------------------------------ public API
+    @staticmethod
+    def _error_result(input_type: str, value: Any, exc: Exception) -> RiskResult:
+        """Return an explicit unverified result without leaking exception details."""
+        return RiskResult(
+            risk_score=0.0,
+            verdict="UNVERIFIED",
+            matched_indicators=[{
+                "id": "ERROR_HANDLED", "group": "input_error", "severity": "info",
+                "description": f"Analysis could not complete ({type(exc).__name__}). No safety conclusion is available.",
+                "source": "Public API exception boundary", "confidence": 0.0, "weight": 0.0,
+            }],
+            explanation="Analysis failed safely. No evidence either way; do not enter credentials or OTP.",
+            evidence_sources=["Public API exception boundary"],
+            confidence=0.2,
+            recommended_action=ACTIONS["UNVERIFIED"],
+            dimensions={"message_content_risk": 0.0, "domain_reputation_risk": 0.0,
+                        "sender_authenticity_risk": 0.0, "verified_threat_intelligence": 0.0},
+            sender_authenticity="not_assessed", input_type=input_type, model_version="none",
+        )
+
     def scan_url(self, url: str) -> RiskResult:
-        return self._combine(self.url_detector.analyse(url))
+        try:
+            return self._combine(self.url_detector.analyse(url))
+        except Exception as exc:
+            log.warning("URL analysis failed safely (%s)", type(exc).__name__)
+            return self._error_result("url", url, exc)
 
     def scan_message(self, text: str, sender: str | None = None) -> RiskResult:
-        return self._combine(self.message_detector.analyse(text, sender=sender))
+        try:
+            return self._combine(self.message_detector.analyse(text, sender=sender))
+        except Exception as exc:
+            log.warning("Message analysis failed safely (%s)", type(exc).__name__)
+            return self._error_result("message", text, exc)
 
     def scan_domain(self, domain: str) -> RiskResult:
-        from detection.domain_detector import DomainDetector
-        return self._combine(DomainDetector(self.index).analyse(domain))
+        try:
+            from detection.domain_detector import DomainDetector
+            return self._combine(DomainDetector(self.index).analyse(domain))
+        except Exception as exc:
+            log.warning("Domain analysis failed safely (%s)", type(exc).__name__)
+            return self._error_result("domain", domain, exc)
 
     def scan_qr_payload(self, payload: str) -> RiskResult:
         """QR payload may be a URL, a UPI deep link, or plain text."""

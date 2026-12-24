@@ -19,9 +19,8 @@ def engine():
 @pytest.mark.parametrize("url", [
     "https://www.sbi.co.in/", "https://www.hdfcbank.com/",
     "https://www.icicibank.com/", "https://www.axisbank.com/",
-    "https://completely-unrelated.example/page",
 ])
-def test_official_and_unknown_domains_are_safe(engine, url):
+def test_official_domains_are_safe(engine, url):
     assert engine.scan_url(url).verdict == "SAFE"
 
 
@@ -37,12 +36,12 @@ def test_lookalike_domains_are_not_safe(engine, url):
 
 def test_brand_in_path_is_not_impersonation(engine):
     r = engine.scan_url("https://news.example/sbi-results")
-    assert r.verdict == "SAFE"
+    assert r.verdict == "UNVERIFIED"
     assert not any("brand" in i["id"] for i in r.matched_indicators)
 
 
 def test_http_alone_is_not_fraud(engine):
-    assert engine.scan_url("http://plain-http.example.net/info").verdict == "SAFE"
+    assert engine.scan_url("http://plain-http.example.net/info").verdict == "UNVERIFIED"
 
 
 def test_https_does_not_prove_safety():
@@ -72,7 +71,7 @@ def test_verified_phishing_feed_match_is_scam(engine):
 @pytest.mark.parametrize("value", ["", "not-a-url", "http:///missing-host", "   "])
 def test_malformed_and_empty_urls_do_not_crash(engine, value):
     r = engine.scan_url(value)
-    assert r.verdict == "SAFE"
+    assert r.verdict == "UNVERIFIED"
     assert 0 <= r.risk_score <= 100
 
 
