@@ -29,7 +29,8 @@ if str(ROOT) not in sys.path:
 from config.settings import DATA, DATA_REPORTS, MODELS, KB                    # noqa: E402
 from config.logging_config import get_logger                                   # noqa: E402
 from datasets.downloaders import utcnow                                         # noqa: E402
-from datasets.preprocessing import normalize_url, registered_domain            # noqa: E402
+from datasets.preprocessing import PREPROCESSING_VERSION, normalize_url, registered_domain  # noqa: E402
+from datasets.registry import SOURCES                                      # noqa: E402
 from features.text_features import build_char_pipeline, build_svm_pipeline, build_word_pipeline  # noqa: E402
 from features.url_features import ML_FEATURES, extract_url_features            # noqa: E402
 from models.evaluation.metrics import compute_metrics                          # noqa: E402
@@ -48,16 +49,47 @@ def _sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def _training_provenance(dataset_paths: list[Path], model_path: Path) -> dict:
-    """Record hashes and runtime versions needed to reproduce an artifact."""
+def _training_provenance(
+    dataset_paths: list[Path],
+    model_path: Path,
+    source_keys: list[str] | None = None,
+) -> dict:
+    """Record hashes, preprocessing version and declared source terms."""
+    source_manifest = []
+    for key in source_keys or []:
+        spec = SOURCES.get(key)
+        if spec is None:
+            raise ValueError(f"Unknown dataset source registry key: {key}")
+        source_manifest.append({
+            "source_key": key,
+            "name": spec.name,
+            "official_url": spec.official_url,
+            "licence": spec.licence,
+            "usage_restrictions": spec.usage_restrictions,
+            "verification_status": spec.verification_status,
+            "evidence_urls": list(spec.evidence_urls),
+        })
+    dataset_manifest = []
+    for path in dataset_paths:
+        if not path.is_file():
+            raise FileNotFoundError(f"Training dataset missing for provenance: {path}")
+        dataset_manifest.append({
+            "file_name": path.name,
+            "sha256": _sha256_file(path),
+            "size_bytes": path.stat().st_size,
+        })
     return {
+        "schema_version": 2,
         "random_seed": SEED,
         "code_commit": os.environ.get("GITHUB_SHA"),
+        "preprocessing_version": PREPROCESSING_VERSION,
         "python_version": sys.version.split()[0],
         "numpy_version": np.__version__,
         "pandas_version": pd.__version__,
         "scikit_learn_version": sklearn.__version__,
-        "dataset_sha256": {path.name: _sha256_file(path) for path in dataset_paths},
+        "dataset_sha256": {row["file_name"]: row["sha256"] for row in dataset_manifest},
+        "dataset_manifest": dataset_manifest,
+        "source_manifest": source_manifest,
         "model_sha256": _sha256_file(model_path),
     }
 
@@ -103,6 +135,8 @@ def _phishing_flag_rate(predictions: np.ndarray) -> float:
 
 def _select_url_candidate(results: list[dict]) -> dict:
     """Prefer strong validation F1 only when URL and Tranco-control FPR pass."""
+    if not results:
+        raise ValueError("Cannot select a URL model from an empty candidate list")
     eligible = [
         row for row in results
         if row["validation_false_positive_rate"] <= 0.05
@@ -124,12 +158,35 @@ def _select_url_candidate(results: list[dict]) -> dict:
 
 
 def _positive_scores(model, X: np.ndarray) -> np.ndarray:
-    """Return continuous positive-class scores for PR-AUC evaluation."""
+    """Return scores for internal positive label 1, independent of class order."""
     if hasattr(model, "predict_proba"):
         probabilities = np.asarray(model.predict_proba(X), dtype=float)
-        return probabilities[:, 1]
+        classes = getattr(model, "classes_", None)
+        if classes is None:
+            raise ValueError("Classifier does not expose classes_; cannot identify positive label 1")
+        labels = list(np.asarray(classes).tolist())
+        if 1 not in labels:
+            raise ValueError("Classifier does not expose internal positive class label 1")
+        positive_index = labels.index(1)
+        if (probabilities.ndim != 2 or probabilities.shape[0] != len(X)
+                or probabilities.shape[1] != len(labels) or positive_index >= probabilities.shape[1]):
+            raise ValueError("Classifier probability matrix does not match its class labels")
+        return probabilities[:, positive_index]
     if hasattr(model, "decision_function"):
-        return np.asarray(model.decision_function(X), dtype=float).reshape(-1)
+        margins = np.asarray(model.decision_function(X), dtype=float)
+        classes = list(getattr(model, "classes_", []))
+        if margins.ndim == 1:
+            if len(classes) != 2 or 1 not in classes:
+                raise ValueError("Binary decision model must expose classes_ containing label 1")
+            if classes.index(1) == 0:
+                margins = -margins
+        elif margins.ndim == 2:
+            if 1 not in classes:
+                raise ValueError("Decision model does not expose internal positive class label 1")
+            margins = margins[:, classes.index(1)]
+        else:
+            raise ValueError("Unsupported decision_function output shape")
+        return margins.reshape(-1)
     return np.asarray(model.predict(X), dtype=float).reshape(-1)
 
 
@@ -222,7 +279,7 @@ def train_url_models() -> dict:
     url_model_path = MODELS / "url_model.joblib"
     joblib.dump(model, url_model_path, compress=3)
     meta = {"name": "url_model",
-            "training_provenance": _training_provenance([PROC / "url_dataset.csv"], url_model_path), "version": f"url-{utcnow()[:10]}-group42", "algorithm": name,
+            "training_provenance": _training_provenance([PROC / "url_dataset.csv"], url_model_path, ["phiusiil", "tranco"]), "version": f"url-{utcnow()[:10]}-group42", "algorithm": name,
             "feature_set": ML_FEATURES, "n_features": len(ML_FEATURES),
             "training_rows": int(len(fit_indices)), "validation_rows": int(len(va)),
             "test_rows": int(len(te)),
@@ -250,15 +307,22 @@ def train_url_models() -> dict:
     external = {"note": "External evaluation, NOT used for training or model selection."}
     pt = pd.read_csv(PROC / "phishtank_verified.csv", encoding="utf-8", dtype=str)
     pt = pt.sort_values("submission_time")
-    recent = pt.tail(max(1, int(len(pt) * 0.2)))
-    sample = recent.sample(min(4000, len(recent)), random_state=SEED)
-    Xp = np.asarray([[extract_url_features(u)[k] for k in ML_FEATURES]
-                     for u in sample["url"].tolist()], dtype=np.float32)
-    pred_p = model.predict(Xp)
+    recent = pt.tail(max(1, int(len(pt) * 0.2))) if len(pt) else pt
+    sample = recent.sample(min(4000, len(recent)), random_state=SEED) if len(recent) else recent
     external["recent_phishtank_sample"] = int(len(sample))
-    external["recent_phishtank_phishing_recall_estimate"] = round(_phishing_flag_rate(pred_p), 4)
-    external["recent_phishtank_from"] = str(sample["submission_time"].min())
-    external["recent_phishtank_to"] = str(sample["submission_time"].max())
+    if len(sample):
+        Xp = np.asarray([[extract_url_features(u)[k] for k in ML_FEATURES]
+                         for u in sample["url"].tolist()], dtype=np.float32)
+        pred_p = model.predict(Xp)
+        external["recent_phishtank_phishing_recall_estimate"] = round(_phishing_flag_rate(pred_p), 4)
+        external["recent_phishtank_from"] = str(sample["submission_time"].min())
+        external["recent_phishtank_to"] = str(sample["submission_time"].max())
+        external["recent_phishtank_status"] = "diagnostic_available"
+    else:
+        external["recent_phishtank_phishing_recall_estimate"] = None
+        external["recent_phishtank_from"] = None
+        external["recent_phishtank_to"] = None
+        external["recent_phishtank_status"] = "unavailable_empty_feed"
     external["recent_phishtank_label_note"] = "Verified PhishTank rows are phishing positives; flag rate is a recall-like diagnostic, not a full benchmark."
     legit = tranco.sample(min(4000, len(tranco)), random_state=SEED)["domain"].tolist()
     Xl = np.asarray([[extract_url_features("https://" + d + "/")[k] for k in ML_FEATURES]
@@ -481,7 +545,7 @@ def train_message_models() -> dict:
     meta = {"name": "message_model", "version": f"msg-{utcnow()[:10]}-group42", "algorithm": name,
             "training_provenance": _training_provenance(
                 [PROC / "sms_messages.csv", PROC / "indian_messages.csv", PROC / "holdout_eval.csv"],
-                message_model_path),
+                message_model_path, ["sms_spam_collection", "curated_indian_messages"]),
             "training_rows": int(len(fit_indices)), "validation_rows": int(len(va)),
             "test_rows": int(len(te)), "holdout_rows": int(len(Xh)),
             "holdout_rows_removed_overlap": holdout_overlap_removed,
@@ -573,7 +637,7 @@ def train_brand_model() -> dict:
     joblib.dump(model, brand_model_path, compress=3)
     meta = {"name": "brand_model",
             "training_provenance": _training_provenance(
-                [KB / "brand_domains.json", PROC / "tranco_domains.csv"], brand_model_path), "version": f"brand-{utcnow()[:10]}-group42",
+                [KB / "brand_domains.json", PROC / "tranco_domains.csv"], brand_model_path, ["tranco"]), "version": f"brand-{utcnow()[:10]}-group42",
             "algorithm": "char_wb TF-IDF + LogisticRegression",
             "training_rows": int(len(train_idx)), "test_rows": int(len(test_idx)),
             "split": "GroupShuffleSplit by brand family; generated variants of one brand never cross partitions",

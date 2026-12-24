@@ -5,6 +5,9 @@ from models.prediction import predict_proba, predict_proba_features
 
 
 class ExtremeMarginEstimator:
+    # sklearn binary margins are oriented toward classes_[1].
+    classes_ = [0, 1]
+
     def decision_function(self, values):
         return [-1000.0, 0.0, 1000.0]
 

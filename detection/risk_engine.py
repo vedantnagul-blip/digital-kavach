@@ -23,6 +23,22 @@ log = get_logger("detection.risk_engine")
 
 SAFE_MAX = 29.9
 SCAM_MIN = 70.0
+
+# Bound untrusted inputs before regex, parsing, network lookups, or model inference.
+MAX_MESSAGE_CHARS = 50_000
+MAX_URL_CHARS = 8_192
+MAX_QR_CHARS = 50_000
+
+
+def _validate_scan_input(value: str | None, *, field: str, max_chars: int) -> str:
+    """Validate and bound public scan input without silently coercing objects."""
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        raise TypeError(f"{field} must be a string")
+    if len(value) > max_chars:
+        raise ValueError(f"{field} exceeds the {max_chars}-character scan limit")
+    return value
 BARE_URL_RE = re.compile(
     r"(?i)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}"
     r"(?::\d{1,5})?(?:[/?#][^\s]*)?$"
@@ -259,15 +275,17 @@ class RiskEngine:
         )
 
     def scan_url(self, url: str) -> RiskResult:
+        checked = _validate_scan_input(url, field="URL", max_chars=MAX_URL_CHARS)
         try:
-            return self._combine(self.url_detector.analyse(url))
+            return self._combine(self.url_detector.analyse(checked))
         except Exception as exc:
             log.warning("URL analysis failed safely (%s)", type(exc).__name__)
             return self._error_result("url", url, exc)
 
     def scan_message(self, text: str, sender: str | None = None) -> RiskResult:
+        checked = _validate_scan_input(text, field="Message", max_chars=MAX_MESSAGE_CHARS)
         try:
-            return self._combine(self.message_detector.analyse(text, sender=sender))
+            return self._combine(self.message_detector.analyse(checked, sender=sender))
         except Exception as exc:
             log.warning("Message analysis failed safely (%s)", type(exc).__name__)
             return self._error_result("message", text, exc)
@@ -282,7 +300,7 @@ class RiskEngine:
 
     def scan_qr_payload(self, payload: str) -> RiskResult:
         """QR payload may be a URL, a UPI deep link, or plain text."""
-        p = (payload or "").strip()
+        p = _validate_scan_input(payload, field="QR payload", max_chars=MAX_QR_CHARS).strip()
         lower = p.lower()
         if lower.startswith("upi://"):
             return self._combine(analyse_upi_uri(p))
@@ -292,7 +310,7 @@ class RiskEngine:
         return self.scan_message(p)
 
     def scan(self, value: str, input_type: str = "auto", sender: str | None = None) -> RiskResult:
-        v = (value or "").strip()
+        v = _validate_scan_input(value, field="Scan input", max_chars=MAX_QR_CHARS).strip()
         if input_type == "url":
             return self.scan_url(v)
         if input_type == "message":

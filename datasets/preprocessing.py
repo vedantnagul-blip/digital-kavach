@@ -7,6 +7,8 @@ from urllib.parse import urlsplit, urlunsplit
 
 import tldextract
 
+PREPROCESSING_VERSION = "1.0.0"
+
 # Bundled public-suffix snapshot: no network lookups, works offline.
 _EXTRACT = tldextract.TLDExtract(suffix_list_urls=())
 _WS = re.compile(r"\s+")

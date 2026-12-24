@@ -99,10 +99,29 @@ The message test split contains 1,079 rows. The 22-row synthetic holdout F1 was 
 The staged SQLite database update succeeded with 40,662 phishing URLs, 40,660 threat indicators, 20 scam patterns, 232 synthetic message records, 5,000 dataset records and 3 model-version records. No malware URL rows were ingested in this run.
 
 ## Project documentation
-See [System documentation](docs/SYSTEM_DOCUMENTATION.md) for architecture, limitations, safe operating assumptions and the production-readiness roadmap.
+- [System documentation](docs/SYSTEM_DOCUMENTATION.md) — architecture, limitations, safe operating assumptions and production-readiness roadmap.
+- [Phase 8 model improvement and evaluation](docs/PHASE_8_MODEL_IMPROVEMENT.md) — label semantics, grouped evaluation, positive-class handling, provenance and remaining data gates.
 
 ## Emergency reporting in India
 If money has been lost to cyber fraud, contact your bank immediately and call **1930**. You can also report at [https://cybercrime.gov.in](https://cybercrime.gov.in).
+
+## Prediction-log retention
+
+Prediction logs contain verdicts, scores, evidence summaries and model versions, not raw submitted messages or URLs. They are stored locally in SQLite. Retention is **operator-controlled** and no rows are deleted automatically.
+
+Preview records older than 90 days:
+
+```powershell
+python scripts/prune_prediction_logs.py --older-than-days 90
+```
+
+Delete the previewed expired records only after reviewing the count:
+
+```powershell
+python scripts/prune_prediction_logs.py --older-than-days 90 --apply
+```
+
+Choose a retention period that meets your legal, operational and incident-response requirements. Back up the database before destructive maintenance.
 
 ## Security and responsible use
 - Never use Digital Kavach as the sole basis for financial or law-enforcement decisions.
@@ -110,3 +129,14 @@ If money has been lost to cyber fraud, contact your bank immediately and call **
 - Do not open suspicious links to test them.
 - Keep local datasets, databases and model artifacts backed up and access-controlled.
 - Do not commit secrets, personal messages or private datasets to Git.
+
+
+## Operational health check (Phase 7)
+
+Run a read-only check of the local SQLite database and model-artifact metadata:
+
+```powershell
+python scripts/healthcheck.py
+```
+
+The command checks database integrity and required tables, and reports whether each local model artifact has metadata. It does not load joblib files and does not collect or print submitted messages, URLs, sender details or prediction evidence. A warning means model metadata needs review; a failed database check exits with a non-zero status. This is a local health check, not a hosted monitoring or alerting service.
