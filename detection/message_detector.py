@@ -172,17 +172,17 @@ class MessageDetector:
         # high-risk verification request even when the generic indicator
         # vocabulary does not classify it as a credential/payment request.
         bank_impersonation = re.search(
-            r"\\b(?:hdfc|sbi|icici|axis bank|kotak|bank of baroda|punjab national bank)\\b",
+            r"\b(?:hdfc|sbi|icici|axis bank|kotak|bank of baroda|punjab national bank)\b",
             low_raw,
         )
         account_pressure = re.search(
-            r"\\b(?:account|debit card|bank)\\b.{0,100}\\b(?:suspend(?:ed|sion)?|block(?:ed)?|freeze|unusual activity|verify your identity|verification)\\b"
-            r"|\\b(?:suspend(?:ed|sion)?|block(?:ed)?|freeze|unusual activity|verify your identity|verification)\\b.{0,100}\\b(?:account|debit card|bank)\\b",
+            r"\b(?:account|debit card|bank)\b.{0,100}\b(?:suspend(?:ed|sion)?|block(?:ed)?|freeze|unusual activity|verify your identity|verification)\b"
+            r"|\b(?:suspend(?:ed|sion)?|block(?:ed)?|freeze|unusual activity|verify your identity|verification)\b.{0,100}\b(?:account|debit card|bank)\b",
             low_raw,
         )
         identity_action = re.search(
-            r"\\b(?:verify|confirm|validate)\\b.{0,45}\\b(?:identity|account|card|details)\\b"
-            r"|\\b(?:identity|account|card|details)\\b.{0,45}\\b(?:verify|confirm|validate)\\b",
+            r"\b(?:verify|confirm|validate)\b.{0,45}\b(?:identity|account|card|details)\b"
+            r"|\b(?:identity|account|card|details)\b.{0,45}\b(?:verify|confirm|validate)\b",
             low_raw,
         )
         if has_embedded_link and bank_impersonation and account_pressure and identity_action:
