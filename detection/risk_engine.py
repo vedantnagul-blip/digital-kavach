@@ -29,7 +29,7 @@ BARE_URL_RE = re.compile(
 )
 
 ACTIONS = {
-    "SAFE": "No scam indicators found. Continue normal caution: never share an OTP, PIN or password, and open banking links only from the official app.",
+    "SAFE": "No high-confidence scam pattern was established. This is not proof that the message or link is safe; never share an OTP, PIN or password, and open banking links only from the official app.",
     "SUSPICIOUS": "Do not click, pay, install anything or share codes. Verify through the official app/website or the number on your card. If in doubt, call 1930 or visit cybercrime.gov.in.",
     "SCAM": "Do not respond, transfer money, scan the code or share any code. Block the sender and report to the 1930 helpline / cybercrime.gov.in. If money was sent, contact your bank immediately.",
 }
@@ -82,6 +82,26 @@ class RiskEngine:
         else:
             score = 0.0
         score = max(score, ver)
+
+        # A high-risk request must not be labelled SAFE merely because its
+        # individual ML/rule weights are conservative. Require BOTH a
+        # high-risk semantic group and at least one positive corroborating
+        # signal. Explicit legitimate-context guards prevent this floor from
+        # firing on ordinary OTP warnings, completed KYC notices, etc.
+        positive_groups = {s.group for s in res.signals if s.weight > 0}
+        high_risk_context = bool(res.details.get("high_risk_group_present"))
+        has_legitimate_guard = bool(res.details.get("legitimate_context_guards"))
+        corroborating_groups = {
+            "message_behaviour", "ml", "embedded_url", "url_ml",
+            "url_structure", "domain_reputation", "brand_impersonation",
+            "verified_threat_intelligence", "threat_intelligence_unverified",
+        }
+        if (high_risk_context and not has_legitimate_guard
+                and positive_groups.intersection(corroborating_groups)):
+            score = max(score, SAFE_MAX + 0.1)
+            res.details["decision_floor"] = (
+                "suspicious_high_risk_request_with_corrobating_evidence"
+            )
 
         # Strong, corroborated behavioural evidence can reach SCAM without a feed match.
         critical = [s for s in res.signals if s.group == "message_behaviour"
@@ -161,6 +181,8 @@ class RiskEngine:
         guards = res.details.get("legitimate_context_guards", [])
         if guards:
             parts.append("Genuine-service wording was also detected and reduced the score.")
+        if res.details.get("decision_floor"):
+            parts.append("A high-risk request was corroborated by additional positive evidence, so it is treated as suspicious pending independent verification.")
         parts.append("A model score is only a signal, not proof of fraud. Verify through official channels.")
         return " ".join(parts)
 
