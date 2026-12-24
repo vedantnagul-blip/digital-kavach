@@ -171,7 +171,8 @@ def db_schema() -> str:
 
 def test_results() -> str:
     proc = subprocess.run([sys.executable, "-m", "pytest", "tests/", "-q", "--tb=short"],
-                          cwd=ROOT, capture_output=True, text=True, timeout=600)
+                          cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
+                          errors="replace", timeout=600)
     (DATA_REPORTS / "pytest_output.txt").write_text(proc.stdout + "\n" + proc.stderr, encoding="utf-8")
     (DATA_REPORTS / "test_results.json").write_text(json.dumps(
         {"returncode": proc.returncode, "stdout_tail": proc.stdout[-4000:],
