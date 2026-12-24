@@ -6,9 +6,9 @@ concurrency:
 
 on:
   push:
-    branches: [main, "improve/**", "phase-3/**", "phase-4/**", "phase-5/**", "phase-6/**", "phase-7/**", "phase-8/**"]
+    branches: [main, "improve/**", "phase-3/**", "phase-4/**", "phase-5/**", "phase-6/**", "phase-7/**"]
   pull_request:
-    branches: [main, "phase-4/**", "phase-5/**", "phase-6/**", "phase-7/**", "phase-8/**"]
+    branches: [main, "phase-1/**", "phase-4/**", "phase-5/**", "phase-6/**", "phase-7/**", "phase-8/**"]
   workflow_dispatch:
 
 permissions:
