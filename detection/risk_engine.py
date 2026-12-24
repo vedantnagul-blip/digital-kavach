@@ -30,7 +30,7 @@ BARE_URL_RE = re.compile(
 
 ACTIONS = {
     "UNVERIFIED": "No evidence either way. Do not enter credentials or OTP. Verify through the service's official app or contact number.",
-    "SAFE": "No scam indicators found. Continue normal caution: never share an OTP, PIN or password, and open banking links only from the official app.",
+    "SAFE": "No high-confidence scam evidence was established. Continue normal caution: never share an OTP, PIN or password, and open banking links only from the official app.",
     "SUSPICIOUS": "Do not click, pay, install anything or share codes. Verify through the official app/website or the number on your card. If in doubt, call 1930 or visit cybercrime.gov.in.",
     "SCAM": "Do not respond, transfer money, scan the code or share any code. Block the sender and report to the 1930 helpline / cybercrime.gov.in. If money was sent, contact your bank immediately.",
 }
@@ -222,6 +222,11 @@ class RiskEngine:
         guards = res.details.get("legitimate_context_guards", [])
         if guards:
             parts.append("Genuine-service wording was also detected and reduced the score.")
+        if res.details.get("decision_floor"):
+            parts.append(
+                "A high-risk request was corroborated by additional positive evidence "
+                "and is treated as suspicious pending independent verification."
+            )
         parts.append("A model score is only a signal, not proof of fraud. Verify through official channels.")
         return " ".join(parts)
 
