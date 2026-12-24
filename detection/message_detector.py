@@ -107,6 +107,91 @@ class MessageDetector:
                 signals.append(Signal(f"embedded_{s.id}", "embedded_url", s.severity,
                                       f"[link in message] {s.description}", s.source,
                                       s.confidence, s.weight))
+        # 4) Deterministic multi-part scam behaviours that the current
+        # indicator vocabulary does not reliably cover in clean CI installs
+        # (where trained model artifacts are intentionally absent).
+        # Each rule requires a request + context; isolated keywords never fire.
+        has_embedded_link = bool(found)
+        low_raw = raw.casefold()
+
+        upi_refund_request = (
+            re.search(r"\b(?:upi|collect request|payment request)\b|यूपीआई|कलेक्ट रिक्वेस्ट", low_raw)
+            and re.search(r"\b(?:approve|accept|authori[sz]e|मंजूर|स्वीकार)\b", low_raw)
+            and re.search(r"\b(?:refund|cashback|receive|वापसी|रिफंड|कैशबैक)\b", low_raw)
+        )
+        if upi_refund_request:
+            signals.append(Signal(
+                "upi_collect_to_receive_refund", "message_behaviour", "moderate",
+                "A payment/collect request is framed as a way to receive a refund or cashback; receiving money should not require approving a collect request.",
+                "Deterministic payment-behaviour rule", 0.85, 35,
+            ))
+
+        otp_term = re.search(
+            r"\b(?:otp|one[- ]time password|verification code)\b|ओटीपी|ओटीपी कोड",
+            low_raw,
+        )
+        otp_disclosure = re.search(
+            r"\b(?:share|send|tell|provide|give|forward|reveal|dictate)\b|साझा करें|भेजें|बताएं|शेयर करें|सांगा|द्या",
+            low_raw,
+        )
+        if otp_term and otp_disclosure and not guards:
+            signals.append(Signal(
+                "explicit_otp_disclosure_request", "message_behaviour", "strong",
+                "The message asks the recipient to disclose an OTP or verification code.",
+                "Deterministic credential-disclosure rule", 0.95, 40,
+            ))
+
+        delivery_context = re.search(
+            r"\b(?:parcel|delivery|courier|shipment|package|address)\b|पार्सल|डिलीवरी|पता",
+            low_raw,
+        )
+        delivery_action = re.search(
+            r"\b(?:update|verify|confirm|correct|complete|change)\b|अपडेट|सत्यापित|पुष्टि",
+            low_raw,
+        )
+        if has_embedded_link and delivery_context and delivery_action:
+            signals.append(Signal(
+                "delivery_details_update_link", "message_behaviour", "moderate",
+                "A delivery/address problem is paired with a link asking the recipient to update or confirm details.",
+                "Deterministic delivery-smishing rule", 0.8, 35,
+            ))
+
+        kyc_context = re.search(r"\bkyc\b|केवाईसी|केवायसी", low_raw)
+        account_threat = re.search(
+            r"\b(?:block(?:ed)?|suspend(?:ed)?|freeze|disable(?:d)?)\b|ब्लॉक|बंद हो|खाते बंद",
+            low_raw,
+        )
+        if has_embedded_link and kyc_context and account_threat:
+            signals.append(Signal(
+                "kyc_block_threat_with_link", "message_behaviour", "strong",
+                "A KYC/account-block threat is paired with an external verification link.",
+                "Deterministic KYC-phishing rule", 0.9, 40,
+            ))
+
+        # Bank impersonation + account pressure + an embedded link is a
+        # high-risk verification request even when the generic indicator
+        # vocabulary does not classify it as a credential/payment request.
+        bank_impersonation = re.search(
+            r"\b(?:hdfc|sbi|icici|axis bank|kotak|bank of baroda|punjab national bank)\b",
+            low_raw,
+        )
+        account_pressure = re.search(
+            r"\b(?:account|debit card|bank)\b.{0,100}\b(?:suspend(?:ed|sion)?|block(?:ed)?|freeze|unusual activity|verify your identity|verification)\b"
+            r"|\b(?:suspend(?:ed|sion)?|block(?:ed)?|freeze|unusual activity|verify your identity|verification)\b.{0,100}\b(?:account|debit card|bank)\b",
+            low_raw,
+        )
+        identity_action = re.search(
+            r"\b(?:verify|confirm|validate)\b.{0,45}\b(?:identity|account|card|details)\b"
+            r"|\b(?:identity|account|card|details)\b.{0,45}\b(?:verify|confirm|validate)\b",
+            low_raw,
+        )
+        if has_embedded_link and bank_impersonation and account_pressure and identity_action:
+            signals.append(Signal(
+                "bank_impersonation_identity_link", "message_behaviour", "strong",
+                "A bank brand is combined with account-risk pressure and an identity-verification link.",
+                "Deterministic bank-phishing convergence rule", 0.9, 40,
+            ))
+
         if UPI_ID_RE.search(raw) and any(i.group == "payment" for i in inds):
             signals.append(Signal("upi_id_with_payment_pressure", "message_behaviour", "weak",
                                   "A UPI ID appears together with payment-related pressure.",

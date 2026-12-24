@@ -90,6 +90,22 @@ class RiskEngine:
         # firing on ordinary OTP warnings, completed KYC notices, etc.
         positive_groups = {s.group for s in res.signals if s.weight > 0}
         high_risk_context = bool(res.details.get("high_risk_group_present"))
+        # Some high-risk social-engineering flows are not represented by the
+        # credential/payment/remote-access keyword groups. Treat only explicit
+        # multi-part detector signals as high-risk semantic evidence; never
+        # promote a lone keyword, generic link, or ML score by itself.
+        high_risk_behaviour_ids = {
+            "upi_collect_to_receive_refund",
+            "explicit_otp_disclosure_request",
+            "delivery_details_update_link",
+            "kyc_block_threat_with_link",
+            "bank_impersonation_identity_link",
+        }
+        has_high_risk_behaviour = any(
+            signal.id in high_risk_behaviour_ids and signal.weight > 0
+            for signal in res.signals
+        )
+        high_risk_context = high_risk_context or has_high_risk_behaviour
         has_legitimate_guard = bool(res.details.get("legitimate_context_guards"))
         corroborating_groups = {
             "message_behaviour", "ml", "embedded_url", "url_ml",
