@@ -75,6 +75,18 @@ python main.py status
 
 Each scan prints JSON containing the verdict, risk score, confidence, matched evidence and recommended action. Scanning does not visit submitted URLs, follow redirects or perform DNS lookups.
 
+## Streamlit web interface
+
+A local browser-based scanner is available without replacing the Python detection engine:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+streamlit run app.py
+```
+
+Open the local URL printed by Streamlit (normally `http://localhost:8501`). The UI supports auto, message, URL and QR scans, evidence reports, and local model/database status. It disables prediction-log writes for UI scans. See [the Streamlit UI guide](docs/STREAMLIT_UI.md).
+
 ## Tests
 
 ```powershell
