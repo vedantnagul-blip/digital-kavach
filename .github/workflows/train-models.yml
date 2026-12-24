@@ -6,7 +6,7 @@ concurrency:
 
 on:
   push:
-    branches: ["phase-6/**"]
+    branches: ["phase-6/**", "phase-8/**"]
   workflow_dispatch:
     inputs:
       task:

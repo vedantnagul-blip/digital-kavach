@@ -99,7 +99,8 @@ The message test split contains 1,079 rows. The 22-row synthetic holdout F1 was 
 The staged SQLite database update succeeded with 40,662 phishing URLs, 40,660 threat indicators, 20 scam patterns, 232 synthetic message records, 5,000 dataset records and 3 model-version records. No malware URL rows were ingested in this run.
 
 ## Project documentation
-See [System documentation](docs/SYSTEM_DOCUMENTATION.md) for architecture, limitations, safe operating assumptions and the production-readiness roadmap.
+- [System documentation](docs/SYSTEM_DOCUMENTATION.md) — architecture, limitations, safe operating assumptions and production-readiness roadmap.
+- [Phase 8 model improvement and evaluation](docs/PHASE_8_MODEL_IMPROVEMENT.md) — label semantics, grouped evaluation, positive-class handling, provenance and remaining data gates.
 
 ## Emergency reporting in India
 If money has been lost to cyber fraud, contact your bank immediately and call **1930**. You can also report at [https://cybercrime.gov.in](https://cybercrime.gov.in).

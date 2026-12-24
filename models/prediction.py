@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import joblib
+import numpy as np
 
 from config.settings import MODELS
 from config.logging_config import get_logger
@@ -90,38 +91,73 @@ def _apply_score_calibrator(scores: list[float], calibrator: dict[str, float] | 
             for score in scores]
 
 
+def _positive_class_index(model: Any, probability_columns: int) -> int:
+    """Find the probability column for internal positive label 1."""
+    classes = getattr(model, "classes_", None)
+    if classes is None:
+        raise ValueError("Classifier does not expose classes_; cannot identify positive label 1")
+    labels = list(classes)
+    if 1 not in labels:
+        raise ValueError("Classifier does not contain internal positive class label 1")
+    index = labels.index(1)
+    if len(labels) != probability_columns or index >= probability_columns:
+        raise ValueError("Classifier probability columns do not match classes_")
+    return index
+
+
+def _positive_decision_scores(model: Any, values: Any) -> list[float]:
+    """Orient binary decision margins toward internal positive class label 1."""
+    margins = np.asarray(model.decision_function(values), dtype=float)
+    classes = list(getattr(model, "classes_", []))
+    if 1 not in classes:
+        raise ValueError("Decision model must expose classes_ containing label 1")
+    if margins.ndim == 1 and len(classes) == 2:
+        if classes.index(1) == 0:
+            margins = -margins
+        return [_sigmoid(float(value)) for value in margins]
+    if margins.ndim == 2 and margins.shape[1] == len(classes):
+        return [_sigmoid(float(value)) for value in margins[:, classes.index(1)]]
+    raise ValueError("Decision-function output shape does not match classes_")
+
+
 def predict_proba(model: Any, values: list[str],
                   calibrator: dict[str, float] | None = None) -> list[float]:
-    """Return P(positive class) when the estimator supports probabilities.
-
-    LinearSVC exposes decision_function instead: we return a *sigmoid-mapped
-    margin* and mark it as a score, not a calibrated probability.
-    """
+    """Return a positive-class score; uncalibrated margins are not probabilities."""
     if model is None or not values:
         return [0.0] * len(values)
     try:
         if hasattr(model, "predict_proba"):
-            classes = list(model.classes_)
-            pos = classes.index(1) if 1 in classes else len(classes) - 1
-            return _apply_score_calibrator([float(p[pos]) for p in model.predict_proba(values)], calibrator)
+            probabilities = np.asarray(model.predict_proba(values), dtype=float)
+            if probabilities.ndim != 2 or probabilities.shape[0] != len(values):
+                raise ValueError("Classifier returned an invalid probability matrix")
+            index = _positive_class_index(model, probabilities.shape[1])
+            scores = [float(row[index]) for row in probabilities]
+            if any(not math.isfinite(score) or score < 0.0 or score > 1.0 for score in scores):
+                raise ValueError("Classifier returned invalid probabilities")
+            return _apply_score_calibrator(scores, calibrator)
         if hasattr(model, "decision_function"):
-            return _apply_score_calibrator([_sigmoid(float(v)) for v in model.decision_function(values)], calibrator)
+            return _apply_score_calibrator(_positive_decision_scores(model, values), calibrator)
     except Exception as exc:                                  # noqa: BLE001
         log.warning("prediction failed: %s", exc)
     return [0.0] * len(values)
 
 
 def predict_proba_features(model: Any, X: Any) -> list[float]:
-    """P(positive class) for a tabular feature matrix."""
+    """Return positive-class scores for a tabular feature matrix."""
     if model is None:
         return [0.0] * len(X)
     try:
         if hasattr(model, "predict_proba"):
-            classes = list(model.classes_)
-            pos = classes.index(1) if 1 in classes else len(classes) - 1
-            return [float(row[pos]) for row in model.predict_proba(X)]
+            probabilities = np.asarray(model.predict_proba(X), dtype=float)
+            if probabilities.ndim != 2 or probabilities.shape[0] != len(X):
+                raise ValueError("Classifier returned an invalid probability matrix")
+            index = _positive_class_index(model, probabilities.shape[1])
+            scores = [float(row[index]) for row in probabilities]
+            if any(not math.isfinite(score) or score < 0.0 or score > 1.0 for score in scores):
+                raise ValueError("Classifier returned invalid probabilities")
+            return scores
         if hasattr(model, "decision_function"):
-            return [_sigmoid(float(v)) for v in model.decision_function(X)]
+            return _positive_decision_scores(model, X)
     except Exception as exc:                                  # noqa: BLE001
         log.warning("tabular prediction failed: %s", exc)
     return [0.0] * len(X)
