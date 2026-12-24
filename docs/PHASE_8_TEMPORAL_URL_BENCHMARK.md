@@ -27,3 +27,10 @@ python scripts/audit_url_temporal_validation.py data/validation/reviewed_url_tem
 ```
 
 The dates above are examples only. Select cutoffs based on the actual immutable snapshots. A clean audit returns candidate_for_manual_signoff, not a benchmark approval. Reviewers must still verify source independence, licensing, labels, representativeness and any remaining campaign overlap. Only after sign-off should the frozen test set be evaluated once.
+
+
+## GitHub Actions gate
+
+The manual workflow `.github/workflows/temporal-url-benchmark.yml` runs the same fail-closed audit on a reviewed CSV committed to the repository. Dispatch it from the Actions tab and supply the dataset path plus UTC validation/test cutoffs selected before examining model results. The default dataset path is `data/validation/reviewed_url_temporal.csv`.
+
+A successful workflow means only `candidate_for_manual_signoff`: the dataset passed schema, provenance, time-window, exact-URL, registrable-domain and duplicate-record checks. It is **not** approval to report model accuracy. Human sign-off for source independence, label correctness, licensing, representativeness and campaign overlap remains mandatory. The template stays empty until genuine independent records are available.
