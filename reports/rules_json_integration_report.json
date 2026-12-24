@@ -45,5 +45,19 @@
     "No new labelled training examples or model metrics were created."
   ],
   "source_sha256": "da798adfb22e5628a6e049e58032b3d630aebe81ea04499e7942e236859d5805",
-  "normalized_snapshot_sha256": "de2ae1d827a04a8a9de37a24c069f4745b1865dfc6b5109bec14fed5711bec36"
+  "normalized_snapshot_sha256": "de2ae1d827a04a8a9de37a24c069f4745b1865dfc6b5109bec14fed5711bec36",
+  "additional_behavioural_generalization": {
+    "rule_id": "behaviour_bank_revalidation_convergence",
+    "required_dimensions": [
+      "bank/account context",
+      "unusual activity or access restriction",
+      "verification action",
+      "service-retention pressure"
+    ],
+    "signal_weight": 38,
+    "severity": "moderate",
+    "unit_tests_added": 2,
+    "hard_negative_unit_tests_added": 1,
+    "note": "Synthetic unit-test coverage only; not an independent real-world evaluation."
+  }
 }
