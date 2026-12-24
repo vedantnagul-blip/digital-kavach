@@ -19,6 +19,16 @@ def get_engine():
     return RiskEngine(log_predictions=False)
 
 
+def scan_input(value: str, scan_type: str, sender: str | None = None) -> dict[str, Any]:
+    """Run one scan through the existing engine without logging raw UI input."""
+    if not isinstance(value, str):
+        raise TypeError("Scan input must be text")
+    if not value.strip():
+        raise ValueError("Enter a message, URL or QR payload first.")
+    result = get_engine().scan(value, scan_type, sender=sender.strip() or None if sender else None)
+    return result.as_dict()
+
+
 def get_runtime_status() -> dict[str, Any]:
     """Read model metadata and database counts without deserializing model files."""
     from config.settings import MODELS
@@ -122,8 +132,7 @@ def main() -> None:
             else:
                 try:
                     with st.spinner("Analysing with local detection rules and available models…"):
-                        result = get_engine().scan(value, scan_type, sender=sender.strip() or None)
-                    st.session_state["dk_last_result"] = result.as_dict()
+                        st.session_state["dk_last_result"] = scan_input(value, scan_type, sender)
                     st.session_state["dk_last_input_type"] = scan_type
                 except (TypeError, ValueError) as exc:
                     st.error(str(exc))
@@ -168,7 +177,7 @@ def main() -> None:
         
         If money has been lost to cyber fraud in India, contact your bank immediately and call **1930** or report at [cybercrime.gov.in](https://cybercrime.gov.in).
         """)
-        st.code("streamlit run app.py", language="powershell)
+        st.code("streamlit run app.py", language="powershell")
 
 
 if __name__ == "__main__":

@@ -80,7 +80,7 @@ Each scan prints JSON containing the verdict, risk score, confidence, matched ev
 A local browser-based scanner is available without replacing the Python detection engine:
 
 ```powershell
-..venv\Scripts\Activate.ps1
+.\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 streamlit run app.py
 ```
