@@ -64,10 +64,10 @@ A dependency, comment, metadata field, or README claim is not sufficient evidenc
 | Domain-grouped URL splitting | Yes | Active | Keeps registered domains disjoint between train, validation and test. | `models/training/train_all.py::_grouped_url_splits` |
 | Stratified grouped message splitting | Yes | Active | Uses grouped stratification to reduce template/source leakage across partitions. | `models/training/train_all.py::_grouped_message_splits` |
 | Grouped cross-validation | Yes | Active | Uses StratifiedGroupKFold for message partitions. | `models/training/train_all.py::_grouped_message_splits` |
-| Candidate model selection / guardrails | Yes | Active in training | Selects on validation metrics and false-positive/control rates before one-time test evaluation. | `models/training/train_all.py::_select_url_candidate`, `_select_message_candidate` |
+| Candidate model selection / guardrails | Yes | Active | Selects on validation metrics and false-positive/control rates before one-time test evaluation. | `models/training/train_all.py::_select_url_candidate`, `_select_message_candidate` |
 | Dataset deduplication | Yes | Active | Removes duplicate rows and handles conflicting-label groups. | `datasets/deduplication.py::dedupe_urls`, `dedupe_messages` |
 | Dataset label mapping | Yes | Active | Maps external labels to internal binary semantics and rejects unknown labels. | `scripts/clean_data.py::_binary_label`, `_phiusiil_internal_label` |
-| Dataset/provenance hashing | Yes | Active in training | Records SHA-256, dataset manifests, versions, source terms and model hash. | `models/training/train_all.py::_training_provenance` |
+| Dataset/provenance hashing | Yes | Active | Records SHA-256, dataset manifests, versions, source terms and model hash. | `models/training/train_all.py::_training_provenance` |
 | Evaluation metrics | Yes | Active | Computes accuracy, precision, recall, F1, confusion matrix and optional average precision. | `models/evaluation/metrics.py::compute_metrics` |
 | Temporal URL benchmark audit | Yes | Test-only | Validates timestamp, provenance, URL/domain separation and snapshot hashes; it does not itself train a model. | `scripts/audit_url_temporal_validation.py` |
 | Message validation audit | Yes | Test-only | Checks provenance, labels, language coverage and duplicates without printing message text. | `scripts/audit_message_validation.py` |
