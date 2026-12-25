@@ -18,6 +18,10 @@ def test_unknown_domain_is_unverified_not_safe():
     engine = RiskEngine(log_predictions=False)
     result = engine.scan_url("https://unlisted-domain-check-92831.com/login")
     assert result.verdict == "UNVERIFIED"
+    assert not any(
+        item["id"] == "domain_lure_vocabulary"
+        for item in result.matched_indicators
+    ), "A generic /login path must not be treated as domain-name lure evidence"
 
 
 def test_fake_government_domain_is_high_risk():
