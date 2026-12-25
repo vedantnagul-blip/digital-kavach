@@ -97,10 +97,11 @@ class DomainDetector:
                                   "Internationalised/punycode hostname; used in homoglyph lookalikes.",
                                   "URL structure", 0.6, 8))
 
-        parsed = urlsplit(url_or_domain if "://" in url_or_domain else "http://" + url_or_domain)
+        # Domain reputation vocabulary must be derived from the hostname only.
+        # Generic URL paths such as /login or /verify are common on legitimate
+        # services and are assessed separately by URL-structure/message evidence.
         labels = [part for part in re.split(r"[.\-_]", host.lower()) if part]
-        path_parts = [part for part in re.split(r"[^a-z0-9]+", parsed.path.lower()) if part]
-        all_tokens = labels + path_parts
+        all_tokens = labels
         fake_gov_tokens = {"gov", "govt", "parivahan", "echallan", "uidai", "incometax",
                            "epfo", "digilocker", "gst"}
         trusted_gov_suffix = host.endswith((".gov.in", ".nic.in"))
