@@ -199,6 +199,12 @@ class RiskEngine:
         matched = [x.as_dict() for x in signals if x.weight != 0]
         sources = sorted({x.source for x in signals})
         expl = self._explain(verdict, signals, res, dims)
+        category_output = res.details.get("category_prediction")
+        if isinstance(category_output, dict) and category_output.get("category"):
+            expl += (
+                f" Category model suggests {category_output['category']}; "
+                "this is a category estimate, not proof that the message is fraudulent."
+            )
         recommended_action = ACTIONS[verdict]
         if verdict == "SAFE" and any(signal.weight > 0 for signal in signals):
             recommended_action = (
