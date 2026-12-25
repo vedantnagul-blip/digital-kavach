@@ -50,3 +50,27 @@ def test_url_model_feature_schema_contains_kb_signals():
     assert {"kb_brand_domain_match", "kb_verified_domain_match",
             "kb_brand_token_in_host", "kb_brand_lure_combination"}.issubset(ML_FEATURES)
     assert all(name in values for name in ML_FEATURES)
+
+
+
+def test_message_aggregation_receives_embedded_url_and_brand_models():
+    result = EvidenceAggregator().aggregate(
+        risk_score=35,
+        input_type="message",
+        signals=[],
+        details={
+            "ml_score": 0.81,
+            "embedded_specialist_outputs": [
+                {"url_model_score": 0.72, "brand_model_score": 0.91}
+            ],
+            "category_prediction": {
+                "category": "banking_fraud",
+                "score": 0.77,
+                "score_is_calibrated": False,
+            },
+        },
+    )
+    assert result.model_outputs["message_model"] == 0.81
+    assert result.model_outputs["url_model"] == 0.72
+    assert result.model_outputs["brand_model"] == 0.91
+    assert result.model_outputs["category_model"]["category"] == "banking_fraud"
