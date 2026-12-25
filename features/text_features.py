@@ -10,7 +10,6 @@ from dataclasses import dataclass, asdict
 from pathlib import Path
 from typing import Any
 
-import re
 import numpy as np
 from scipy.sparse import csr_matrix
 from sklearn.base import BaseEstimator, TransformerMixin
