@@ -162,14 +162,21 @@ class MessageDetector:
         urls_to_analyse = found[:MAX_EMBEDDED_URLS]
         details["embedded_urls_analysed"] = len(urls_to_analyse)
         details["embedded_urls_omitted"] = max(0, len(found) - len(urls_to_analyse))
+        embedded_specialist_outputs = []
         for u in urls_to_analyse:
             target = u if u.lower().startswith(("http://", "https://")) else "http://" + u
             r = self.urls.analyse(target)
+            embedded_specialist_outputs.append({
+                "url_model_score": r.details.get("ml_score"),
+                "brand_model_score": r.details.get("domain_brand_model_score"),
+                "analysis_valid": r.details.get("valid", True),
+            })
             for s in r.signals:
                 signals.append(Signal(f"embedded_{s.id}", "embedded_url", s.severity,
                                       f"[link in message] {s.description}", s.source,
                                       s.confidence, s.weight))
 
+        details["embedded_specialist_outputs"] = embedded_specialist_outputs
         if details["embedded_urls_omitted"]:
             signals.append(Signal(
                 "embedded_url_analysis_truncated", "embedded_url", "moderate",
