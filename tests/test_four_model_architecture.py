@@ -32,3 +32,21 @@ def test_verified_signal_is_reported_as_independent_evidence():
     )
     assert result.verdict == "SCAM"
     assert "verified_threat_intelligence" in result.evidence_groups
+
+
+
+def test_shared_message_kb_features_are_sparse_and_versioned():
+    from features.text_features import KnowledgeBaseTextFeatures
+    transformer = KnowledgeBaseTextFeatures().fit(["Share your OTP and pay the fee"])
+    matrix = transformer.transform(["Share your OTP and pay the fee"])
+    assert matrix.shape[0] == 1
+    assert matrix.shape[1] == len(transformer.get_feature_names_out())
+    assert matrix.nnz > 0
+
+
+def test_url_model_feature_schema_contains_kb_signals():
+    from features.url_features import ML_FEATURES, extract_url_features
+    values = extract_url_features("https://hdfc-login.example/verify")
+    assert {"kb_brand_domain_match", "kb_verified_domain_match",
+            "kb_brand_token_in_host", "kb_brand_lure_combination"}.issubset(ML_FEATURES)
+    assert all(name in values for name in ML_FEATURES)
