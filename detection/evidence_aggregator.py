@@ -18,6 +18,7 @@ class AggregationResult:
     verdict: str
     evidence_groups: list[str]
     model_outputs: dict[str, Any]
+    calibration_status: dict[str, str]
     uncertainty: list[str]
     explanation: str
 
@@ -70,6 +71,10 @@ class EvidenceAggregator:
                 (max(embedded_brand_scores) if embedded_brand_scores else None),
             "category_model": details.get("category_prediction"),
         }
+        calibration_status = {
+            name: ("unavailable_or_not_applicable" if output is None else "uncalibrated_signal")
+            for name, output in model_outputs.items()
+        }
         uncertainty = [
             "Model scores are specialist signals, not calibrated real-world fraud probabilities"
         ]
@@ -95,4 +100,4 @@ class EvidenceAggregator:
             "Specialist model outputs are retained separately to prevent double-counting."
         )
         return AggregationResult(score, verdict, groups, model_outputs,
-                                 uncertainty, explanation)
+                                 calibration_status, uncertainty, explanation)
