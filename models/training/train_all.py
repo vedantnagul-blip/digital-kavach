@@ -677,13 +677,15 @@ def train_brand_model() -> dict:
             "split": "GroupShuffleSplit by brand family; generated variants of one brand never cross partitions",
             "train_groups": int(len(set(groups[train_idx]))), "test_groups": int(len(set(groups[test_idx]))),
             "selected_metrics": metrics, "trained_at": utcnow(),
-            "warning": "Trained entirely on synthetic .example lookalikes and curated negatives. Auxiliary weak signal only; never a confirmed-malicious verdict."}
+            "warning": "Positive lookalikes are synthetic .example domains; negatives include curated official references, Tranco popularity controls, and generic .example controls. Tranco is not verified safe ground truth. Auxiliary weak signal only; never a confirmed-malicious verdict."}
     _atomic_write_text(MODELS / "brand_model.metadata.json", json.dumps(meta, indent=2, ensure_ascii=False))
     out = {"task": "brand_impersonation", "trained_at": utcnow(),
            "positive_examples": len(positive), "negative_examples": len(negative),
            "training_seconds": round(train_s, 2), "inference_ms_per_1000": round(infer_ms * 1000, 2),
            "model_size_bytes": _size_bytes(model), "split": meta["split"], **metrics,
-           "caveats": ["100% synthetic lookalike positives; no live malicious-domain labels",
+           "caveats": ["100% synthetic .example lookalike positives; no live malicious-domain labels",
+                       "negative examples include curated official references and weak Tranco popularity controls; Tranco is not verified safe ground truth",
+                       "unreviewed candidate brand records are excluded from legitimate negatives",
                        "brand-family grouping prevents same-brand generated variants crossing the split",
                        "used only as a weak auxiliary signal in the domain detector"]}
     (DATA_REPORTS / "brand_model_comparison.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
