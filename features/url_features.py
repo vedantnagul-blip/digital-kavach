@@ -147,7 +147,8 @@ ALL_FEATURES = [
     "longest_host_token", "num_query_params", "percent_encoded",
     "double_slash_in_path", "credential_token_in_path", "credential_token_in_host",
     "domain_length", "hyphen_in_domain", "digit_in_domain",
-    "path_has_brand_token", "has_fragment",
+    "path_has_brand_token", "has_fragment", "kb_brand_domain_match",
+    "kb_verified_domain_match", "kb_brand_token_in_host", "kb_brand_lure_combination",
 ]
 
 # Excluded from ML: dataset-collection artifacts, not real-world evidence.
