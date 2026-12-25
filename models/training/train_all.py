@@ -655,6 +655,177 @@ def train_brand_model() -> dict:
     (DATA_REPORTS / "brand_model_comparison.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
     return out
 
+
+
+# ---------------------------------------------------------- category model
+def train_category_model() -> dict:
+    """Train the fourth specialist only from explicit, taxonomy-backed labels.
+
+    The taxonomy defines the allowed vocabulary; it does not manufacture
+    training examples. Pattern/template families remain grouped to prevent
+    synthetic wording variants leaking across train and test partitions.
+    """
+    from sklearn.feature_extraction.text import TfidfVectorizer
+    from sklearn.metrics import accuracy_score, classification_report, f1_score
+    from sklearn.model_selection import GroupShuffleSplit
+    from sklearn.pipeline import Pipeline
+    from datasets.preprocessing import dedup_key_message
+
+    source_path = PROC / "indian_messages.csv"
+    taxonomy_path = KB / "scam_taxonomy.json"
+    report_path = REPORTS / "category_model_comparison.json"
+
+    if not source_path.is_file():
+        result = {"task": "scam_category_classification", "status": "skipped",
+                  "reason": "indian_messages.csv is missing; category labels cannot be invented."}
+        report_path.write_text(json.dumps(result, indent=2), encoding="utf-8")
+        return result
+
+    frame = pd.read_csv(source_path, encoding="utf-8-sig")
+    if not {"text", "category"}.issubset(frame.columns):
+        result = {"task": "scam_category_classification", "status": "skipped",
+                  "reason": "The labelled dataset must contain text and category columns. Taxonomy descriptions are not converted into labels."}
+        report_path.write_text(json.dumps(result, indent=2), encoding="utf-8")
+        return result
+
+    taxonomy = json.loads(taxonomy_path.read_text(encoding="utf-8"))
+    allowed = {str(item["id"]) for item in taxonomy.get("categories", [])
+               if item.get("id")}
+    keep = ["text", "category"] + [
+        col for col in ("pattern_id", "template_id", "origin", "source")
+        if col in frame.columns
+    ]
+    frame = frame[keep].copy()
+    frame["text"] = frame["text"].fillna("").astype(str).str.strip()
+    frame["category"] = frame["category"].fillna("").astype(str).str.strip()
+    frame = frame[(frame["text"] != "") & frame["category"].isin(allowed)]
+    frame = frame.drop_duplicates(subset=["text", "category"]).reset_index(drop=True)
+    counts = {str(k): int(v) for k, v in frame["category"].value_counts().items()}
+    if len(counts) < 2:
+        result = {"task": "scam_category_classification", "status": "skipped",
+                  "reason": "At least two taxonomy categories with explicit labelled examples are required.",
+                  "category_counts": counts}
+        report_path.write_text(json.dumps(result, indent=2), encoding="utf-8")
+        return result
+
+    groups = []
+    for row in frame.to_dict("records"):
+        family = row.get("template_id")
+        if family is None or pd.isna(family) or not str(family).strip():
+            family = row.get("pattern_id")
+        if family is None or pd.isna(family) or not str(family).strip():
+            family = dedup_key_message(row["text"])
+        groups.append(str(family).strip().casefold())
+    groups = np.asarray(groups, dtype=object)
+    labels = frame["category"].to_numpy(dtype=str)
+    unique_labels = set(labels)
+
+    # Deterministically find a group-disjoint split that retains every class
+    # in training and at least two classes in the independent test partition.
+    split = None
+    for split_seed in range(SEED, SEED + 100):
+        splitter = GroupShuffleSplit(n_splits=1, test_size=0.2,
+                                     random_state=split_seed)
+        train_idx, test_idx = next(
+            splitter.split(frame["text"], labels, groups)
+        )
+        if set(labels[train_idx]) == unique_labels and len(set(labels[test_idx])) >= 2:
+            split = (train_idx, test_idx, split_seed)
+            break
+
+    if split is None:
+        group_counts = frame.assign(_family=groups).groupby("category")["_family"].nunique()
+        result = {
+            "task": "scam_category_classification", "status": "skipped",
+            "reason": "Insufficient independent pattern/template families for leakage-safe category evaluation. Add reviewed examples across multiple families per category.",
+            "category_counts": counts,
+            "category_family_counts": {str(k): int(v) for k, v in group_counts.items()},
+            "model_promoted": False,
+        }
+        report_path.write_text(json.dumps(result, indent=2), encoding="utf-8")
+        return result
+
+    train_idx, test_idx, split_seed = split
+    model = Pipeline([
+        ("tfidf", TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5),
+                                  min_df=1, max_features=30000,
+                                  sublinear_tf=True)),
+        ("clf", LogisticRegression(max_iter=1200, class_weight="balanced",
+                                   random_state=SEED)),
+    ])
+    model.fit(frame.iloc[train_idx]["text"].tolist(), labels[train_idx])
+    predictions = model.predict(frame.iloc[test_idx]["text"].tolist())
+    test_labels = sorted(set(labels[test_idx]))
+    metrics = {
+        "accuracy": float(accuracy_score(labels[test_idx], predictions)),
+        "macro_f1_test_categories": float(f1_score(
+            labels[test_idx], predictions, labels=test_labels,
+            average="macro", zero_division=0
+        )),
+        "test_categories": test_labels,
+        "classification_report": classification_report(
+            labels[test_idx], predictions, labels=test_labels,
+            output_dict=True, zero_division=0
+        ),
+    }
+
+    # Do not promote a classifier whose independent test omits any training
+    # category; a partial diagnostic is not sufficient production evidence.
+    if set(test_labels) != unique_labels:
+        result = {
+            "task": "scam_category_classification",
+            "status": "evaluated_not_promoted",
+            "reason": "The independent test partition does not cover every category; collect more independent families before production promotion.",
+            "metrics": metrics, "category_counts": counts,
+            "train_rows": int(len(train_idx)), "test_rows": int(len(test_idx)),
+            "split_seed": split_seed, "group_overlap": False,
+            "model_promoted": False,
+        }
+        report_path.write_text(json.dumps(result, indent=2), encoding="utf-8")
+        return result
+
+    MODELS.mkdir(parents=True, exist_ok=True)
+    model_path = MODELS / "category_model.joblib"
+    temporary_path = MODELS / "category_model.joblib.tmp"
+    joblib.dump(model, temporary_path, compress=3)
+    os.replace(temporary_path, model_path)
+    metadata = {
+        "name": "category_model",
+        "version": f"category-{utcnow()[:10]}-group{split_seed}",
+        "algorithm": "character TF-IDF + LogisticRegression",
+        "taxonomy_version": taxonomy.get("version"),
+        "categories": sorted(unique_labels),
+        "training_rows": int(len(train_idx)),
+        "test_rows": int(len(test_idx)),
+        "category_counts": counts,
+        "split_seed": split_seed,
+        "group_overlap": False,
+        "metrics": metrics,
+        "trained_at": utcnow(),
+        "training_provenance": _training_provenance(
+            [source_path, taxonomy_path], model_path
+        ),
+        "warning": "Category labels are not fraud verdict labels. Inspect dataset origin and human-review status before deployment.",
+    }
+    (MODELS / "category_model.metadata.json").write_text(
+        json.dumps(metadata, indent=2), encoding="utf-8"
+    )
+    result = {
+        "task": "scam_category_classification",
+        "status": "trained_and_promoted",
+        "model": "category_model",
+        "metrics": metrics,
+        "train_rows": int(len(train_idx)),
+        "test_rows": int(len(test_idx)),
+        "group_overlap": False,
+        "model_promoted": True,
+        "warning": metadata["warning"],
+    }
+    report_path.write_text(json.dumps(result, indent=2), encoding="utf-8")
+    return result
+
+ 
 def train_all() -> dict:
     MODELS.mkdir(parents=True, exist_ok=True)
-    return {"url": train_url_models(), "message": train_message_models(), "brand": train_brand_model()}
+    return {"url": train_url_models(), "message": train_message_models(),
+            "brand": train_brand_model(), "category": train_category_model()}
