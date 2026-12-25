@@ -49,12 +49,23 @@ class EvidenceAggregator:
         groups = sorted({str(getattr(s, "group", "unknown"))
                          for s in signal_list
                          if float(getattr(s, "weight", 0.0)) > 0})
+        embedded = details.get("embedded_specialist_outputs", [])
+        embedded_url_scores = [self._valid_score(item.get("url_model_score"))
+                               for item in embedded if isinstance(item, dict)]
+        embedded_brand_scores = [self._valid_score(item.get("brand_model_score"))
+                                 for item in embedded if isinstance(item, dict)]
+        embedded_url_scores = [value for value in embedded_url_scores if value is not None]
+        embedded_brand_scores = [value for value in embedded_brand_scores if value is not None]
+        direct_url_score = (self._valid_score(details.get("ml_score"))
+                            if input_type in {"url", "domain"} else None)
+        direct_brand_score = self._valid_score(details.get("domain_brand_model_score"))
         model_outputs = {
-            "url_model": self._valid_score(details.get("ml_score"))
-                if input_type in {"url", "domain"} else None,
+            "url_model": direct_url_score if direct_url_score is not None else
+                (max(embedded_url_scores) if embedded_url_scores else None),
             "message_model": self._valid_score(details.get("ml_score"))
                 if input_type == "message" else None,
-            "brand_model": self._valid_score(details.get("domain_brand_model_score")),
+            "brand_model": direct_brand_score if direct_brand_score is not None else
+                (max(embedded_brand_scores) if embedded_brand_scores else None),
             "category_model": details.get("category_prediction"),
         }
         uncertainty = []
