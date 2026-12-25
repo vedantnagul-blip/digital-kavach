@@ -10,9 +10,13 @@ from dataclasses import dataclass, asdict
 from pathlib import Path
 from typing import Any
 
+import re
+import numpy as np
+from scipy.sparse import csr_matrix
+from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
-from sklearn.pipeline import Pipeline
+from sklearn.pipeline import FeatureUnion, Pipeline
 from sklearn.svm import LinearSVC
 
 from config.settings import KB
@@ -114,24 +118,106 @@ def pattern_hits(text: str, kb: dict[str, Any] | None = None) -> list[dict[str, 
     return out
 
 
+class KnowledgeBaseTextFeatures(BaseEstimator, TransformerMixin):
+    """Stable offline features derived from the pattern library and taxonomy.
+
+    The KB snapshot is fitted into the serialized model pipeline, ensuring the
+    same feature definitions are used during training and inference. Retraining
+    is required to adopt KB changes.
+    """
+    def fit(self, X, y=None):
+        self.kb_ = load_kb()
+        taxonomy_path = KB / "scam_taxonomy.json"
+        self.taxonomy_ = json.loads(taxonomy_path.read_text(encoding="utf-8")) if taxonomy_path.is_file() else {"categories": []}
+        self.indicator_ids_ = sorted({str(item["id"]) for item in self.kb_.get("indicator_library", [])})
+        self.group_ids_ = sorted({str(item["group"]) for item in self.kb_.get("indicator_library", [])})
+        self.pattern_ids_ = sorted({str(item["id"]) for item in self.kb_.get("patterns", [])})
+        self.category_ids_ = sorted({str(item["id"]) for item in self.taxonomy_.get("categories", [])})
+        self.feature_names_ = (
+            [f"indicator:{value}" for value in self.indicator_ids_]
+            + [f"group:{value}" for value in self.group_ids_]
+            + [f"pattern:{value}" for value in self.pattern_ids_]
+            + [f"taxonomy:{value}" for value in self.category_ids_]
+        )
+        self.columns_ = {name: index for index, name in enumerate(self.feature_names_)}
+        return self
+
+    def transform(self, X):
+        if not hasattr(self, "columns_"):
+            raise RuntimeError("KnowledgeBaseTextFeatures must be fitted before transform")
+        matrix = np.zeros((len(X), len(self.feature_names_)), dtype=np.float32)
+        category_terms = {}
+        for item in self.taxonomy_.get("categories", []):
+            category = str(item.get("id", ""))
+            terms = set(re.findall(r"[a-z0-9]{3,}", (
+                str(item.get("name", "")) + " " + str(item.get("description", "")
+            )).lower()))
+            category_terms[category] = terms
+        for row_index, value in enumerate(X):
+            text = str(value or "")
+            for hit in match_indicators(text, self.kb_):
+                key = f"indicator:{hit.id}"
+                if key in self.columns_:
+                    matrix[row_index, self.columns_[key]] = 1.0
+                group_key = f"group:{hit.group}"
+                if group_key in self.columns_:
+                    matrix[row_index, self.columns_[group_key]] += 1.0
+            for hit in pattern_hits(text, self.kb_):
+                key = f"pattern:{hit['pattern_id']}"
+                if key in self.columns_:
+                    matrix[row_index, self.columns_[key]] = 1.0
+            low = normalize_message(text).lower()
+            for category, terms in category_terms.items():
+                if any(term in low for term in terms):
+                    key = f"taxonomy:{category}"
+                    if key in self.columns_:
+                        matrix[row_index, self.columns_[key]] = 1.0
+        return csr_matrix(matrix)
+
+    def get_feature_names_out(self, input_features=None):
+        return np.asarray(self.feature_names_, dtype=object)
+
+
+def _text_feature_union(vectorizer: TfidfVectorizer) -> FeatureUnion:
+    return FeatureUnion([
+        ("text_tfidf", vectorizer),
+        ("knowledge_base", KnowledgeBaseTextFeatures()),
+    ])
+
+
 def build_word_pipeline(C: float = 1.0) -> Pipeline:
+    vectorizer = TfidfVectorizer(ngram_range=(1, 2), min_df=2, max_features=20000,
+                                 sublinear_tf=True, strip_accents="unicode", lowercase=True)
     return Pipeline([
-        ("tfidf", TfidfVectorizer(ngram_range=(1, 2), min_df=2, max_features=20000,
-                                 sublinear_tf=True, strip_accents="unicode", lowercase=True)),
+        ("features", _text_feature_union(vectorizer)),
         ("clf", LogisticRegression(C=C, max_iter=1000, class_weight="balanced", random_state=42)),
     ])
 
 
 def build_char_pipeline(C: float = 1.0) -> Pipeline:
+    vectorizer = TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), min_df=2,
+                                 max_features=40000, sublinear_tf=True, lowercase=True)
     return Pipeline([
-        ("tfidf", TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), min_df=2,
-                                 max_features=40000, sublinear_tf=True, lowercase=True)),
+        ("features", _text_feature_union(vectorizer)),
         ("clf", LogisticRegression(C=C, max_iter=1000, class_weight="balanced", random_state=42)),
     ])
 
 
 def build_svm_pipeline() -> Pipeline:
+    vectorizer = TfidfVectorizer(ngram_range=(1, 2), min_df=2,
+                                 max_features=20000, sublinear_tf=True)
     return Pipeline([
-        ("tfidf", TfidfVectorizer(ngram_range=(1, 2), min_df=2, max_features=20000, sublinear_tf=True)),
+        ("features", _text_feature_union(vectorizer)),
         ("clf", LinearSVC(C=0.8, class_weight="balanced", random_state=42)),
+    ])
+
+
+def build_word_rf_pipeline() -> Pipeline:
+    from sklearn.ensemble import RandomForestClassifier
+    vectorizer = TfidfVectorizer(ngram_range=(1, 2), min_df=2,
+                                 max_features=8000, sublinear_tf=True)
+    return Pipeline([
+        ("features", _text_feature_union(vectorizer)),
+        ("clf", RandomForestClassifier(n_estimators=120, n_jobs=-1,
+                                       random_state=42, class_weight="balanced")),
     ])
