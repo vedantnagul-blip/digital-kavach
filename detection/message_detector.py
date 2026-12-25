@@ -93,6 +93,10 @@ class MessageDetector:
         # Category is descriptive metadata, never a fraud verdict by itself.
         self.category_model = load_model("category_model")
         self.category_meta = load_metadata("category_model")
+        if (self.category_model is not None
+                and self.category_meta.get("feature_schema_version") != "category-kb-taxonomy-v1"):
+            self.category_model = None
+            self.category_meta = {}
         self.category_model_version = (self.category_meta.get("version", "none")
                                        if self.category_model is not None else "none")
 
