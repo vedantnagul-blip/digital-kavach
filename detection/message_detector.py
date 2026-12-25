@@ -84,6 +84,11 @@ class MessageDetector:
         self.model = load_model(model_name)
         self.model_meta = load_metadata(model_name)
         self.model_version = self.model_meta.get("version", "none") if self.model else "none"
+        # Category is descriptive metadata, never a fraud verdict by itself.
+        self.category_model = load_model("category_model")
+        self.category_meta = load_metadata("category_model")
+        self.category_model_version = (self.category_meta.get("version", "none")
+                                       if self.category_model is not None else "none")
 
     def analyse(self, text: str, sender: str | None = None) -> DetectionResult:
         """Analyse message content without allowing malformed input to escape."""
@@ -129,6 +134,27 @@ class MessageDetector:
                                       f"Offline message model {self.model_version}", 0.6, 20))
         else:
             details["ml_score"] = None
+
+        # 2b) Independent category classifier. It describes the likely scam
+        # category only; category prediction never increases risk on its own.
+        if self.category_model is not None:
+            try:
+                category = str(self.category_model.predict([raw])[0])
+                category_score = None
+                if hasattr(self.category_model, "predict_proba"):
+                    probabilities = self.category_model.predict_proba([raw])[0]
+                    category_score = float(max(probabilities))
+                details["category_prediction"] = {
+                    "category": category,
+                    "score": round(category_score, 4) if category_score is not None else None,
+                    "score_is_calibrated": False,
+                    "model_version": self.category_model_version,
+                }
+            except Exception as exc:  # noqa: BLE001 - specialist failure is non-fatal
+                details["category_prediction"] = None
+                details["category_model_error"] = type(exc).__name__
+        else:
+            details["category_prediction"] = None
 
         # 3) Links embedded in the message: separate URL/domain evidence.
         found = extract_message_urls(raw)
