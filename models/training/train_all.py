@@ -31,7 +31,8 @@ from config.logging_config import get_logger                                   #
 from datasets.downloaders import utcnow                                         # noqa: E402
 from datasets.preprocessing import PREPROCESSING_VERSION, normalize_url, registered_domain  # noqa: E402
 from datasets.registry import SOURCES                                      # noqa: E402
-from features.text_features import build_char_pipeline, build_svm_pipeline, build_word_pipeline  # noqa: E402
+from features.text_features import (build_char_pipeline, build_svm_pipeline,
+                                     build_word_pipeline, build_word_rf_pipeline)  # noqa: E402
 from features.url_features import ML_FEATURES, extract_url_features            # noqa: E402
 from models.evaluation.metrics import compute_metrics                          # noqa: E402
 from features.domain_features import analyse_brand                             # noqa: E402
@@ -475,12 +476,7 @@ def train_message_models() -> dict:
         "tfidf_word_logistic_regression": build_word_pipeline(),
         "tfidf_char_logistic_regression": build_char_pipeline(),
         "tfidf_word_linear_svm": build_svm_pipeline(),
-        "tfidf_word_random_forest": __import__("sklearn.pipeline", fromlist=["Pipeline"]).Pipeline([
-            ("tfidf", __import__("sklearn.feature_extraction.text", fromlist=["TfidfVectorizer"]).TfidfVectorizer(
-                ngram_range=(1, 2), min_df=2, max_features=8000, sublinear_tf=True)),
-            ("clf", RandomForestClassifier(n_estimators=120, n_jobs=-1, random_state=SEED,
-                                           class_weight="balanced")),
-        ]),
+        "tfidf_word_random_forest": build_word_rf_pipeline(),
     }
     results, validation_fitted = [], {}
     for name, model in candidates.items():
