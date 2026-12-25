@@ -58,7 +58,9 @@ class EvidenceAggregator:
         embedded_brand_scores = [value for value in embedded_brand_scores if value is not None]
         direct_url_score = (self._valid_score(details.get("ml_score"))
                             if input_type in {"url", "domain"} else None)
-        direct_brand_score = self._valid_score(details.get("domain_brand_model_score"))
+        direct_brand_score = self._valid_score(
+            details.get("domain_brand_model_score", details.get("brand_model_score"))
+        )
         model_outputs = {
             "url_model": direct_url_score if direct_url_score is not None else
                 (max(embedded_url_scores) if embedded_url_scores else None),
