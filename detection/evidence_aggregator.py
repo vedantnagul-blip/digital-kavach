@@ -70,7 +70,9 @@ class EvidenceAggregator:
                 (max(embedded_brand_scores) if embedded_brand_scores else None),
             "category_model": details.get("category_prediction"),
         }
-        uncertainty = []
+        uncertainty = [
+            "Model scores are specialist signals, not calibrated real-world fraud probabilities"
+        ]
         for name, output in model_outputs.items():
             if output is None:
                 uncertainty.append(f"{name}: unavailable or not applicable")
