@@ -199,7 +199,9 @@ def _atomic_joblib_dump(model, path: Path) -> None:
     try:
         joblib.dump(model, temporary, compress=3)
         if path.is_file():
-            backup = path.with_name(path.stem + ".previous" + path.suffix)
+            backup_dir = path.parent / "backups"
+            backup_dir.mkdir(parents=True, exist_ok=True)
+            backup = backup_dir / path.name
             shutil.copy2(path, backup)
         os.replace(temporary, path)
     finally:
