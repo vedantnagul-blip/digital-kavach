@@ -580,8 +580,12 @@ def train_brand_model() -> dict:
     from sklearn.feature_extraction.text import TfidfVectorizer
     from sklearn.pipeline import Pipeline
 
-    kb = json.loads((KB / "brand_domains.json").read_text(encoding="utf-8"))["records"]
-    tokens = sorted({r["domain"].split(".")[0] for r in kb if len(r["domain"].split(".")[0]) >= 4})
+    all_brand_records = json.loads((KB / "brand_domains.json").read_text(encoding="utf-8"))["records"]
+    # Candidate/unreviewed records are not trusted negatives or official anchors.
+    kb = [r for r in all_brand_records
+          if r.get("verification_status") in {"curated_official_reference", "reviewed_official"}]
+    tokens = sorted({r["domain"].split(".")[0] for r in kb
+                     if len(r["domain"].split(".")[0]) >= 4})
     random.seed(SEED)
     positive: dict[str, str] = {}
     negative: dict[str, str] = {}
@@ -664,7 +668,8 @@ def train_category_model() -> dict:
     from sklearn.feature_extraction.text import TfidfVectorizer
     from sklearn.metrics import accuracy_score, classification_report, f1_score
     from sklearn.model_selection import GroupShuffleSplit
-    from sklearn.pipeline import Pipeline
+    from sklearn.pipeline import FeatureUnion, Pipeline
+    from features.text_features import KnowledgeBaseTextFeatures
     from datasets.preprocessing import dedup_key_message
 
     source_path = PROC / "indian_messages.csv"
@@ -743,9 +748,12 @@ def train_category_model() -> dict:
 
     train_idx, test_idx, split_seed = split
     model = Pipeline([
-        ("tfidf", TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5),
-                                  min_df=1, max_features=30000,
-                                  sublinear_tf=True)),
+        ("features", FeatureUnion([
+            ("char_tfidf", TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5),
+                                           min_df=1, max_features=30000,
+                                           sublinear_tf=True)),
+            ("knowledge_base", KnowledgeBaseTextFeatures()),
+        ])),
         ("clf", LogisticRegression(max_iter=1200, class_weight="balanced",
                                    random_state=SEED)),
     ])
