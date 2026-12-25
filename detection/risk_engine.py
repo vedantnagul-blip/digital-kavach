@@ -213,7 +213,9 @@ class RiskEngine:
                          sender_authenticity=res.details.get("sender_authenticity", "not_applicable"),
                          input_type=res.input_type,
                          model_version=(self.message_detector.model_version if res.input_type == "message"
-                                        else self.url_detector.model_version))
+                                        else self.url_detector.model_version),
+                         model_outputs=aggregation.model_outputs,
+                         evidence_aggregation=aggregation.as_dict())
         if self.log_predictions:
             try:
                 Repository().log_prediction(res.input_type, verdict, score, conf,
