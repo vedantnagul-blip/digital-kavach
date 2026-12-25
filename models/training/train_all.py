@@ -191,6 +191,28 @@ def _positive_scores(model, X: np.ndarray) -> np.ndarray:
     return np.asarray(model.predict(X), dtype=float).reshape(-1)
 
 
+def _atomic_joblib_dump(model, path: Path) -> None:
+    """Promote a fitted model only after its complete artifact is written."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + ".tmp")
+    try:
+        joblib.dump(model, temporary, compress=3)
+        os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def _atomic_write_text(path: Path, content: str) -> None:
+    """Atomically replace metadata/report text after a successful write."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + ".tmp")
+    try:
+        temporary.write_text(content, encoding="utf-8")
+        os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
 def _size_bytes(model) -> int:
     p = MODELS / ".size_probe.joblib"
     joblib.dump(model, p, compress=3)
@@ -278,7 +300,7 @@ def train_url_models() -> dict:
     best = {**selected, **{f"test_{k}": v for k, v in test_metrics.items()}}
     tranco = pd.read_csv(PROC / "tranco_holdout_domains.csv", encoding="utf-8")
     url_model_path = MODELS / "url_model.joblib"
-    joblib.dump(model, url_model_path, compress=3)
+    _atomic_joblib_dump(model, url_model_path)
     meta = {"name": "url_model",
             "training_provenance": _training_provenance([PROC / "url_dataset.csv"], url_model_path, ["phiusiil", "tranco"]), "version": f"url-{utcnow()[:10]}-group42", "algorithm": name,
             "feature_set": ML_FEATURES, "n_features": len(ML_FEATURES),
@@ -529,7 +551,7 @@ def train_message_models() -> dict:
     best = {**best, **{f"test_{k}": v for k, v in test_metrics.items()},
             **{f"holdout_{k}": v for k, v in hold_metrics.items()}}
     message_model_path = MODELS / "message_model.joblib"
-    joblib.dump(final_model, message_model_path, compress=3)
+    _atomic_joblib_dump(final_model, message_model_path)
     split_meta = {
         "strategy": "StratifiedGroupKFold: 20% test groups, then 25% of remaining groups for validation",
         "grouping": "synthetic rows grouped by source+template_id, then source+pattern_id, then normalized text; real UCI SMS rows grouped by normalized text",
@@ -634,7 +656,7 @@ def train_brand_model() -> dict:
     test_scores = _positive_scores(model, [X[i] for i in test_idx])
     metrics = compute_metrics(y[test_idx], pred, y_score=test_scores)
     brand_model_path = MODELS / "brand_model.joblib"
-    joblib.dump(model, brand_model_path, compress=3)
+    _atomic_joblib_dump(model, brand_model_path)
     meta = {"name": "brand_model",
             "training_provenance": _training_provenance(
                 [KB / "brand_domains.json", PROC / "tranco_domains.csv"], brand_model_path, ["tranco"]), "version": f"brand-{utcnow()[:10]}-group42",
@@ -789,17 +811,19 @@ def train_category_model() -> dict:
         return result
 
     MODELS.mkdir(parents=True, exist_ok=True)
+    # Evaluation is complete; refit the deployable artifact on all approved
+    # labelled rows while preserving the independent test metrics above.
+    model.fit(frame["text"].tolist(), labels)
     model_path = MODELS / "category_model.joblib"
-    temporary_path = MODELS / "category_model.joblib.tmp"
-    joblib.dump(model, temporary_path, compress=3)
-    os.replace(temporary_path, model_path)
+    _atomic_joblib_dump(model, model_path)
     metadata = {
         "name": "category_model",
         "version": f"category-{utcnow()[:10]}-group{split_seed}",
         "algorithm": "character TF-IDF + LogisticRegression",
         "taxonomy_version": taxonomy.get("version"),
         "categories": sorted(unique_labels),
-        "training_rows": int(len(train_idx)),
+        "training_rows": int(len(frame)),
+        "evaluation_train_rows": int(len(train_idx)),
         "test_rows": int(len(test_idx)),
         "category_counts": counts,
         "split_seed": split_seed,
@@ -811,8 +835,9 @@ def train_category_model() -> dict:
         ),
         "warning": "Category labels are not fraud verdict labels. Inspect dataset origin and human-review status before deployment.",
     }
-    (MODELS / "category_model.metadata.json").write_text(
-        json.dumps(metadata, indent=2), encoding="utf-8"
+    _atomic_write_text(
+        MODELS / "category_model.metadata.json",
+        json.dumps(metadata, indent=2, ensure_ascii=False),
     )
     result = {
         "task": "scam_category_classification",
