@@ -18,6 +18,7 @@ from database.repository import Repository, ThreatIndex
 from detection import DetectionResult, RiskResult, Signal
 from detection.message_detector import MessageDetector
 from detection.url_detector import URLDetector, analyse_upi_uri
+from detection.evidence_aggregator import EvidenceAggregator
 
 log = get_logger("detection.risk_engine")
 
@@ -57,6 +58,7 @@ class RiskEngine:
         self.index = index or ThreatIndex.load()
         self.url_detector = URLDetector(self.index)
         self.message_detector = MessageDetector(url_detector=self.url_detector)
+        self.evidence_aggregator = EvidenceAggregator()
         self.log_predictions = log_predictions
 
     # ------------------------------------------------------------ aggregation
@@ -161,13 +163,16 @@ class RiskEngine:
             score = max(score, 35.0)
 
         score = round(max(0.0, min(100.0, score)), 2)
-        verdict = "SCAM" if score >= SCAM_MIN else "SUSPICIOUS" if score > SAFE_MAX else "SAFE"
         positive_allowlist = bool(res.details.get("positive_allowlist")
                                   or res.details.get("domain_positive_allowlist")
                                   or any(s.id in {"brand_official_domain", "verified_domain"}
                                          for s in res.signals))
-        if res.input_type in {"url", "domain"} and not positive_allowlist and verdict == "SAFE":
-            verdict = "UNVERIFIED"
+        aggregation = self.evidence_aggregator.aggregate(
+            risk_score=score, input_type=res.input_type, signals=res.signals,
+            details=res.details, positive_allowlist=positive_allowlist,
+        )
+        score, verdict = aggregation.risk_score, aggregation.verdict
+        res.details["evidence_aggregation"] = aggregation.as_dict()
 
         signals = res.signals
         n_verified = sum(1 for x in signals if x.group == "verified_threat_intelligence")
