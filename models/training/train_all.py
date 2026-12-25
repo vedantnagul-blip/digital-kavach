@@ -302,7 +302,11 @@ def train_url_models() -> dict:
     url_model_path = MODELS / "url_model.joblib"
     _atomic_joblib_dump(model, url_model_path)
     meta = {"name": "url_model",
-            "training_provenance": _training_provenance([PROC / "url_dataset.csv"], url_model_path, ["phiusiil", "tranco"]), "version": f"url-{utcnow()[:10]}-group42", "algorithm": name,
+            "training_provenance": _training_provenance(
+                [PROC / "url_dataset.csv", KB / "brand_domains.json",
+                 KB / "verified_domains.json"],
+                url_model_path, ["phiusiil", "tranco"]
+            ), "version": f"url-{utcnow()[:10]}-group42", "algorithm": name,
             "feature_set": ML_FEATURES, "n_features": len(ML_FEATURES),
             "training_rows": int(len(fit_indices)), "validation_rows": int(len(va)),
             "test_rows": int(len(te)),
@@ -562,7 +566,8 @@ def train_message_models() -> dict:
     }
     meta = {"name": "message_model", "feature_schema_version": "message-kb-taxonomy-v1", "version": f"msg-{utcnow()[:10]}-group42", "algorithm": name,
             "training_provenance": _training_provenance(
-                [PROC / "sms_messages.csv", PROC / "indian_messages.csv", PROC / "holdout_eval.csv"],
+                [PROC / "sms_messages.csv", PROC / "indian_messages.csv", PROC / "holdout_eval.csv",
+                 KB / "indian_scam_patterns.json", KB / "scam_taxonomy.json"],
                 message_model_path, ["sms_spam_collection", "curated_indian_messages"]),
             "training_rows": int(len(fit_indices)), "validation_rows": int(len(va)),
             "test_rows": int(len(te)), "holdout_rows": int(len(Xh)),
@@ -833,7 +838,7 @@ def train_category_model() -> dict:
         "metrics": metrics,
         "trained_at": utcnow(),
         "training_provenance": _training_provenance(
-            [source_path, taxonomy_path], model_path
+            [source_path, taxonomy_path, KB / "indian_scam_patterns.json"], model_path
         ),
         "warning": "Category labels are not fraud verdict labels. Inspect dataset origin and human-review status before deployment.",
     }
