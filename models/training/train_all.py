@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 import random
+import shutil
 import sys
 import time
 from pathlib import Path
@@ -197,6 +198,9 @@ def _atomic_joblib_dump(model, path: Path) -> None:
     temporary = path.with_name(path.name + ".tmp")
     try:
         joblib.dump(model, temporary, compress=3)
+        if path.is_file():
+            backup = path.with_name(path.stem + ".previous" + path.suffix)
+            shutil.copy2(path, backup)
         os.replace(temporary, path)
     finally:
         temporary.unlink(missing_ok=True)
@@ -324,7 +328,7 @@ def train_url_models() -> dict:
             "tranco_validation_control_rows": int(len(tranco_validation)),
             "tranco_holdout_control_rows": int(len(tranco)),
             "note": "Trained on historical PhiUSIIL URLs plus Tranco popularity controls. Tranco is not verified safe ground truth; model output is a signal, not proof of fraud."}
-    (MODELS / "url_model.metadata.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    _atomic_write_text(MODELS / "url_model.metadata.json", json.dumps(meta, indent=2, ensure_ascii=False))
 
     te_df = df.iloc[te][["url", "label", "domain_group"]].copy()
     te_df["pred"] = test_pred
@@ -580,7 +584,7 @@ def train_message_models() -> dict:
                                           else "unavailable_after_leakage_filtering"),
             "trained_at": utcnow(),
             "warning": "Indian-language data is synthetic. Holdout metrics are diagnostic only and do not establish real-world accuracy."}
-    (MODELS / "message_model.metadata.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    _atomic_write_text(MODELS / "message_model.metadata.json", json.dumps(meta, indent=2, ensure_ascii=False))
 
     out = {"task": "scam_message_classification", "trained_at": utcnow(),
            "rows": int(len(df)), "dedup": st.as_dict(), "split": split_meta,
@@ -672,7 +676,7 @@ def train_brand_model() -> dict:
             "train_groups": int(len(set(groups[train_idx]))), "test_groups": int(len(set(groups[test_idx]))),
             "selected_metrics": metrics, "trained_at": utcnow(),
             "warning": "Trained entirely on synthetic .example lookalikes and curated negatives. Auxiliary weak signal only; never a confirmed-malicious verdict."}
-    (MODELS / "brand_model.metadata.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    _atomic_write_text(MODELS / "brand_model.metadata.json", json.dumps(meta, indent=2, ensure_ascii=False))
     out = {"task": "brand_impersonation", "trained_at": utcnow(),
            "positive_examples": len(positive), "negative_examples": len(negative),
            "training_seconds": round(train_s, 2), "inference_ms_per_1000": round(infer_ms * 1000, 2),
