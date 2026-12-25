@@ -50,12 +50,35 @@ def cmd_batch(args: argparse.Namespace) -> int:
 
 def cmd_status(args: argparse.Namespace) -> int:
     from database.repository import Repository, ThreatIndex
-    from models.prediction import available_models
+    from models.prediction import available_models, load_model, load_metadata
     from config.settings import MODELS
     idx = ThreatIndex.load()
+    model_names = ("url_model", "message_model", "brand_model", "category_model")
+    runtime_models = {}
+    for model_name in model_names:
+        metadata = load_metadata(model_name)
+        artifact_loaded = load_model(model_name) is not None
+        if model_name == "url_model":
+            from features.url_features import ML_FEATURES
+            schema_ok = list(metadata.get("feature_set", [])) == list(ML_FEATURES)
+        elif model_name == "message_model":
+            schema_ok = metadata.get("feature_schema_version") == "message-kb-taxonomy-v1"
+        elif model_name == "brand_model":
+            schema_ok = metadata.get("training_policy_version") == "curated-official-domain-negatives-v1"
+        else:
+            schema_ok = metadata.get("feature_schema_version") == "category-kb-taxonomy-v1"
+        runtime_models[model_name] = {
+            "artifact_exists": (MODELS / f"{model_name}.joblib").is_file(),
+            "metadata_exists": (MODELS / f"{model_name}.metadata.json").is_file(),
+            "integrity_loadable": artifact_loaded,
+            "schema_compatible": schema_ok,
+            "runtime_ready": bool(artifact_loaded and schema_ok),
+            "version": metadata.get("version", "none"),
+        }
     info = {
         "database_tables": Repository().counts(),
         "models": {m: (MODELS / f"{m}.metadata.json").exists() for m in available_models()},
+        "model_runtime": runtime_models,
         "offline_index": {
             "verified_phishing_urls": len(idx.phishing_urls),
             "malware_urls": len(idx.malware_urls),
