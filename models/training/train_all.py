@@ -560,7 +560,7 @@ def train_message_models() -> dict:
         "test_groups": int(len(set(groups[te]))),
         "group_overlap": False,
     }
-    meta = {"name": "message_model", "version": f"msg-{utcnow()[:10]}-group42", "algorithm": name,
+    meta = {"name": "message_model", "feature_schema_version": "message-kb-taxonomy-v1", "version": f"msg-{utcnow()[:10]}-group42", "algorithm": name,
             "training_provenance": _training_provenance(
                 [PROC / "sms_messages.csv", PROC / "indian_messages.csv", PROC / "holdout_eval.csv"],
                 message_model_path, ["sms_spam_collection", "curated_indian_messages"]),
@@ -658,6 +658,7 @@ def train_brand_model() -> dict:
     brand_model_path = MODELS / "brand_model.joblib"
     _atomic_joblib_dump(model, brand_model_path)
     meta = {"name": "brand_model",
+            "training_policy_version": "curated-official-domain-negatives-v1",
             "training_provenance": _training_provenance(
                 [KB / "brand_domains.json", PROC / "tranco_domains.csv"], brand_model_path, ["tranco"]), "version": f"brand-{utcnow()[:10]}-group42",
             "algorithm": "char_wb TF-IDF + LogisticRegression",
@@ -818,6 +819,7 @@ def train_category_model() -> dict:
     _atomic_joblib_dump(model, model_path)
     metadata = {
         "name": "category_model",
+        "feature_schema_version": "category-kb-taxonomy-v1",
         "version": f"category-{utcnow()[:10]}-group{split_seed}",
         "algorithm": "character TF-IDF + LogisticRegression",
         "taxonomy_version": taxonomy.get("version"),
