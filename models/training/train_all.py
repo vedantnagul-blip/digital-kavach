@@ -733,13 +733,20 @@ def train_category_model() -> dict:
     frame = frame[keep].copy()
     frame["text"] = frame["text"].fillna("").astype(str).str.strip()
     frame["category"] = frame["category"].fillna("").astype(str).str.strip()
-    frame = frame[(frame["text"] != "") & frame["category"].isin(allowed)]
+    frame = frame[(frame["text"] != "") & frame["category"].isin(allowed)].copy()
+    conflicting_texts = set(
+        frame.groupby("text")["category"].nunique().loc[lambda values: values > 1].index
+    )
+    conflict_rows_removed = int(frame["text"].isin(conflicting_texts).sum())
+    if conflicting_texts:
+        frame = frame[~frame["text"].isin(conflicting_texts)].copy()
     frame = frame.drop_duplicates(subset=["text", "category"]).reset_index(drop=True)
     counts = {str(k): int(v) for k, v in frame["category"].value_counts().items()}
     if len(counts) < 2:
         result = {"task": "scam_category_classification", "status": "skipped",
                   "reason": "At least two taxonomy categories with explicit labelled examples are required.",
-                  "category_counts": counts}
+                  "category_counts": counts,
+                  "conflicting_text_rows_removed": conflict_rows_removed}
         report_path.write_text(json.dumps(result, indent=2), encoding="utf-8")
         return result
 
@@ -774,6 +781,7 @@ def train_category_model() -> dict:
             "task": "scam_category_classification", "status": "skipped",
             "reason": "Insufficient independent pattern/template families for leakage-safe category evaluation. Add reviewed examples across multiple families per category.",
             "category_counts": counts,
+            "conflicting_text_rows_removed": conflict_rows_removed,
             "category_family_counts": {str(k): int(v) for k, v in group_counts.items()},
             "model_promoted": False,
         }
