@@ -83,6 +83,12 @@ class MessageDetector:
         self.urls = url_detector or URLDetector()
         self.model = load_model(model_name)
         self.model_meta = load_metadata(model_name)
+        # Old artifacts do not contain the shared KB feature transformer.
+        # Keep deterministic rules active rather than silently using stale ML.
+        if (self.model is not None
+                and self.model_meta.get("feature_schema_version") != "message-kb-taxonomy-v1"):
+            self.model = None
+            self.model_meta = {}
         self.model_version = self.model_meta.get("version", "none") if self.model else "none"
         # Category is descriptive metadata, never a fraud verdict by itself.
         self.category_model = load_model("category_model")
