@@ -113,7 +113,12 @@ def main() -> int:
                          ("update", "update_intelligence"), ("report", "generate_reports")]:
         p = sub.add_parser(name, help=f"run scripts/{script}.py")
         p.add_argument("extra", nargs="*", help="arguments passed to the script")
-        p.set_defaults(func=lambda a, s=script: _run_script(s, a.extra))
+        if name == "train":
+            p.add_argument("--task", choices=["all", "url", "message", "brand", "category"], default=None)
+            p.set_defaults(func=lambda a, s=script: _run_script(
+                s, (["--task", a.task] if a.task else []) + a.extra))
+        else:
+            p.set_defaults(func=lambda a, s=script: _run_script(s, a.extra))
     args = ap.parse_args()
     return args.func(args)
 
