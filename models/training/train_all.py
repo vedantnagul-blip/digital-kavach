@@ -724,8 +724,15 @@ def train_category_model() -> dict:
         return result
 
     taxonomy = json.loads(taxonomy_path.read_text(encoding="utf-8"))
-    allowed = {str(item["id"]) for item in taxonomy.get("categories", [])
-               if item.get("id")}
+    category_lookup = {}
+    for item in taxonomy.get("categories", []):
+        category_id = str(item.get("id", "")).strip()
+        if category_id:
+            category_lookup[category_id.casefold()] = category_id
+        category_name = str(item.get("name", "")).strip()
+        if category_name:
+            category_lookup[category_name.casefold()] = category_id
+    allowed = set(category_lookup.values()) - {""}
     keep = ["text", "category"] + [
         col for col in ("pattern_id", "template_id", "origin", "source")
         if col in frame.columns
@@ -733,6 +740,9 @@ def train_category_model() -> dict:
     frame = frame[keep].copy()
     frame["text"] = frame["text"].fillna("").astype(str).str.strip()
     frame["category"] = frame["category"].fillna("").astype(str).str.strip()
+    frame["category"] = frame["category"].map(
+        lambda value: category_lookup.get(value.casefold(), "")
+    )
     frame = frame[(frame["text"] != "") & frame["category"].isin(allowed)].copy()
     conflicting_texts = set(
         frame.groupby("text")["category"].nunique().loc[lambda values: values > 1].index
