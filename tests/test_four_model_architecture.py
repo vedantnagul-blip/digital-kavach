@@ -74,3 +74,5 @@ def test_message_aggregation_receives_embedded_url_and_brand_models():
     assert result.model_outputs["url_model"] == 0.72
     assert result.model_outputs["brand_model"] == 0.91
     assert result.model_outputs["category_model"]["category"] == "banking_fraud"
+    assert result.calibration_status["url_model"] == "uncalibrated_signal"
+    assert result.calibration_status["category_model"] == "uncalibrated_signal"
