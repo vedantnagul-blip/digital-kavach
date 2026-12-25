@@ -83,7 +83,22 @@ class MessageDetector:
         self.urls = url_detector or URLDetector()
         self.model = load_model(model_name)
         self.model_meta = load_metadata(model_name)
+        # Old artifacts do not contain the shared KB feature transformer.
+        # Keep deterministic rules active rather than silently using stale ML.
+        if (self.model is not None
+                and self.model_meta.get("feature_schema_version") != "message-kb-taxonomy-v1"):
+            self.model = None
+            self.model_meta = {}
         self.model_version = self.model_meta.get("version", "none") if self.model else "none"
+        # Category is descriptive metadata, never a fraud verdict by itself.
+        self.category_model = load_model("category_model")
+        self.category_meta = load_metadata("category_model")
+        if (self.category_model is not None
+                and self.category_meta.get("feature_schema_version") != "category-kb-taxonomy-v1"):
+            self.category_model = None
+            self.category_meta = {}
+        self.category_model_version = (self.category_meta.get("version", "none")
+                                       if self.category_model is not None else "none")
 
     def analyse(self, text: str, sender: str | None = None) -> DetectionResult:
         """Analyse message content without allowing malformed input to escape."""
@@ -130,20 +145,48 @@ class MessageDetector:
         else:
             details["ml_score"] = None
 
+        # 2b) Independent category classifier. It describes the likely scam
+        # category only; category prediction never increases risk on its own.
+        if self.category_model is not None:
+            try:
+                category = str(self.category_model.predict([raw])[0])
+                category_score = None
+                if hasattr(self.category_model, "predict_proba"):
+                    probabilities = self.category_model.predict_proba([raw])[0]
+                    category_score = float(max(probabilities))
+                details["category_prediction"] = {
+                    "category": category,
+                    "score": round(category_score, 4) if category_score is not None else None,
+                    "score_is_calibrated": False,
+                    "model_version": self.category_model_version,
+                }
+            except Exception as exc:  # noqa: BLE001 - specialist failure is non-fatal
+                details["category_prediction"] = None
+                details["category_model_error"] = type(exc).__name__
+        else:
+            details["category_prediction"] = None
+
         # 3) Links embedded in the message: separate URL/domain evidence.
         found = extract_message_urls(raw)
         details["embedded_urls"] = found
         urls_to_analyse = found[:MAX_EMBEDDED_URLS]
         details["embedded_urls_analysed"] = len(urls_to_analyse)
         details["embedded_urls_omitted"] = max(0, len(found) - len(urls_to_analyse))
+        embedded_specialist_outputs = []
         for u in urls_to_analyse:
             target = u if u.lower().startswith(("http://", "https://")) else "http://" + u
             r = self.urls.analyse(target)
+            embedded_specialist_outputs.append({
+                "url_model_score": r.details.get("ml_score"),
+                "brand_model_score": r.details.get("domain_brand_model_score"),
+                "analysis_valid": r.details.get("valid", True),
+            })
             for s in r.signals:
                 signals.append(Signal(f"embedded_{s.id}", "embedded_url", s.severity,
                                       f"[link in message] {s.description}", s.source,
                                       s.confidence, s.weight))
 
+        details["embedded_specialist_outputs"] = embedded_specialist_outputs
         if details["embedded_urls_omitted"]:
             signals.append(Signal(
                 "embedded_url_analysis_truncated", "embedded_url", "moderate",

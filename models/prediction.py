@@ -48,6 +48,13 @@ def load_model(name: str) -> Any | None:
     if not path.exists():
         return None
     try:
+        metadata = load_metadata(name)
+        expected_hash = metadata.get("training_provenance", {}).get("model_sha256")
+        if expected_hash:
+            actual_hash = hashlib.sha256(path.read_bytes()).hexdigest()
+            if actual_hash != expected_hash:
+                log.warning("model %s failed its metadata SHA-256 integrity check", name)
+                return None
         return joblib.load(path)
     except Exception as exc:                                  # noqa: BLE001
         log.warning("could not load %s: %s", name, exc)

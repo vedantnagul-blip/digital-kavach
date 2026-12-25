@@ -21,7 +21,14 @@ class DomainDetector:
         self.index = index or ThreatIndex.load()
         self.brands = brands or BrandImpersonationDetector(self.index.official_domains)
         self.brand_model = load_model("brand_model")
-        self.brand_model_version = load_metadata("brand_model").get("version", "none") if self.brand_model else "none"
+        brand_meta = load_metadata("brand_model")
+        # Legacy brand artifacts treated unreviewed candidate domains as
+        # legitimate negatives; disable them until the corrected retraining.
+        if (self.brand_model is not None
+                and brand_meta.get("training_policy_version") != "curated-official-domain-negatives-v1"):
+            self.brand_model = None
+            brand_meta = {}
+        self.brand_model_version = brand_meta.get("version", "none") if self.brand_model else "none"
 
     def analyse(self, url_or_domain: str) -> DetectionResult:
         """Analyse a hostname without letting malformed input escape."""

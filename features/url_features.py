@@ -8,15 +8,56 @@ legitimate rows. We therefore EXCLUDE `is_https` and `has_www` from the ML
 feature vector (see ML_FEATURES) and never use them to declare a URL safe.
 """
 from __future__ import annotations
+import json
 import math
 import re
 from collections import Counter
+from functools import lru_cache
+from pathlib import Path
 from urllib.parse import urlsplit
 
+from config.settings import KB
 from datasets.preprocessing import domain_parts, is_ip_host
 
 SUSPICIOUS_EXT = (".exe", ".apk", ".zip", ".rar", ".scr", ".js", ".vbs", ".bat", ".msi", ".dmg")
 CREDENTIAL_TOKENS = ("login", "verify", "secure", "account", "update", "signin", "banking", "kyc", "wallet")
+
+
+
+@lru_cache(maxsize=1)
+def _knowledge_base_domains() -> tuple[frozenset[str], frozenset[str], frozenset[str]]:
+    """Load only reviewed official-domain references for deterministic URL features."""
+    brand_domains: set[str] = set()
+    brand_tokens: set[str] = set()
+    verified_domains: set[str] = set()
+    try:
+        payload = json.loads((KB / "brand_domains.json").read_text(encoding="utf-8"))
+        for record in payload.get("records", []):
+            if record.get("verification_status") not in {"curated_official_reference", "reviewed_official"}:
+                continue
+            domain = str(record.get("domain", "")).strip().lower()
+            if domain:
+                brand_domains.add(domain)
+                token = domain.split(".")[0]
+                if len(token) >= 3:
+                    brand_tokens.add(token)
+    except (OSError, ValueError, TypeError):
+        pass
+    try:
+        payload = json.loads((KB / "verified_domains.json").read_text(encoding="utf-8"))
+        for record in payload.get("records", []):
+            if record.get("verification_status") not in {"curated_official_reference", "reviewed_official"}:
+                continue
+            domain = str(record.get("domain", "")).strip().lower()
+            if domain:
+                verified_domains.add(domain)
+    except (OSError, ValueError, TypeError):
+        pass
+    return frozenset(brand_domains), frozenset(brand_tokens), frozenset(verified_domains)
+
+
+def _matches_domain(host: str, domains: frozenset[str]) -> bool:
+    return any(host == domain or host.endswith("." + domain) for domain in domains)
 
 
 def _entropy(s: str) -> float:
@@ -77,7 +118,21 @@ def extract_url_features(url: str) -> dict[str, float]:
             "digit_in_domain": float(any(c.isdigit() for c in reg)),
             "path_has_brand_token": float(any(t in path.lower() for t in ("sbi", "hdfc", "icici", "axis", "paytm", "phonepe", "paypal", "amazon", "flipkart"))),
             "has_fragment": float("#" in s),
+            "kb_brand_domain_match": 0.0,
+            "kb_verified_domain_match": 0.0,
+            "kb_brand_token_in_host": 0.0,
+            "kb_brand_lure_combination": 0.0,
         })
+        brand_domains, brand_tokens, trusted_domains = _knowledge_base_domains()
+        out["kb_brand_domain_match"] = float(_matches_domain(host, brand_domains))
+        out["kb_verified_domain_match"] = float(_matches_domain(host, trusted_domains))
+        host_labels = set(re.split(r"[^a-z0-9]+", host.lower()))
+        brand_hit = any(token in host_labels for token in brand_tokens)
+        lure_hit = any(token in host.lower() for token in (
+            "verify", "secure", "login", "update", "support", "kyc", "refund", "reward"
+        ))
+        out["kb_brand_token_in_host"] = float(brand_hit)
+        out["kb_brand_lure_combination"] = float(brand_hit and lure_hit)
     except (ValueError, AttributeError):
         out["url_length"] = float(len(s))
     return out
@@ -92,7 +147,8 @@ ALL_FEATURES = [
     "longest_host_token", "num_query_params", "percent_encoded",
     "double_slash_in_path", "credential_token_in_path", "credential_token_in_host",
     "domain_length", "hyphen_in_domain", "digit_in_domain",
-    "path_has_brand_token", "has_fragment",
+    "path_has_brand_token", "has_fragment", "kb_brand_domain_match",
+    "kb_verified_domain_match", "kb_brand_token_in_host", "kb_brand_lure_combination",
 ]
 
 # Excluded from ML: dataset-collection artifacts, not real-world evidence.

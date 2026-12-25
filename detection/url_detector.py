@@ -77,6 +77,13 @@ class URLDetector:
         self.domains = domain_detector or DomainDetector(self.index)
         self.model = load_model(model_name)
         self.model_meta = load_metadata(model_name)
+        # Never feed a new feature vector to an artifact trained with a
+        # different schema. Keep rule-based URL analysis available offline.
+        if self.model is not None:
+            from features.url_features import ML_FEATURES
+            if list(self.model_meta.get("feature_set", [])) != list(ML_FEATURES):
+                self.model = None
+                self.model_meta = {}
         self.model_version = self.model_meta.get("version", "none") if self.model else "none"
 
     def analyse(self, url: str) -> DetectionResult:

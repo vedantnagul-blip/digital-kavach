@@ -49,6 +49,8 @@ class RiskResult:
     input_type: str
     model_version: str = "none"
     timestamp: str = field(default_factory=utcnow)
+    model_outputs: dict[str, Any] = field(default_factory=dict)
+    evidence_aggregation: dict[str, Any] = field(default_factory=dict)
 
     def as_dict(self) -> dict[str, Any]:
         return asdict(self)
