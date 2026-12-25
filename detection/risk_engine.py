@@ -167,7 +167,11 @@ class RiskEngine:
                                   or res.details.get("domain_positive_allowlist")
                                   or any(s.id in {"brand_official_domain", "verified_domain"}
                                          for s in res.signals))
-        aggregation = self.evidence_aggregator.aggregate(
+        # Tests and downstream integrations sometimes construct a lightweight
+        # RiskEngine via __new__ to exercise _combine directly. Keep this
+        # boundary robust even when __init__ was intentionally bypassed.
+        aggregator = getattr(self, "evidence_aggregator", None) or EvidenceAggregator()
+        aggregation = aggregator.aggregate(
             risk_score=score, input_type=res.input_type, signals=res.signals,
             details=res.details, positive_allowlist=positive_allowlist,
         )
