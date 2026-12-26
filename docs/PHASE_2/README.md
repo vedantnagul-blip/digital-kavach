@@ -1,82 +1,73 @@
 # Phase 2 — Dataset research, acquisition governance and quality validation
 
-**Research cut-off:** 2026-12-26  
-**Base:** `main` at `ac933fd245c97dee933a2dae4450a703a51e5ff6`  
-**Work branch:** `phase2/dataset-governance-2026-12-26`  
-**Status:** IN PROGRESS — governance foundation only; dataset acceptance is not yet granted.
+**Last verified against main:** `9786300b4b052beede9a92e249250835d367e4ca` (PR #37 merged)  
+**Current work branch:** `phase2/close-evidence-gates-2026-12-26`  
+**Status:** TECHNICAL ACQUISITION AND AUDIT IMPLEMENTED; FINAL ACCEPTANCE BLOCKED BY EXTERNAL GOVERNANCE.
 
-## Purpose
+## Scope
 
-Create a lawful, reproducible, leakage-resistant dataset foundation for Digital Kavach. Phase 2 is not model training. A source being public, downloadable, indexed, or described in a paper does not automatically authorize collection, retention, redistribution, commercial use, or model training.
+Phase 2 establishes a lawful, reproducible, leakage-aware dataset foundation. It does not train models, claim model accuracy, or authorize Phase 3. Public availability is not itself permission for every use.
 
-## Existing implementation found on main
+## Controlled sources acquired
 
-The repository already contains substantial dataset-related code and reports:
+| Source | Publisher records | Acquired snapshot SHA-256 | Current disposition |
+|---|---:|---|---|
+| UCI SMS Spam Collection | 5,574 | `1587ea43e58e82b14ff1f5425c88e17f8496bfcdb67a583dbff9eefaf9963ce3` | Acquired; independent review pending |
+| UCI PhiUSIIL Phishing URL | 235,795 | `0a639fd03aea6308c5b1c10c92aa23c2ce1505447a9137271865cd0badc9a59a` | Acquired; feature review pending |
 
-- `datasets/registry.py`: source metadata registry.
-- `datasets/downloaders.py`: bounded HTTP download helper with SHA-256.
-- `datasets/preprocessing.py`: deterministic text/URL normalization and eTLD+1 extraction.
-- `datasets/deduplication.py`: exact deduplication and conflicting-label group removal.
-- `datasets/validators.py` and `scripts/audit_datasets.py`: CSV validation and dataset audit.
-- `scripts/collect_data.py`, `scripts/clean_data.py`: collection and cleaning workflows.
-- `tests/test_dataset_audit.py`, `tests/test_training_splits.py`, `tests/test_training_provenance.py`: partial quality, split and provenance tests.
-- `reports/02_dataset_comparison.md`: earlier source review dated 2026-12-14.
+The controlled acquisition workflow is [run 51980451501](https://github.com/vedantnagul-blip/digital-kavach/actions/runs/51980451501). Raw archives are retained as a time-limited Actions artifact, not committed to Git. Re-run the controlled workflow to create a fresh evidence artifact; do not treat an expired artifact as available evidence.
 
-The tracked `data/raw/`, `data/processed/`, and `data/external/` folders on the audited main tree contain placeholders only. Historical reports are not substitutes for raw bytes or verifiable manifests. Three synthetic Indian-message CSVs are tracked; they are not real-world evidence.
+## Implemented technical controls
 
-## Phase 2 deliverables in this branch
+- HTTPS-only acquisition from the official UCI archive host, bounded downloads, redirect-host restrictions, ZIP magic and archive-path/expanded-size checks.
+- Immutable raw snapshots with SHA-256, byte counts, source attribution, parser record counts and acquisition manifests.
+- Publisher labels preserved. SMS `ham` maps to `unknown`, not `safe`; SMS `spam` remains spam, not confirmed fraud. PhiUSIIL publisher label `1` remains an unverified benign control.
+- Row-level provenance exports source locators and row hashes without copying SMS bodies or full URLs.
+- Exact normalized-message grouping and registrable-domain grouping for split assignment; cross-partition group overlap is now a hard audit failure.
+- Machine-readable schemas, offline regression tests, quality/leakage reports, deterministic review samples and protected-test manifests.
+- CI validates acquisition manifests, raw hashes, row provenance and the generated audit's technical status. A green technical job is not Phase 2 acceptance.
 
-1. `SOURCE_CATALOG_AND_LICENCE_REVIEW_2026-12-26.md` — current source-by-source research and disposition.
-2. `ACQUISITION_AND_PROVENANCE_POLICY.md` — source approval, immutable snapshot, hash, row provenance and retention rules.
-3. `DATASET_QUALITY_AND_LEAKAGE_PROTOCOL.md` — measurable checks and split protocol.
-4. `HUMAN_REVIEW_GUIDELINES.md` — independent review and adjudication.
-5. `PROTECTED_TEST_SET_POLICY.md` — isolation and release controls.
-6. `schemas/acquisition_manifest.schema.json` and `schemas/row_provenance.schema.json` — machine-readable contracts.
-7. `templates/acquisition_manifest.template.json` — empty manifest template; it is not evidence of an acquisition.
+## Current gate disposition
 
-## Non-negotiable boundaries
+| Gate | Status | Evidence / remaining action |
+|---|---|---|
+| Source inventory and permitted-use research | PARTIAL | Two UCI sources selected; obtain independent legal/terms sign-off before training or redistribution claims. Other sources remain quarantined/reference-only. |
+| Acquisition and raw integrity | PASS | Publisher archives acquired; SHA-256 and byte counts recorded in workflow artifact/manifests. |
+| Provenance and quality audit | TECHNICAL PASS | Reproducible provenance, labels, duplicate/conflict metrics, PII-pattern counts and feature inventory generated by workflow. |
+| Split/leakage controls | PARTIAL | Exact-message and registrable-domain groups are kept disjoint. SMS campaign/template/near-duplicate leakage cannot be excluded with available publisher fields. |
+| Independent human review | BLOCKED | Review packages are generated, but no independent reviewer decisions, agreement statistics or adjudication evidence have been supplied. |
+| Protected-test governance | BLOCKED | Manifests exist; named custodian, access-controlled storage and owner authorization are not established. |
+| Temporal generalization | NOT SUPPORTED BY SOURCE | Source-native event timestamps are unavailable. No temporal generalization claim is permitted. |
+| PhiUSIIL inference compatibility | BLOCKED | URL-only feature candidates are inventoried; independent review of collection process and feature availability is still required. |
 
-- Do not download any source marked QUARANTINE, CONDITIONAL, or REFERENCE_ONLY.
-- Do not treat spam as synonymous with fraud, a threat-feed absence as safe, or a public advisory as a labelled example.
-- Do not put raw third-party corpora, private messages, PII, credentials, or malicious payloads into Git.
-- Do not rewrite original labels. Store the publisher label and a separately governed normalized label.
-- Do not use synthetic data as independent validation or as proof of deployed accuracy.
-- Do not use the protected test partition for feature selection, threshold tuning, prompt/rule tuning, or model selection.
-- Do not start Phase 3 model audit/training from this workstream.
+## Label and feature limitations
 
-## Acceptance gates
+- The SMS corpus is historical, mostly English and not Indian-specific. It is a spam baseline, not a fraud-ground-truth corpus.
+- Exact normalized-message deduplication does not identify every campaign, template or near-duplicate relationship.
+- PhiUSIIL contains webpage-derived and engineered columns. Only explicitly inventoried lexical/host fields are candidates for URL-string-only inference; ambiguous and page-derived fields remain excluded pending review.
+- Missing source timestamps prevent chronological train/test evaluation.
+- Heuristic PII pattern counts do not prove that no personal data exists.
 
-A source is accepted only after its source-specific legal/terms review, authenticity check, permitted purpose, label semantics, acquisition manifest, SHA-256 verification, row provenance, quality report, duplicate/conflict analysis, leakage review, and human-review requirements are satisfied. If any required fact is unknown, keep the source quarantined.
+## Reproduce the acquisition and audit
 
-Phase 2 is not complete until every acquired source has a signed-off source record and the combined train/validation/protected-test manifests pass the leakage audit. The current state is **NOT ACCEPTED**.
-
-
-## Final-completion execution branch (2026-12-26)
-
-Work is being performed on `phase2/final-dataset-completion`, based on the then-current `main` SHA `9c98f5b2d3700ee6265eb9bca44966b68765466f`. Main is not modified directly.
-
-### Implemented in this execution branch
-
-- `scripts/phase2_acquire_uci.py` downloads only the two catalogued UCI candidates from HTTPS `archive.ics.uci.edu` URLs.
-- Downloads are bounded (100 MiB), require ZIP magic, reject redirects outside the UCI host, validate ZIP member paths and expanded size, and refuse to overwrite timestamp/hash-addressed raw snapshots.
-- SMS parser preserves and validates the publisher's `ham`/`spam` labels; PhiUSIIL parser checks URL/label columns and counts source rows.
-- Each successful acquisition produces a SHA-256, byte count, observed record count, source attribution and an `acquired_unvalidated` manifest. This is explicitly not training approval or Phase 2 acceptance.
-- `.github/workflows/phase2-uci-acquisition.yml` is a manually triggered workflow. Raw archives, manifests and reports are uploaded as a 30-day Actions artifact, not committed to Git.
-- `tests/test_phase2_acquisition.py` provides offline parser, archive-safety, hash and label-semantics regression tests.
-- The acquisition-manifest schema permits the required attribution field.
-
-### Execute acquisition
-
-From GitHub Actions, run **Phase 2 controlled UCI dataset acquisition** using `workflow_dispatch` and select `all` or one dataset. The workflow runs offline tests first, downloads only from the official UCI archive host, validates each manifest against the JSON Schema, recomputes the raw archive hash and uploads the evidence artifact.
-
-The acquisition workflow now runs the real-data audit after acquisition. The audit requires `tldextract` for Public Suffix List-backed registrable-domain grouping. The same acquisition operation can be run locally:
+From the repository root, using Python 3.12 and the workflow's dependencies:
 
 ```powershell
+python -m pip install jsonschema pytest tldextract
+python -m pytest -q tests/test_phase2_acquisition.py tests/test_phase2_audit_acquired.py tests/test_phase2_governance_contracts.py tests/test_phase2_acceptance_contract.py
 python scripts/phase2_acquire_uci.py --dataset all --output artifacts/phase2
+python scripts/phase2_audit_acquired.py --input artifacts/phase2 --output artifacts/phase2/audit
 ```
 
-Do not commit `artifacts/phase2/raw/` or any extracted third-party corpus to Git. Keep the Actions artifact or a separately approved access-controlled copy. The audit writes row-provenance JSONL, split manifests, a machine-readable quality/leakage report and a Markdown summary under `artifacts/phase2/audit/`.
+Keep `artifacts/phase2/raw/` and all third-party corpora out of Git. The workflow artifact is retained for 30 days; preserve an approved longer-term copy only under an authorized access and retention policy.
 
-### Acceptance remains gated
+## What is required before Phase 2 can be declared complete
 
-The acquisition command records `acquired_unvalidated`, not `accepted_for_training`. It does not certify legal review, PII review, row-level provenance, complete feature leakage analysis, group-disjoint split evidence, protected test-set isolation or independent human review. These gates must be completed from the actual artifact before Phase 2 can be accepted. No model training is performed by this workflow.
+1. Independent reviewer(s) complete the deterministic review packages using the published rubric; disagreements are adjudicated and agreement statistics are recorded.
+2. A qualified owner/legal reviewer records source-specific permitted-use approval for the intended research/training/retention purpose.
+3. An independent leakage review documents the SMS campaign/near-duplicate limitation and approves an acceptable mitigation or rejects the corpus for that use.
+4. An independent reviewer signs off the PhiUSIIL URL-only feature subset and inference-time compatibility.
+5. The project owner appoints a protected-test custodian and approves access controls and evaluation-only handling.
+6. The final combined evidence is regenerated from immutable snapshots and reviewed; no source is marked accepted merely because CI is green.
+
+No reviewer identity, legal approval, custody approval or human decision is fabricated by automation. Until the external evidence above exists, the correct state remains **NOT ACCEPTED**. Phase 3 training is out of scope.
