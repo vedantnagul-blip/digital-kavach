@@ -1,3 +1,5 @@
+> **Tracked-tree clarification (Phase 1 audit, 2026-12-26):** The table below documents expected or previously generated local data artifacts; it is not a statement that those files are currently committed or present in every checkout. At audited `main` SHA `cdeb19c657b1f42ced09d609526edcf327006e3f`, `data/raw/`, `data/processed/` and `data/external/` contain only `.gitkeep` placeholders. The tracked repository contains three synthetic Indian message CSVs under `data/synthetic/` and validation templates under `data/validation/`. Local ignored files may differ and require the operator's Windows baseline. No dataset acquisition or regeneration is performed by this clarification.
+
 # Data directory
 
 | Path | Contents |

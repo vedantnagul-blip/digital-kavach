@@ -6,6 +6,10 @@ on:
       - "scripts/phase1_dependency_audit.py"
       - ".github/workflows/phase1-static-audit.yml"
       - "**/*.py"
+      - "docs/PHASE_1/**"
+      - "docs/MASTER_GAP_REGISTER.md"
+      - "docs/ARCHITECTURE_DECISIONS.md"
+      - "docs/INCREMENTAL_MIGRATION_PLAN.md"
   workflow_dispatch:
 
 permissions:
