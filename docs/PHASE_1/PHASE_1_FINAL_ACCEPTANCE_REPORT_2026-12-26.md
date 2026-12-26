@@ -30,7 +30,7 @@ The tracked tree does not reveal ignored files or local databases on the operato
 
 ## 2. Branch and PR inventory
 
-The branch search was paginated to completion: **31 branch refs** were returned. They are:
+The branch search was paginated to completion: **31 pre-existing branch refs** were returned. This execution branch was then created, bringing the current total to **32 refs**. The complete ahead/behind comparison for all refs is in `docs/PHASE_1/BRANCH_AND_PR_INVENTORY_2026-12-26.md`. The branch list is:
 
 - `main`
 - `arena/acc87a2a-digital-kavach`
@@ -64,7 +64,7 @@ The branch search was paginated to completion: **31 branch refs** were returned.
 - `release/production-readiness-and-package`
 - `repair/verdict-engine-regressions`
 
-GitHub returned **31 pull requests** (PRs #1–#31). PRs #2–#31 are closed; PR #1 remains open and is materially divergent from current main (prior current-main audit records it as 235 commits behind and 2 commits ahead at its comparison point). Closed PRs include the Phase 1 audit chain (#26–#31), earlier implementation work (#2–#25), and phase-specific work. Closed state does not itself prove acceptance. The Phase 1 chain includes:
+GitHub returned **32 pull requests** (PRs #1–#32). PR #1 and PR #32 are open; PR #32 is this execution's draft. PRs #2–#31 are closed; #4, #5 and #13 are closed without merge, while the other closed PRs are merged. The fresh compare places PR #1 at 2 commits ahead and 255 behind current main. Every PR's changed-file list was retrieved and summarized in `docs/PHASE_1/BRANCH_AND_PR_INVENTORY_2026-12-26.md`. Closed state does not itself prove acceptance. The Phase 1 chain includes:
 - #26 baseline audit (merged)
 - #27 current-main revalidation (merged)
 - #28 read-only Windows baseline and static import audit utilities (merged)
@@ -72,7 +72,7 @@ GitHub returned **31 pull requests** (PRs #1–#31). PRs #2–#31 are closed; PR
 - #30 static graph CI workflow (merged)
 - #31 current-main import audit correction and unresolved-import regression coverage (merged)
 
-No other branch was merged or reconciled as part of this execution. Branches with Phase 3–8 names are not evidence that their requirements have passed.
+No other branch was merged or reconciled as part of this execution. Main-relative ahead/behind and changed-file comparisons were obtained for all 31 pre-existing branches plus this execution branch. Multiple Phase 3–8 branches are diverged and substantially behind main; they must not be merged wholesale. Branches with Phase 3–8 names are not evidence that their requirements have passed.
 
 ## 3. Current workflows and test evidence
 
@@ -89,9 +89,9 @@ Latest main push SHA `cdeb19c...` has these completed successful runs:
 - Python tests: [run 51961752260](https://github.com/vedantnagul-blip/digital-kavach/actions/runs/51961752260)
 - Source ZIP: [run 51961752287](https://github.com/vedantnagul-blip/digital-kavach/actions/runs/51961752287)
 
-These are GitHub-hosted CI results. They are not local Windows acceptance. The latest main push did not itself demonstrate execution of the static audit workflow; that workflow is triggered on pull requests touching Python/audit paths or manually.
+These are GitHub-hosted CI results. They are not local Windows acceptance.
 
-The earlier static audit PR run [51960473507](https://github.com/vedantnagul-blip/digital-kavach/actions/runs/51960473507) succeeded on PR #30's head SHA, not on the audited current-main SHA. Its evidence must not be attributed to this SHA. A fresh pull-request run from this execution branch is required and will be recorded below after it completes.
+A fresh static audit was run from this execution branch at `f323e93b2b05f481bb025a726e578b77e43fc1a5` (same 103 Python source files as audited main; no Python source changed on this branch): [run 51962307064](https://github.com/vedantnagul-blip/digital-kavach/actions/runs/51962307064) completed SUCCESS. Its artifact was downloaded and inspected; see `docs/PHASE_1/DEPENDENCY_GRAPH_REVIEW_2026-12-26.md`.
 
 ## 4. Material source findings revalidated
 
@@ -106,6 +106,8 @@ The current-main tree includes the same runtime source paths and source-level be
 | No tracked executable model artifacts; metadata only | CONFIRMED; local ignored artifacts unknown | P1 |
 | Dataset registry/README are not acquisition/licence/row-lineage approval evidence; tracked raw/processed folders are placeholders | CONFIRMED | P1 |
 
+The current source blob hashes were fetched from audited main and match the hashes recorded in the current-main revalidation: `models/prediction.py` `a24a1d1fa0d6e453f172a6b390061dba45309a10`; `detection/risk_engine.py` `d9a4fe51d9fb99445f0e43e203a19c0c071aef50`; `scripts/healthcheck.py` `f0de093e7c614745458c63337d98a19cbc1a48d6`; `detection/__init__.py` `cb7b20e02da8c7e8ff7f4130b5a194bd70f76534`; `detection/evidence_aggregator.py` `bc3d9ca57e38d35e10693dbcc8521ffeb0c6cdd7`; `datasets/registry.py` `315f057c970bba00d7c81788dec0cd188051587c`; `data/README.md` `aa66f9692976aa6c6f1c1082860305fce812c5a7`.
+
 The detailed line-level source evidence and remediation notes remain in:
 - `docs/PHASE_1/CURRENT_MAIN_REVALIDATION_2026-12-26.md`
 - `docs/PHASE_1_BASELINE_AUDIT_2026-12-26.md`
@@ -119,6 +121,8 @@ Created on this execution branch:
 - `docs/ARCHITECTURE_DECISIONS.md` — five ADRs covering modular monolith, inference/evidence separation, trusted model artifacts, dataset governance and explicit capability uncertainty.
 - `docs/INCREMENTAL_MIGRATION_PLAN.md` — ordered phase ownership, exit evidence and safety constraints.
 - `docs/MASTER_GAP_REGISTER.md` — source-backed gap IDs that are explicitly not represented as original DK IDs.
+- `docs/PHASE_1/BRANCH_AND_PR_INVENTORY_2026-12-26.md` — all branch comparisons and PR changed-file scopes.
+- `docs/PHASE_1/DEPENDENCY_GRAPH_REVIEW_2026-12-26.md` — inspected graph metrics, external roots, requirement comparison and limits.
 
 These documents preserve the modular-monolith design and avoid authorizing runtime changes in Phase 1.
 
@@ -127,11 +131,11 @@ These documents preserve the modular-monolith design and avoid authorizing runti
 | Gate | Status | Exact evidence required to close |
 |---|---|---|
 | Current main SHA and complete tracked tree inventory | PASS | Complete recursive tree, SHA and counts are recorded in this report. |
-| All current branches and PRs inventoried | PASS for enumeration; PARTIAL for semantic reconciliation | 31 branch refs and 31 PRs enumerated. Full source diff/test/acceptance review of every historical Phase 3–8 branch is not complete; branch names/closed PRs do not prove phase acceptance. |
-| Material P0/P1 findings revalidated | PASS for six identified findings | Prior current-main line-level source audit plus unchanged runtime source across audit-only commits; detailed current file blob hashes to be attached after final verification. |
+| All current branches and PRs inventoried | PASS for enumeration and main-relative comparison; PARTIAL for full semantic acceptance | 31 pre-existing refs plus this branch (32 current); PRs #1–#32 and each PR's changed-file list were retrieved. Ahead/behind comparisons are recorded for all branches. Full semantic line-by-line review and phase acceptance of all historical changes is not complete. |
+| Material P0/P1 findings revalidated | PASS for six identified findings | Current source files were re-fetched; exact blob hashes are listed in section 4. Audit-only commits did not modify runtime source. |
 | Exact original DK-001–DK-060 register | BLOCKED | Owner must provide or identify the canonical source with exact wording and version. |
 | Individually evidenced 340+ dimension audit | BLOCKED | Authoritative dimension catalogue with stable IDs/definitions and acceptance criteria is missing. Do not invent checklist dimensions. |
-| Repository-wide import graph generated and manually reviewed at current SHA | BLOCKED pending CI artifact review | Run static workflow from this execution branch; inspect module/edge/unresolved/dynamic/cycle data and retain artifact digest. |
+| Repository-wide import graph generated and summary-reviewed | PARTIAL | Static audit passed: 103 modules, 266 internal edges, 13 external roots, 0 parse errors, 0 unresolved targets, 0 recognized dynamic-import sites and 0 cycle candidates. Artifact ID `17917855435`, SHA-256 `e6c0b65a1afb5bd1e5e6b59f7780c813d6e3ef4c6e422ba9a77d31ffbad6be09`. Full 266-edge semantic review and runtime import proof remain outstanding. |
 | Runtime importability and dependency/SBOM review | BLOCKED | Clean-environment imports, optional dependency paths, lock/SBOM and vulnerability review are not proven by static AST output. |
 | Architecture ADRs and incremental migration plan | PASS for Phase 1 documentation | Artifacts listed in section 5 are committed on this branch. |
 | Dataset provenance/licensing inventory | PARTIAL | Registry and existing public-source notes are available; complete per-source legal decisions, immutable acquisition manifests and row lineage are not Phase 1 evidence and remain a Phase 2 gate. |
@@ -166,4 +170,4 @@ The canonical DK-001–DK-060 register and authoritative 340+ dimension catalogu
 
 **PHASE 1: BLOCKED — NOT ACCEPTED. PHASE 2: BLOCKED — NOT STARTED.**
 
-The execution branch has completed the repository enumeration, refreshed current-main evidence, formalized architecture decisions/migration sequencing and recorded exact blockers. The remaining acceptance requirements are evidence-dependent and cannot be honestly marked complete by repository documentation alone.
+The execution branch has completed current-main inventory, all branch/PR enumeration and main-relative comparisons, PR changed-file inspection, material source revalidation, architecture ADRs/migration sequencing, static graph generation and artifact inspection, and a source-backed gap register. The remaining acceptance requirements are evidence-dependent and cannot be honestly marked complete by repository documentation alone.
