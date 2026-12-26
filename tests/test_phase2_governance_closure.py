@@ -109,3 +109,49 @@ def test_legal_pass_requires_each_intended_use_scope_to_be_decided(tmp_path):
     gate.update(status="PASS",evidence=[{"path":"legal.json","sha256":hashlib.sha256(b"{}").hexdigest()}],approved_by="authorized-legal-reviewer",approved_at_utc="2026-12-26T12:00:00Z",approval_record="legal.json")
     result=governance.validate(data,tmp_path)
     assert any("explicit decisions for every intended-use scope" in e for e in result["validation_errors"])
+
+def test_acceptance_requires_verified_technical_audit():
+    data = baseline()
+    data["technical_audit_status"] = "NOT_VERIFIED"
+    result = governance.validate(data)
+    assert result["phase2_acceptance_status"] == "PHASE2_NOT_ACCEPTED"
+    assert any("technical audit must be PASS" in error for error in result["validation_errors"])
+
+def test_placeholder_approver_is_rejected_even_with_hashed_evidence(tmp_path):
+    import hashlib
+    evidence = tmp_path / "approval.json"
+    evidence.write_text('{"approval":"placeholder"}', encoding="utf-8")
+    data = baseline()
+    gate = data["gates"][0]
+    gate.update(
+        status="PASS",
+        evidence=[{"path": "approval.json", "sha256": hashlib.sha256(evidence.read_bytes()).hexdigest()}],
+        approved_by="owner",
+        approved_at_utc="2026-12-26T12:00:00Z",
+        approval_record="approval.json",
+        reviewers=[{"reviewer_id":"r1"},{"reviewer_id":"r2"}],
+        adjudication_record="approval.json",
+    )
+    result = governance.validate(data, tmp_path)
+    assert any("non-placeholder identified authorized approver" in error for error in result["validation_errors"])
+
+def test_independent_review_requires_qualification_and_independence_attestation(tmp_path):
+    import hashlib
+    evidence = tmp_path / "approval.json"
+    evidence.write_text('{"approval":"sample"}', encoding="utf-8")
+    data = baseline()
+    gate = data["gates"][0]
+    gate.update(
+        status="PASS",
+        evidence=[{"path":"approval.json","sha256":hashlib.sha256(evidence.read_bytes()).hexdigest()}],
+        approved_by="project-owner",
+        approved_at_utc="2026-12-26T12:00:00Z",
+        approval_record="approval.json",
+        reviewers=[
+            {"reviewer_id":"reviewer-one","decision":"ACCEPT","reviewed_at_utc":"2026-12-26T10:00:00Z"},
+            {"reviewer_id":"reviewer-two","decision":"ACCEPT","reviewed_at_utc":"2026-12-26T10:01:00Z"},
+        ],
+        adjudication_record="approval.json",
+    )
+    result = governance.validate(data, tmp_path)
+    assert any("qualification, independence attestation" in error for error in result["validation_errors"])
