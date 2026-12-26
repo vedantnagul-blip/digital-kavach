@@ -97,7 +97,7 @@ def export_feature_inventory(audit_report: Path, out_dir: Path) -> int:
             else: cls,rep,notes="HTML_OR_DOM_DEPENDENT","no","Not demonstrated reproducible from the submitted URL string."
             writer.writerow({"feature_name":name,"source_definition":"See authoritative publisher documentation; definition not independently verified here.","classification":cls,"url_string_reproducible":rep,"offline_reproducible":"not_verified","target_leakage_review":"pending_independent_review","production_allowlisted":"false","independent_approval_status":"PENDING","notes":notes})
     allowlist={"schema_version":"1.0.0","dataset_id":"phiusiil_uci_967","status":"PENDING_INDEPENDENT_REVIEW","production_enabled":False,"candidate_url_only_features":sorted(candidates),"approved_features":[],"policy":"Candidates are not approved. Production extraction must reject all PhiUSIIL columns until independent approval and parity tests are recorded."}
-    (out_dir/"url_only_feature_allowlist.json").write_text(json.dumps(allowlist,indent=2,sort_keys=True)+"\\n",encoding="utf-8")
+    (out_dir/"url_only_feature_allowlist.json").write_text(json.dumps(allowlist,indent=2,sort_keys=True)+"\n",encoding="utf-8")
     with (out_dir/"excluded_feature_register.csv").open("w",encoding="utf-8",newline="") as stream:
         writer=csv.DictWriter(stream,fieldnames=["feature_name","classification","exclusion_reason","review_status"])
         writer.writeheader()
