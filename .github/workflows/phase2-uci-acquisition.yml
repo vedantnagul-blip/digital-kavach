@@ -53,7 +53,7 @@ jobs:
         run: python scripts/phase2_audit_acquired.py --input artifacts/phase2 --output artifacts/phase2/audit
 
       - name: Generate privacy-preserving SMS near-duplicate candidates
-        run: python scripts/phase2_sms_near_duplicate.py --input artifacts/phase2 --output artifacts/phase2/audit/sms_near_duplicate_candidates.json
+        run: python scripts/phase2_sms_near_duplicate.py --input artifacts/phase2 --output artifacts/phase2/audit/sms_near_duplicate_candidates.json --csv-output artifacts/phase2/sms_candidate_review.csv
 
       - name: Validate governance register and generate PhiUSIIL feature review artifacts
         run: python scripts/phase2_governance.py --audit-report artifacts/phase2/audit/phase2_quality_and_leakage_report.json --report artifacts/phase2/governance_validation.json --feature-output artifacts/phase2/phiusil
@@ -183,6 +183,7 @@ jobs:
             artifacts/phase2/manifests/*.json
             artifacts/phase2/audit/phase2_quality_and_leakage_report.json
             artifacts/phase2/audit/sms_near_duplicate_candidates.json
+            artifacts/phase2/sms_candidate_review.csv
             artifacts/phase2/governance_validation.json
             artifacts/phase2/phiusil/*.csv
             artifacts/phase2/phiusil/*.json
