@@ -145,3 +145,16 @@ def test_reviewed_pillow_exception_scope_is_guarded_in_streamlit_entrypoint():
         "The temporary Pillow exception is no longer valid if the app reaches "
         f"the vulnerable ImageMath path or adds upload handling: {forbidden}"
     )
+
+
+def test_exception_becomes_blocking_when_audit_report_lists_a_fix():
+    vulnerability = _pillow_vuln()
+    vulnerability["fix_versions"] = ["13.1.0"]
+    passed, message = evaluate_report(
+        _report([("pillow", "13.0.0", [vulnerability])]),
+        1,
+        _exceptions(),
+        today=date(2026, 12, 26),
+    )
+    assert not passed
+    assert "pip-audit now reports a fix" in message
