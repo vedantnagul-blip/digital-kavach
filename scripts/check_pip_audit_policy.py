@@ -25,7 +25,7 @@ def evaluate_report(
     if not isinstance(dependencies, list):
         return False, "Invalid pip-audit report: dependencies must be a list."
 
-    findings: list[tuple[str, str, str, list[str]]] = []
+    findings: list[tuple[str, str, str, list[str], list[str]]] = []
     for dependency in dependencies:
         if not isinstance(dependency, dict):
             return False, "Invalid pip-audit report: malformed dependency entry."
@@ -42,6 +42,7 @@ def evaluate_report(
                 version,
                 str(vulnerability["id"]),
                 list(vulnerability.get("aliases") or []),
+                list(vulnerability.get("fix_versions") or []),
             ))
 
     if not findings:
@@ -64,15 +65,16 @@ def evaluate_report(
 
     accepted: list[str] = []
     rejected: list[str] = []
-    for package, version, vuln_id, aliases in findings:
+    for package, version, vuln_id, aliases, reported_fix_versions in findings:
+        identifiers = {vuln_id, *aliases}
         match = next((
             item for item in registered
             if isinstance(item, dict)
             and str(item.get("package", "")).lower().replace("_", "-") == package
-            and vuln_id in [item.get("vulnerability_id"), *(item.get("aliases") or [])]
-            or isinstance(item, dict)
-            and str(item.get("package", "")).lower().replace("_", "-") == package
-            and any(alias in [item.get("vulnerability_id"), *(item.get("aliases") or [])] for alias in aliases)
+            and identifiers.intersection({
+                str(item.get("vulnerability_id", "")),
+                *(str(alias) for alias in item.get("aliases", [])),
+            })
         ), None)
         label = f"{package} {version} {vuln_id}"
         if match is None:
@@ -81,8 +83,8 @@ def evaluate_report(
         if version not in match.get("exact_affected_versions", []):
             rejected.append(label + " (version differs from reviewed exception)")
             continue
-        if match.get("fix_versions_must_be_empty") and match.get("fix_versions") != []:
-            rejected.append(label + " (exception is stale: advisory now lists a fix)")
+        if match.get("fix_versions_must_be_empty") and reported_fix_versions:
+            rejected.append(label + " (exception is stale: pip-audit now reports a fix)")
             continue
         try:
             expires_on = date.fromisoformat(str(match["expires_on"]))
