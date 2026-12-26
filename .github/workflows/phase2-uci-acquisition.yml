@@ -42,7 +42,7 @@ jobs:
         run: python -m pip install --disable-pip-version-check jsonschema pytest tldextract
 
       - name: Run offline acquisition regression tests
-        run: python -m pytest -q tests/test_phase2_acquisition.py tests/test_phase2_audit_acquired.py tests/test_phase2_governance_contracts.py tests/test_phase2_acceptance_contract.py tests/test_phase2_governance_closure.py tests/test_phase2_sms_near_duplicate.py tests/test_phase2_artifact_security.py
+        run: python -m pytest -q tests/test_phase2_acquisition.py tests/test_phase2_audit_acquired.py tests/test_phase2_governance_contracts.py tests/test_phase2_acceptance_contract.py tests/test_phase2_governance_closure.py tests/test_phase2_sms_near_duplicate.py tests/test_phase2_artifact_security.py tests/test_phase2_phiusil_inventory.py
 
       - name: Acquire official UCI archives and verify raw snapshots
         env:
@@ -57,6 +57,9 @@ jobs:
 
       - name: Validate governance register and generate PhiUSIIL feature review artifacts
         run: python scripts/phase2_governance.py --audit-report artifacts/phase2/audit/phase2_quality_and_leakage_report.json --report artifacts/phase2/governance_validation.json --feature-output artifacts/phase2/phiusil
+
+      - name: Build actual PhiUSIIL inventory from the verified raw snapshot
+        run: python scripts/phase2_phiusil_inventory.py --input artifacts/phase2 --audit-report artifacts/phase2/audit/phase2_quality_and_leakage_report.json --output artifacts/phase2/phiusil
 
       - name: Audit public artifact allowlist and protected-test exposure
         run: python scripts/phase2_artifact_security.py --workflow .github/workflows/phase2-uci-acquisition.yml --output artifacts/phase2/protected_test_security_report.json
