@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "reviewed_at": "2026-12-26",
-  "status": "research_only_not_phase2_accepted",
+  "status": "acquired_unvalidated_external_review_pending",
   "sources": [
     {
       "source_id": "phiusiil_uci_967",
@@ -11,7 +11,7 @@
       "licence": "CC BY 4.0",
       "label_semantics": "1=legitimate URL; 0=phishing URL",
       "record_count_publisher": 235795,
-      "disposition": "approved_for_controlled_acquisition",
+      "disposition": "acquired_unvalidated_external_review_pending",
       "permitted_scope": "URL research/training with attribution; raw URL-only feature subset must be independently re-audited",
       "limitations": [
         "static 2024 corpus",
@@ -19,7 +19,8 @@
         "HTML/page-derived features may not exist at inference",
         "known class collection artefacts and feature leakage"
       ],
-      "acquisition_performed_in_phase2": false
+      "acquisition_performed_in_phase2": true,
+      "acquisition_evidence": "PR #37 merged; controlled UCI acquisition workflow artifact and SHA-256 manifests recorded in GitHub Actions run 51980451501."
     },
     {
       "source_id": "uci_sms_spam_228",
@@ -29,14 +30,15 @@
       "licence": "CC BY 4.0",
       "label_semantics": "ham=ham/legitimate in original corpus; spam=unsolicited SMS spam; not scam labels",
       "record_count_publisher": 5574,
-      "disposition": "approved_for_controlled_acquisition",
+      "disposition": "acquired_unvalidated_external_review_pending",
       "permitted_scope": "English spam baseline only with attribution",
       "limitations": [
         "historical ~2011",
         "mostly English and non-Indian",
         "spam is not equivalent to scam/fraud"
       ],
-      "acquisition_performed_in_phase2": false
+      "acquisition_performed_in_phase2": true,
+      "acquisition_evidence": "PR #37 merged; controlled UCI acquisition workflow artifact and SHA-256 manifests recorded in GitHub Actions run 51980451501."
     },
     {
       "source_id": "nazario_phishing_corpus",
@@ -248,5 +250,6 @@
       ],
       "acquisition_performed_in_phase2": false
     }
-  ]
+  ],
+  "acquisition_note": "Both controlled UCI candidate archives were acquired in Phase 2. This catalog flag records acquisition only; it does not assert legal sign-off, human review, training approval, or Phase 2 acceptance."
 }
