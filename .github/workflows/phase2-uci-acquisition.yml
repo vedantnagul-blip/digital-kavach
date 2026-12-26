@@ -40,7 +40,7 @@ jobs:
         run: python -m pip install --disable-pip-version-check jsonschema pytest tldextract
 
       - name: Run offline acquisition regression tests
-        run: python -m pytest -q tests/test_phase2_acquisition.py tests/test_phase2_audit_acquired.py tests/test_phase2_governance_contracts.py
+        run: python -m pytest -q tests/test_phase2_acquisition.py tests/test_phase2_audit_acquired.py tests/test_phase2_governance_contracts.py tests/test_phase2_acceptance_contract.py
 
       - name: Acquire official UCI archives and verify raw snapshots
         env:
