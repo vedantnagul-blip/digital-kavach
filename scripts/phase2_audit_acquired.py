@@ -15,7 +15,7 @@ VERSION = "1.0.0"
 SEED = "digital-kavach-phase2-group-split-v1"
 URL_ONLY = {"URL","URLLength","Domain","DomainLength","IsDomainIP","TLD","TLDLength",
 "NoOfSubDomain","HasObfuscation","NoOfObfuscatedChar","ObfuscationRatio","NoOfLettersInURL",
-"LetterRatioInURL","NoOfDegitsInURL","DegitRatioInURL","NoOfEqualsInURL","NoOfQMarkInURL",
+"LetterRatioInURL","CharContinuationRate","NoOfDegitsInURL","DegitRatioInURL","NoOfEqualsInURL","NoOfQMarkInURL",
 "NoOfAmpersandInURL","NoOfOtherSpecialCharsInURL","SpacialCharRatioInURL","IsHTTPS"}
 AMBIGUOUS = {"URLSimilarityIndex","TLDLegitimateProb","URLCharProb"}
 EMAIL_RE = re.compile(r"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b")
@@ -26,6 +26,20 @@ def sha(value: str) -> str:
 
 def normalized_message(value: str) -> str:
     return " ".join(value.casefold().split())
+
+def map_sms_label(label: str) -> str:
+    if label == "spam":
+        return "spam_message"
+    if label == "ham":
+        return "unknown"
+    raise ValueError(f"unsupported SMS publisher label: {label!r}")
+
+def map_phiusiil_label(label: str) -> str:
+    if label == "0":
+        return "phishing_url"
+    if label == "1":
+        return "benign_url_control_unverified"
+    raise ValueError(f"unsupported PhiUSIIL publisher label: {label!r}")
 
 def split_for_group(group: str) -> str:
     bucket = int(sha(f"{SEED}:{group}")[:8], 16) % 100
@@ -80,7 +94,7 @@ def audit_sms(zip_path: Path, manifest: dict, out: Path) -> dict:
             "source_record_id":f"SMSSpamCollection:{source_line}",
             "raw_snapshot_sha256":manifest["raw_snapshot"]["sha256"],
             "original_label":label,
-            "normalized_label":"spam_message" if label == "spam" else "unknown",
+            "normalized_label":map_sms_label(label),
             "record_hash":record_hash,"duplicate_group_id":group,"split":split,
             "review_status":"pending_independent_review"})
     conflict_groups = sum(1 for values in seen.values() if len(values) > 1)
@@ -151,7 +165,7 @@ def audit_phiusiil(zip_path: Path, manifest: dict, out: Path) -> dict:
             "source_record_id":f"PhiUSIIL_Phishing_URL_Dataset.csv:{row_no}",
             "raw_snapshot_sha256":manifest["raw_snapshot"]["sha256"],
             "original_label":label,
-            "normalized_label":"phishing_url" if label == "0" else "benign_url_control_unverified",
+            "normalized_label":map_phiusiil_label(label),
             "record_hash":sha(json.dumps(row, sort_keys=True, ensure_ascii=False)),
             "duplicate_group_id":group,"registrable_domain":domain,"split":split,
             "review_status":"pending_independent_review"})
