@@ -1,5 +1,7 @@
 # Digital Kavach - Python scam detection & intelligence system
 # Python 3.11+ (developed and tested on Python 3.13)
+# LightGBM is intentionally omitted: CVE-2026-92786 affects releases through 4.7.0;
+# reintroduce only after verifying an upstream fixed release and clean audit.
 pandas>=2.0
 numpy>=1.24
 scikit-learn>=1.3
