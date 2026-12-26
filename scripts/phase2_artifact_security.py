@@ -38,7 +38,7 @@ def extract_upload_paths(workflow: str) -> set[str]:
         raise ValueError("artifact upload must use an explicit multiline path allowlist")
     return {line.strip() for line in path_match.group("paths").splitlines() if line.strip()}
 
-def audit(workflow: str, commit: str = "UNAVAILABLE") -> dict:
+def audit(workflow: str, commit: str = "UNAVAILABLE", source_head_commit: str = "UNAVAILABLE") -> dict:
     errors = []
     try:
         paths = extract_upload_paths(workflow)
@@ -54,6 +54,7 @@ def audit(workflow: str, commit: str = "UNAVAILABLE") -> dict:
         "schema_version": "1.0.0",
         "audit_script_version": VERSION,
         "repository_commit": commit,
+        "source_head_commit": source_head_commit,
         "sanitized_artifact_allowlist_status": "PASS" if safe_upload else "FAIL",
         "configured_artifact_paths": sorted(paths),
         "validation_errors": errors,
@@ -89,8 +90,9 @@ def main(argv=None) -> int:
     parser.add_argument("--workflow", type=Path, default=Path(".github/workflows/phase2-uci-acquisition.yml"))
     parser.add_argument("--output", type=Path, default=Path("artifacts/phase2/protected_test_security_report.json"))
     parser.add_argument("--commit", default=os.environ.get("GITHUB_SHA", "UNAVAILABLE"))
+    parser.add_argument("--source-head-commit", default=os.environ.get("PHASE2_SOURCE_HEAD_SHA", "UNAVAILABLE"))
     args = parser.parse_args(argv)
-    result = audit(args.workflow.read_text(encoding="utf-8"), args.commit)
+    result = audit(args.workflow.read_text(encoding="utf-8"), args.commit, args.source_head_commit)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(json.dumps(result, indent=2, sort_keys=True))
