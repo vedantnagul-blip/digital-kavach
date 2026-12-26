@@ -40,7 +40,7 @@ def evaluate_report(
             aliases = vulnerability.get("aliases")
             fix_versions = vulnerability.get("fix_versions")
             if not isinstance(aliases, list) or not isinstance(fix_versions, list):
-                return False (
+                return False, (
                     f"Invalid advisory metadata for {package or 'unknown package'}: "
                     "aliases and fix_versions must both be explicit lists."
                 )
