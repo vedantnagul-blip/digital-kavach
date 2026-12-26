@@ -6,7 +6,7 @@ hashes/labels/locators only; message text and full URLs are not copied to report
 No model training or evaluation occurs.
 """
 from __future__ import annotations
-import argparse, csv, hashlib, io, json, re, zipfile
+import argparse, csv, hashlib, io, ipaddress, json, re, zipfile
 from collections import Counter, defaultdict
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -47,12 +47,16 @@ def split_for_group(group: str) -> str:
 
 def registrable_domain(host: str) -> str:
     try:
+        return "ip:" + str(ipaddress.ip_address(host.strip("[]")))
+    except ValueError:
+        pass
+    try:
         import tldextract
     except ImportError as exc:
         raise RuntimeError("tldextract is required for registrable-domain leakage grouping") from exc
     result = tldextract.TLDExtract(suffix_list_urls=())(host)
     if not result.domain or not result.suffix:
-        raise ValueError(f"cannot derive registrable domain from hostname: {host!r}")
+        return "unregistered-host:" + host.casefold()
     return f"{result.domain}.{result.suffix}".casefold()
 
 def load_zip_member(zip_path: Path, basename: str) -> bytes:
@@ -150,8 +154,12 @@ def audit_phiusiil(zip_path: Path, manifest: dict, out: Path) -> dict:
         if label not in {"0","1"}:
             invalid_label += 1
             continue
-        parsed = urlsplit(url if "://" in url else "http://" + url)
-        host = (parsed.hostname or "").strip(".").casefold()
+        try:
+            parsed = urlsplit(url if "://" in url else "http://" + url)
+            host = (parsed.hostname or "").strip(".").casefold()
+        except ValueError:
+            invalid_host += 1
+            continue
         if not host:
             invalid_host += 1
             continue
