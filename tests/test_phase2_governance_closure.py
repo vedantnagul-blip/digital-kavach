@@ -74,3 +74,22 @@ def test_feature_inventory_is_complete_and_production_allowlist_stays_empty(tmp_
     assert allowlist["production_enabled"] is False
     assert allowlist["approved_features"]==[]
     assert set(allowlist["candidate_url_only_features"])==set(candidate)
+
+
+def test_phiusiil_feature_contract_rejects_everything_until_enabled():
+    allowlist={"production_enabled":False,"approved_features":[]}
+    try: governance.validate_feature_columns(["URL"],allowlist)
+    except ValueError as exc: assert "disabled" in str(exc)
+    else: raise AssertionError("default URL-only allowlist must reject all feature use")
+
+def test_phiusiil_feature_contract_rejects_unapproved_columns():
+    allowlist={"production_enabled":True,"approved_features":["URL"],"reviewer_approval":"signed-review","source_snapshot_sha256":"a"*64}
+    try: governance.validate_feature_columns(["URL","URLTitleMatchScore"],allowlist)
+    except ValueError as exc: assert "unapproved feature columns" in str(exc)
+    else: raise AssertionError("unapproved webpage feature must fail")
+
+def test_phiusiil_feature_contract_requires_snapshot_bound_human_approval():
+    allowlist={"production_enabled":True,"approved_features":["URL"],"reviewer_approval":None,"source_snapshot_sha256":None}
+    try: governance.validate_feature_columns(["URL"],allowlist)
+    except ValueError as exc: assert "lacks independent approval" in str(exc)
+    else: raise AssertionError("allowlist without approval provenance must fail")
