@@ -45,3 +45,14 @@ A regression test now prevents an unverified `Pillow @ git+` source snapshot fro
 5. Update PR #35 with run IDs and artifacts. Keep the PR unmerged until all required checks pass.
 
 **Result:** no false green status. The upstream code fix is merged, but the project's dependency vulnerability gate remains **BLOCKED** pending a published, buildable, tested release.
+
+
+## Root-cause correction — live review 2026-12-26
+
+A separate repository-level review now records the full dependency cause in [PILLOW_ROOT_CAUSE_ANALYSIS.md](PILLOW_ROOT_CAUSE_ANALYSIS.md). Pillow is not a direct requirement, but it is required transitively by **both** declared dependency families: Streamlit and Matplotlib. Removing Streamlit alone would not remove Pillow while Matplotlib remains; removing Matplotlib alone would not remove Pillow while Streamlit remains. Neither feature dependency should be removed merely to silence the scanner.
+
+The tracked static import graph and inspected Streamlit entry point show no direct first-party `PIL`/`ImageMath` import or TIFF image-upload path. The current UI accepts QR payload text rather than uploaded QR image files. The advisory's specific vulnerable operation has therefore not been shown reachable through the reviewed first-party UI path. This is not proof that all transitive third-party behavior is unreachable, and it does not clear the dependency finding.
+
+The latest runtime supply-chain workflow run [51968690346](https://github.com/vedantnagul-blip/digital-kavach/actions/runs/51968690346) confirms installation, runtime import smoke, and SBOM generation passed; the unfiltered pip-audit step alone failed with one known vulnerability in one package. The corresponding evidence artifact is [17919832748](https://github.com/vedantnagul-blip/digital-kavach/actions/runs/51968690346/artifacts/17919832748).
+
+The most efficient permanent fix remains an explicit minimum version at the first stable Pillow release confirmed patched by the official advisory (expected 13.1.0 only after publication/verification). Both Streamlit's Pillow upper bound (<14) and Matplotlib's lower bound (>=9) indicate that 13.1.x should satisfy their declared version ranges; clean cross-platform installation and tests are still mandatory. Until then, retain the supported UI/visualization dependencies and leave the audit FAIL/BLOCKED.
