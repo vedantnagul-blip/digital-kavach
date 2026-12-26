@@ -32,3 +32,36 @@ def test_sms_label_mapping_never_claims_fraud_or_safe_ground_truth():
 def test_phiusiil_label_mapping_keeps_benign_control_unverified():
     assert audit.map_phiusiil_label("0") == "phishing_url"
     assert audit.map_phiusiil_label("1") == "benign_url_control_unverified"
+
+
+def test_review_sms_excerpt_redacts_contact_and_long_number_values():
+    excerpt = audit.redact_review_sms(
+        "Contact me at person@example.com or +91 98765 43210. OTP 123456."
+    )
+    assert "person@example.com" not in excerpt
+    assert "98765 43210" not in excerpt
+    assert "123456" not in excerpt
+    assert "[EMAIL REDACTED]" in excerpt
+    assert "[PHONE REDACTED]" in excerpt
+    assert "[OTP REDACTED]" in excerpt
+
+
+def test_review_url_is_defanged_and_query_fragment_are_removed():
+    excerpt = audit.defang_review_url("https://login.example.com/verify?id=secret#token")
+    assert excerpt.startswith("hxxps://")
+    assert "example[.]com" in excerpt
+    assert "secret" not in excerpt
+    assert "token" not in excerpt
+    assert "https://" not in excerpt
+
+
+def test_provenance_writer_never_persists_reviewer_excerpt(tmp_path):
+    path = tmp_path / "row_provenance.jsonl"
+    audit.write_provenance(
+        [{"record_id": "row:1", "review_material": "private excerpt", "split": "train"}],
+        path,
+    )
+    stored = path.read_text(encoding="utf-8")
+    assert "private excerpt" not in stored
+    assert "review_material" not in stored
+    assert '"record_id": "row:1"' in stored
