@@ -37,12 +37,19 @@ def evaluate_report(
         for vulnerability in vulnerabilities:
             if not isinstance(vulnerability, dict) or not vulnerability.get("id"):
                 return False, f"Invalid vulnerability entry for {package or 'unknown package'}."
+            aliases = vulnerability.get("aliases")
+            fix_versions = vulnerability.get("fix_versions")
+            if not isinstance(aliases, list) or not isinstance(fix_versions, list):
+                return False (
+                    f"Invalid advisory metadata for {package or 'unknown package'}: "
+                    "aliases and fix_versions must both be explicit lists."
+                )
             findings.append((
                 package,
                 version,
                 str(vulnerability["id"]),
-                list(vulnerability.get("aliases") or []),
-                list(vulnerability.get("fix_versions") or []),
+                [str(alias) for alias in aliases],
+                [str(fix) for fix in fix_versions],
             ))
 
     if not findings:
