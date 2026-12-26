@@ -23,7 +23,8 @@ $results = [ordered]@{
     limitations = @(
         "This report is generated on the operator's Windows machine; do not replace it with GitHub CI results.",
         "No dataset is downloaded, no model is trained, and no model/database/data file is modified by this script.",
-        "Model artifact hashes are calculated only for files already present."
+        "Model artifact hashes are calculated only for files already present.",
+        "Local raw/processed/external data inventory records path, size and timestamp only; SQLite files are hashed without opening or modifying them."
     )
 }
 
