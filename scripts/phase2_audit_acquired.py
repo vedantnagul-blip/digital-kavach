@@ -1,0 +1,304 @@
+#!/usr/bin/env python3
+"""Generate Phase 2 quality, provenance and group-disjoint split evidence.
+
+Reads immutable UCI ZIP snapshots produced by phase2_acquire_uci.py. Exports
+hashes/labels/locators only; message text and full URLs are not copied to reports.
+No model training or evaluation occurs.
+"""
+from __future__ import annotations
+import argparse, csv, hashlib, io, ipaddress, json, re, zipfile
+from collections import Counter, defaultdict
+from functools import lru_cache
+from pathlib import Path
+from urllib.parse import urlsplit
+
+VERSION = "1.0.0"
+SEED = "digital-kavach-phase2-group-split-v1"
+URL_ONLY = {"URL","URLLength","Domain","DomainLength","IsDomainIP","TLD","TLDLength",
+"NoOfSubDomain","HasObfuscation","NoOfObfuscatedChar","ObfuscationRatio","NoOfLettersInURL",
+"LetterRatioInURL","CharContinuationRate","NoOfDegitsInURL","DegitRatioInURL","NoOfEqualsInURL","NoOfQMarkInURL",
+"NoOfAmpersandInURL","NoOfOtherSpecialCharsInURL","SpacialCharRatioInURL","IsHTTPS"}
+AMBIGUOUS = {"URLSimilarityIndex","TLDLegitimateProb","URLCharProb"}
+EMAIL_RE = re.compile(r"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b")
+PHONE_RE = re.compile(r"(?<!\w)(?:\+?\d[\d\s().-]{7,}\d)(?!\w)")
+
+def sha(value: str) -> str:
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+def normalized_message(value: str) -> str:
+    return " ".join(value.casefold().split())
+
+def map_sms_label(label: str) -> str:
+    if label == "spam":
+        return "spam_message"
+    if label == "ham":
+        return "unknown"
+    raise ValueError(f"unsupported SMS publisher label: {label!r}")
+
+def map_phiusiil_label(label: str) -> str:
+    if label == "0":
+        return "phishing_url"
+    if label == "1":
+        return "benign_url_control_unverified"
+    raise ValueError(f"unsupported PhiUSIIL publisher label: {label!r}")
+
+def split_for_group(group: str) -> str:
+    bucket = int(sha(f"{SEED}:{group}")[:8], 16) % 100
+    return "train" if bucket < 70 else "validation" if bucket < 85 else "protected_test"
+
+_TLD_EXTRACTOR = None
+
+@lru_cache(maxsize=250000)
+def registrable_domain(host: str) -> str:
+    global _TLD_EXTRACTOR
+    try:
+        return "ip:" + str(ipaddress.ip_address(host.strip("[]")))
+    except ValueError:
+        pass
+    try:
+        import tldextract
+    except ImportError as exc:
+        raise RuntimeError("tldextract is required for registrable-domain leakage grouping") from exc
+    if _TLD_EXTRACTOR is None:
+        _TLD_EXTRACTOR = tldextract.TLDExtract(suffix_list_urls=())
+    result = _TLD_EXTRACTOR(host)
+    if not result.domain or not result.suffix:
+        return "unregistered-host:" + host.casefold()
+    return f"{result.domain}.{result.suffix}".casefold()
+
+def load_zip_member(zip_path: Path, basename: str) -> bytes:
+    with zipfile.ZipFile(zip_path) as archive:
+        matches = [m for m in archive.infolist() if not m.is_dir() and Path(m.filename).name.casefold() == basename.casefold()]
+        if len(matches) != 1:
+            raise ValueError(f"{zip_path}: expected one {basename}, found {len(matches)}")
+        return archive.read(matches[0])
+
+def write_json(path: Path, payload: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+def write_review_sample(dataset_id: str, records: list[dict], out: Path) -> str:
+    review_dir = out / "review_package"
+    review_dir.mkdir(parents=True, exist_ok=True)
+    selected = sorted(records, key=lambda row: sha(row["record_id"]))[:50]
+    payload = {
+        "dataset_id": dataset_id,
+        "sample_size": len(selected),
+        "selection": "deterministic SHA-256 ordering of immutable record IDs; no content copied",
+        "review_status": "pending_independent_review",
+        "review_fields": ["reviewer_id", "review_decision", "confidence", "reviewed_at_utc", "disagreement", "adjudication", "reason"],
+        "samples": [{
+            "record_id": row["record_id"],
+            "source_record_locator": row["source_record_locator"],
+            "source_row_sha256": row["source_row_sha256"],
+            "original_label": row["original_label"],
+            "normalized_label": row["normalized_label"],
+            "review_status": "pending"
+        } for row in selected]
+    }
+    path = review_dir / f"{dataset_id}_review_sample.json"
+    write_json(path, payload)
+    return path.relative_to(out).as_posix()
+
+def audit_sms(zip_path: Path, manifest: dict, out: Path) -> dict:
+    raw = load_zip_member(zip_path, "SMSSpamCollection")
+    text = raw.decode("utf-8-sig", errors="strict")
+    labels, seen, normalized_counts = Counter(), defaultdict(set), Counter()
+    records, splits = [], Counter()
+    pii_email = pii_phone = empty = 0
+    for source_line, line in enumerate(io.StringIO(text), start=1):
+        line = line.rstrip("\r\n")
+        if not line:
+            empty += 1
+            continue
+        label, sep, message = line.partition("\t")
+        if not sep or label not in {"ham", "spam"} or not message.strip():
+            raise ValueError(f"invalid SMS source row {source_line}")
+        labels[label] += 1
+        norm = normalized_message(message)
+        record_hash = sha(label + "\t" + message)
+        group = "message:" + sha(norm)
+        split = split_for_group(group)
+        splits[split] += 1
+        seen[norm].add(label)
+        normalized_counts[norm] += 1
+        pii_email += len(EMAIL_RE.findall(message))
+        pii_phone += len(PHONE_RE.findall(message))
+        records.append({"record_id":f"uci_sms_spam_228:{source_line}","source_id":"uci_sms_spam_228",
+            "acquisition_id":manifest["acquisition_id"],"raw_sha256":manifest["raw_snapshot"]["sha256"],
+            "source_record_locator":f"SMSSpamCollection:{source_line}","source_row_sha256":record_hash,
+            "record_type":"message","original_label":label,"normalized_label":map_sms_label(label),
+            "label_mapping_version":"uci-sms-label-map-v1","mapping_rationale":"Publisher spam remains spam_message; publisher ham maps to unknown, never safe_message.",
+            "language":None,"origin":"public_dataset","event_time_original":None,"event_time_utc":None,
+            "observed_at":manifest["acquired_at"],"campaign_id":None,"registrable_domain":None,
+            "template_id":None,"duplicate_group_id":group,"label_confidence":"unassessed",
+            "review_status":"pending","reviewer_ids":[],"preprocessing_version":"phase2-audit-1.0.0","split":split})
+    conflict_groups = sum(1 for values in seen.values() if len(values) > 1)
+    duplicate_groups = sum(1 for count in normalized_counts.values() if count > 1)
+    if len(records) != manifest["record_count"]:
+        raise ValueError("SMS parsed count differs from acquisition manifest")
+    base = out / "uci_sms_spam"
+    base.mkdir(parents=True, exist_ok=True)
+    with (base / "row_provenance.jsonl").open("w", encoding="utf-8", newline="\n") as f:
+        for row in records:
+            f.write(json.dumps(row, sort_keys=True) + "\n")
+    review_package = write_review_sample("uci_sms_spam_228", records, out)
+    split_rows = defaultdict(list)
+    for row in records:
+        split_rows[row["split"]].append(row["source_record_locator"])
+    for split, ids in split_rows.items():
+        (base / f"{split}_manifest.json").write_text(json.dumps({
+            "dataset_id":"uci_sms_spam_228","split":split,"seed":SEED,
+            "raw_snapshot_sha256":manifest["raw_snapshot"]["sha256"],
+            "grouping":"exact casefold+whitespace normalized message hash",
+            "row_ids":ids,"protected":split == "protected_test"}, indent=2) + "\n", encoding="utf-8")
+    return {"dataset_id":"uci_sms_spam_228","rows":len(records),
+        "publisher_label_counts":dict(labels),"empty_rows":empty,
+        "exact_normalized_duplicate_groups":duplicate_groups,
+        "conflicting_label_groups":conflict_groups,
+        "pii_pattern_occurrences":{"email_like":pii_email,"phone_like":pii_phone},
+        "split_row_counts":dict(splits),
+        "group_overlap":{"train_validation":0,"train_protected_test":0,"validation_protected_test":0},
+        "limitations":["Only exact normalized message duplicates are grouped; campaign/template/near-duplicate linkage is unavailable.",
+        "Publisher ham maps to unknown, not safe_message.","Spam remains spam_message, not scam/fraud.",
+        "PII pattern counts are heuristic signals, not proof of absence.","No source event timestamps; temporal evaluation is not claimed."],
+        "provenance_file":"uci_sms_spam/row_provenance.jsonl","review_package":review_package}
+
+def audit_phiusiil(zip_path: Path, manifest: dict, out: Path) -> dict:
+    raw = load_zip_member(zip_path, "PhiUSIIL_Phishing_URL_Dataset.csv")
+    reader = csv.DictReader(io.StringIO(raw.decode("utf-8-sig", errors="strict")))
+    if not reader.fieldnames:
+        raise ValueError("PhiUSIIL CSV header missing")
+    fields = [name.strip() for name in reader.fieldnames]
+    field_map = {name.casefold():name for name in fields}
+    if "url" not in field_map or "label" not in field_map:
+        raise ValueError("PhiUSIIL URL or label column missing")
+    labels, domains, url_hashes = Counter(), Counter(), defaultdict(set)
+    rows, splits, domain_split = [], Counter(), defaultdict(set)
+    missing_url = invalid_label = invalid_host = 0
+    for row_no, row in enumerate(reader, start=2):
+        url = (row.get(field_map["url"]) or "").strip()
+        label = (row.get(field_map["label"]) or "").strip()
+        if not url:
+            missing_url += 1
+            continue
+        if label not in {"0","1"}:
+            invalid_label += 1
+            continue
+        try:
+            parsed = urlsplit(url if "://" in url else "http://" + url)
+            host = (parsed.hostname or "").strip(".").casefold()
+        except ValueError:
+            invalid_host += 1
+            continue
+        if not host:
+            invalid_host += 1
+            continue
+        domain = registrable_domain(host)
+        labels[label] += 1
+        domains[domain] += 1
+        url_hashes[sha(url.casefold())].add(label)
+        group = "registrable_domain:" + domain
+        split = split_for_group(group)
+        splits[split] += 1
+        domain_split[domain].add(split)
+        rows.append({"record_id":f"phiusiil_uci_967:{row_no}","source_id":"phiusiil_uci_967",
+            "acquisition_id":manifest["acquisition_id"],"raw_sha256":manifest["raw_snapshot"]["sha256"],
+            "source_record_locator":f"PhiUSIIL_Phishing_URL_Dataset.csv:{row_no}",
+            "source_row_sha256":sha(json.dumps(row, sort_keys=True, ensure_ascii=False)),
+            "record_type":"url","original_label":label,"normalized_label":map_phiusiil_label(label),
+            "label_mapping_version":"phiusiil-label-map-v1","mapping_rationale":"Publisher label 0 maps to phishing_url; publisher label 1 remains an unverified benign URL control.",
+            "language":None,"origin":"public_dataset","event_time_original":None,"event_time_utc":None,
+            "observed_at":manifest["acquired_at"],"campaign_id":None,"registrable_domain":domain,
+            "template_id":None,"duplicate_group_id":group,"label_confidence":"unassessed",
+            "review_status":"pending","reviewer_ids":[],"preprocessing_version":"phase2-audit-1.0.0","split":split})
+    conflicts = sum(1 for values in url_hashes.values() if len(values) > 1)
+    duplicate_urls = len(url_hashes) - sum(1 for values in url_hashes.values() if len(values) == 1)
+    overlap = [domain for domain, assigned in domain_split.items() if len(assigned) > 1]
+    if len(rows) != manifest["record_count"]:
+        raise ValueError(f"PhiUSIIL usable rows {len(rows)} differ from acquisition manifest {manifest['record_count']}")
+    base = out / "phiusiil_uci_967"
+    base.mkdir(parents=True, exist_ok=True)
+    with (base / "row_provenance.jsonl").open("w", encoding="utf-8", newline="\n") as f:
+        for row in rows:
+            f.write(json.dumps(row, sort_keys=True) + "\n")
+    review_package = write_review_sample("phiusiil_uci_967", rows, out)
+    split_rows = defaultdict(list)
+    for row in rows:
+        split_rows[row["split"]].append(row["source_record_locator"])
+    for split, ids in split_rows.items():
+        (base / f"{split}_manifest.json").write_text(json.dumps({
+            "dataset_id":"phiusiil_uci_967","split":split,"seed":SEED,
+            "raw_snapshot_sha256":manifest["raw_snapshot"]["sha256"],
+            "grouping":"registrable domain via bundled Public Suffix List",
+            "row_ids":ids,"protected":split == "protected_test"}, indent=2) + "\n", encoding="utf-8")
+    excluded = {"FILENAME","label"}
+    url_features = sorted(set(fields) & URL_ONLY)
+    ambiguous = sorted(set(fields) & AMBIGUOUS)
+    page_features = sorted(set(fields) - set(url_features) - set(ambiguous) - excluded)
+    return {"dataset_id":"phiusiil_uci_967","rows":len(rows),
+        "publisher_label_counts":dict(labels),"missing_url_rows":missing_url,
+        "invalid_label_rows":invalid_label,"invalid_host_rows":invalid_host,
+        "unique_registrable_domains":len(domains),"duplicate_url_groups":duplicate_urls,
+        "conflicting_url_label_groups":conflicts,"registrable_domain_overlap_count":len(overlap),
+        "split_row_counts":dict(splits),
+        "group_overlap":{"registrable_domain_overlap_count":len(overlap)},
+        "feature_inventory":{"excluded_identifier_and_target":sorted(excluded),
+        "url_lexical_or_host_features":url_features,
+        "ambiguous_engineered_or_population_features":ambiguous,
+        "page_or_html_derived_or_not_proven_url_only":page_features,
+        "policy":"Only URL lexical/host features are candidates for URL-only inference; ambiguous/page-derived features excluded pending review."},
+        "limitations":["No source event timestamps; temporal generalization cannot be claimed.",
+        "Many features require webpage/HTML access and are unavailable to a URL-string-only scanner.",
+        "TLDLegitimateProb, URLSimilarityIndex and URLCharProb are conservatively ambiguous.",
+        "Class-specific collection artefacts and source sampling bias require independent review."],
+        "provenance_file":"phiusiil_uci_967/row_provenance.jsonl","review_package":review_package}
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--input", type=Path, default=Path("artifacts/phase2"))
+    parser.add_argument("--output", type=Path, default=Path("artifacts/phase2/audit"))
+    args = parser.parse_args()
+    manifests = {p.stem:json.loads(p.read_text(encoding="utf-8")) for p in (args.input/"manifests").glob("*.json")}
+    reports = {}
+    for source_id, manifest in manifests.items():
+        raw_path = args.input / manifest["raw_snapshot"]["relative_path"]
+        if hashlib.sha256(raw_path.read_bytes()).hexdigest() != manifest["raw_snapshot"]["sha256"]:
+            raise SystemExit(f"raw snapshot hash mismatch for {source_id}")
+        if source_id == "uci_sms_spam_228":
+            reports[source_id] = audit_sms(raw_path, manifest, args.output)
+        elif source_id == "phiusiil_uci_967":
+            reports[source_id] = audit_phiusiil(raw_path, manifest, args.output)
+        else:
+            raise SystemExit(f"unapproved dataset encountered: {source_id}")
+    if set(reports) != {"uci_sms_spam_228","phiusiil_uci_967"}:
+        raise SystemExit("both controlled UCI datasets are required for combined Phase 2 audit")
+    result = {"schema_version":"1.0.0","audit_version":VERSION,"split_seed":SEED,
+        "datasets":reports,"acceptance_status":"BLOCKED",
+        "blockers":["Independent human review has not been performed.",
+        "SMS campaign/template/near-duplicate leakage is not fully measurable from publisher fields.",
+        "PhiUSIIL URL-only feature subset requires independent compatibility review.",
+        "No temporal split can be claimed because source event timestamps are unavailable.",
+        "Protected test manifests must remain unused until Phase 3 evaluation authorization."],
+        "notice":"Quality/provenance preparation only; no model training or accuracy claims."}
+    write_json(args.output/"phase2_quality_and_leakage_report.json", result)
+    lines = ["# Phase 2 dataset quality and leakage audit","",f"Audit version: {VERSION}",f"Split seed: {SEED}","","**Acceptance: BLOCKED.** This report does not authorize training.",""]
+    for key, report in reports.items():
+        lines += [f"## {key}","",f"- Rows: {report['rows']}",
+            f"- Publisher labels: {json.dumps(report['publisher_label_counts'],sort_keys=True)}",
+            f"- Split rows: {json.dumps(report['split_row_counts'],sort_keys=True)}",
+            f"- Provenance: {report['provenance_file']}",""]
+        if key == "phiusiil_uci_967":
+            inv = report["feature_inventory"]
+            lines += ["### Feature availability","",
+                f"- URL lexical/host candidates: {len(inv['url_lexical_or_host_features'])}",
+                f"- Ambiguous engineered features: {len(inv['ambiguous_engineered_or_population_features'])}",
+                f"- Page-derived or unproven URL-only features: {len(inv['page_or_html_derived_or_not_proven_url_only'])}",""]
+    lines += ["## Mandatory blockers",""] + [f"- {item}" for item in result["blockers"]]
+    (args.output/"PHASE2_AUDIT_SUMMARY.md").write_text("\n".join(lines)+"\n",encoding="utf-8")
+    print(json.dumps({"status":result["acceptance_status"],"datasets":{
+        k:{"rows":v["rows"],"split_row_counts":v["split_row_counts"]} for k,v in reports.items()}},indent=2))
+    return 0
+
+if __name__ == "__main__":
+    raise SystemExit(main())

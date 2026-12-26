@@ -1,0 +1,100 @@
+name: Phase 2 controlled UCI dataset acquisition
+
+on:
+  push:
+    branches: ["phase2/final-dataset-completion"]
+  workflow_dispatch:
+    inputs:
+      dataset:
+        description: Official UCI dataset to acquire
+        required: true
+        default: all
+        type: choice
+        options:
+          - all
+          - uci_sms_spam_228
+          - phiusiil_uci_967
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phase2-acquisition-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  acquire-and-validate:
+    name: Acquire approved UCI candidates (no training)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out exact commit
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install manifest validator
+        run: python -m pip install --disable-pip-version-check jsonschema pytest tldextract
+
+      - name: Run offline acquisition regression tests
+        run: python -m pytest -q tests/test_phase2_acquisition.py tests/test_phase2_audit_acquired.py tests/test_phase2_governance_contracts.py
+
+      - name: Acquire official UCI archives and verify raw snapshots
+        env:
+          DATASET: ${{ inputs.dataset || 'all' }}
+        run: python scripts/phase2_acquire_uci.py --dataset "$DATASET" --output artifacts/phase2
+
+      - name: Generate row provenance, quality reports and leakage-safe group splits
+        run: python scripts/phase2_audit_acquired.py --input artifacts/phase2 --output artifacts/phase2/audit
+
+      - name: Validate manifests against schema and verify raw hashes
+        run: |
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          from jsonschema import Draft202012Validator, FormatChecker
+
+          root = Path("artifacts/phase2")
+          schema = json.loads(Path("docs/PHASE_2/schemas/acquisition_manifest.schema.json").read_text(encoding="utf-8"))
+          validator = Draft202012Validator(schema, format_checker=FormatChecker())
+          row_schema = json.loads(Path("docs/PHASE_2/schemas/row_provenance.schema.json").read_text(encoding="utf-8"))
+          row_validator = Draft202012Validator(row_schema, format_checker=FormatChecker())
+          manifests = sorted((root / "manifests").glob("*.json"))
+          if not manifests:
+              raise SystemExit("No acquisition manifests were produced")
+          for path in manifests:
+              item = json.loads(path.read_text(encoding="utf-8"))
+              errors = sorted(validator.iter_errors(item), key=lambda e: list(e.path))
+              if errors:
+                  raise SystemExit(f"{path}: " + "; ".join(e.message for e in errors))
+              raw = root / item["raw_snapshot"]["relative_path"]
+              digest = hashlib.sha256(raw.read_bytes()).hexdigest()
+              if digest != item["raw_snapshot"]["sha256"]:
+                  raise SystemExit(f"SHA-256 mismatch: {raw}")
+              if raw.stat().st_size != item["raw_snapshot"]["bytes"]:
+                  raise SystemExit(f"Byte-size mismatch: {raw}")
+              print(f"VALID {path.name}: {item['record_count']} rows, SHA-256 {digest}")
+          provenance_files = sorted((root / "audit").glob("*/row_provenance.jsonl"))
+          if not provenance_files:
+              raise SystemExit("No row-level provenance files were produced")
+          for path in provenance_files:
+              with path.open(encoding="utf-8") as stream:
+                  for line_number, line in enumerate(stream, start=1):
+                      record = json.loads(line)
+                      errors = list(row_validator.iter_errors(record))
+                      if errors:
+                          raise SystemExit(f"{path}:{line_number}: " + "; ".join(e.message for e in errors))
+              print(f"VALID row provenance: {path}")
+          PY
+
+      - name: Preserve raw snapshots, manifests and acquisition report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase2-uci-acquisition-${{ github.run_id }}
+          path: artifacts/phase2/
+          if-no-files-found: warn
+          retention-days: 30
