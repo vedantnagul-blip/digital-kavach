@@ -144,9 +144,14 @@ def validate_feature_columns(requested: list[str], allowlist: dict) -> None:
         raise ValueError("approved_features must be a non-empty reviewed allowlist")
     if len(requested) != len(set(requested)):
         raise ValueError("duplicate feature names are not permitted")
+    forbidden = sorted(set(requested) & {"FILENAME", "label"})
+    if forbidden:
+        raise ValueError(f"identifier/target columns are prohibited: {forbidden}")
     unexpected = sorted(set(requested) - set(approved))
     if unexpected:
         raise ValueError(f"unapproved feature columns: {unexpected}")
+    if requested != approved:
+        raise ValueError("requested feature names and order must exactly match the approved training schema")
     if not allowlist.get("reviewer_approval") or not allowlist.get("source_snapshot_sha256"):
         raise ValueError("feature allowlist lacks independent approval or source snapshot binding")
 
