@@ -22,3 +22,32 @@ def test_candidate_cap_fails_closed():
     try: module.candidate_pairs(rows,threshold=0.0,max_pairs=2)
     except ValueError as exc: assert "candidate pair cap exceeded" in str(exc)
     else: raise AssertionError("candidate cap must fail closed")
+
+def test_url_and_phone_variants_normalize_to_placeholders():
+    left = module.normalize("Verify at https://bank.example/login or call +91 98765 43210")
+    right = module.normalize("Verify at http://lookalike.example/secure or call 919876543210")
+    assert left == right
+
+def test_candidate_input_validation_rejects_malformed_and_empty_records():
+    for rows in ([("r1",)], [("r1", "")], [("r1", None)], [("r1", "message"), ("r1", "other")]):
+        try:
+            module.candidate_pairs(list(rows))
+        except (ValueError, TypeError):
+            pass
+        else:
+            raise AssertionError(f"malformed rows must be rejected: {rows!r}")
+
+def test_oversized_message_and_invalid_threshold_fail_closed():
+    try:
+        module.candidate_pairs([("r1", "x" * (module.MAX_MESSAGE_CHARS + 1))])
+    except ValueError as exc:
+        assert "exceeds" in str(exc)
+    else:
+        raise AssertionError("oversized SMS must be rejected")
+    for threshold in (-0.1, 1.1, float("nan")):
+        try:
+            module.candidate_pairs([("r1", "valid message")], threshold=threshold)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("invalid threshold must be rejected")
