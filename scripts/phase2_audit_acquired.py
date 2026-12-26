@@ -55,7 +55,7 @@ def write_json(path: Path, payload: dict) -> None:
 def audit_sms(zip_path: Path, manifest: dict, out: Path) -> dict:
     raw = load_zip_member(zip_path, "SMSSpamCollection")
     text = raw.decode("utf-8-sig", errors="strict")
-    labels, seen = Counter(), defaultdict(set)
+    labels, seen, normalized_counts = Counter(), defaultdict(set), Counter()
     records, splits = [], Counter()
     pii_email = pii_phone = empty = 0
     for source_line, line in enumerate(io.StringIO(text), start=1):
@@ -73,6 +73,7 @@ def audit_sms(zip_path: Path, manifest: dict, out: Path) -> dict:
         split = split_for_group(group)
         splits[split] += 1
         seen[norm].add(label)
+        normalized_counts[norm] += 1
         pii_email += len(EMAIL_RE.findall(message))
         pii_phone += len(PHONE_RE.findall(message))
         records.append({"dataset_id":"uci_sms_spam_228",
@@ -83,7 +84,7 @@ def audit_sms(zip_path: Path, manifest: dict, out: Path) -> dict:
             "record_hash":record_hash,"duplicate_group_id":group,"split":split,
             "review_status":"pending_independent_review"})
     conflict_groups = sum(1 for values in seen.values() if len(values) > 1)
-    duplicate_groups = sum(1 for values in seen.values() if len(values) > 1)
+    duplicate_groups = sum(1 for count in normalized_counts.values() if count > 1)
     if len(records) != manifest["record_count"]:
         raise ValueError("SMS parsed count differs from acquisition manifest")
     base = out / "uci_sms_spam"
