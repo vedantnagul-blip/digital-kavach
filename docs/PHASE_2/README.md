@@ -69,13 +69,13 @@ Work is being performed on `phase2/final-dataset-completion`, based on the then-
 
 From GitHub Actions, run **Phase 2 controlled UCI dataset acquisition** using `workflow_dispatch` and select `all` or one dataset. The workflow runs offline tests first, downloads only from the official UCI archive host, validates each manifest against the JSON Schema, recomputes the raw archive hash and uploads the evidence artifact.
 
-The same operation can be run locally:
+The acquisition workflow now runs the real-data audit after acquisition. The audit requires `tldextract` for Public Suffix List-backed registrable-domain grouping. The same acquisition operation can be run locally:
 
 ```powershell
 python scripts/phase2_acquire_uci.py --dataset all --output artifacts/phase2
 ```
 
-Do not commit `artifacts/phase2/raw/` or any extracted third-party corpus to Git. Keep the Actions artifact or a separately approved access-controlled copy.
+Do not commit `artifacts/phase2/raw/` or any extracted third-party corpus to Git. Keep the Actions artifact or a separately approved access-controlled copy. The audit writes row-provenance JSONL, split manifests, a machine-readable quality/leakage report and a Markdown summary under `artifacts/phase2/audit/`.
 
 ### Acceptance remains gated
 
