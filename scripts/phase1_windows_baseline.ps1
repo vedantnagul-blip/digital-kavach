@@ -17,6 +17,8 @@ $results = [ordered]@{
     environment_check = $null
     model_artifacts = @()
     model_metadata = @()
+    database_files = @()
+    local_data_files = @()
     test_run = $null
     limitations = @(
         "This report is generated on the operator's Windows machine; do not replace it with GitHub CI results.",
@@ -76,6 +78,36 @@ if (Test-Path $modelRoot) {
                 }
             }
         }
+    }
+}
+
+# Inventory local data artifacts by metadata only. Do not read dataset contents.
+foreach ($dataRoot in @("data/raw", "data/processed", "data/external")) {
+    $fullRoot = Join-Path (Get-Location) $dataRoot
+    if (Test-Path -LiteralPath $fullRoot) {
+        Get-ChildItem -LiteralPath $fullRoot -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object {
+            $results.local_data_files += [ordered]@{
+                relative_path = $_.FullName.Substring((Get-Location).Path.Length).TrimStart('\\', '/')
+                size_bytes = $_.Length
+                last_write_time_utc = $_.LastWriteTimeUtc.ToString("o")
+            }
+        }
+    }
+}
+
+# Hash local SQLite files without opening or modifying the databases.
+foreach ($databaseRoot in @("data", "database")) {
+    $fullRoot = Join-Path (Get-Location) $databaseRoot
+    if (Test-Path -LiteralPath $fullRoot) {
+        Get-ChildItem -LiteralPath $fullRoot -Recurse -File -ErrorAction SilentlyContinue |
+            Where-Object { $_.Extension -in @(".db", ".sqlite", ".sqlite3") } |
+            ForEach-Object {
+                $results.database_files += [ordered]@{
+                    relative_path = $_.FullName.Substring((Get-Location).Path.Length).TrimStart('\\', '/')
+                    size_bytes = $_.Length
+                    sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash
+                }
+            }
     }
 }
 
