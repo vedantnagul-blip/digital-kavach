@@ -83,11 +83,17 @@ def main() -> int:
                         "kind": "static_import"
                     })
                 elif root_name in top_levels:
-                    # Package import can resolve to an internal namespace/package
-                    internal_edges.append({
-                        "source": current, "target": root_name,
-                        "path": str(path.relative_to(ROOT)), "line": line,
-                        "kind": "static_import"
+                    # A dotted import that does not map to a tracked module is
+                    # not silently downgraded to a package-root edge. Record it
+                    # for manual review (namespace packages and generated
+                    # modules may be legitimate, but static analysis cannot
+                    # prove that).
+                    unresolved.append({
+                        "source": current,
+                        "target": target,
+                        "path": str(path.relative_to(ROOT)),
+                        "line": line,
+                        "reason": "project import target does not resolve to a tracked Python module"
                     })
                 elif root_name in stdlib:
                     continue
