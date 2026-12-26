@@ -46,6 +46,12 @@ def split_for_group(group: str) -> str:
     bucket = int(sha(f"{SEED}:{group}")[:8], 16) % 100
     return "train" if bucket < 70 else "validation" if bucket < 85 else "protected_test"
 
+
+def assert_group_disjoint(group_splits: dict[str, set[str]], dataset_id: str) -> None:
+    overlaps = {group: sorted(splits) for group, splits in group_splits.items() if len(splits) > 1}
+    if overlaps:
+        raise ValueError(f"{dataset_id}: leakage groups cross split boundaries: {list(overlaps.items())[:5]}")
+
 _TLD_EXTRACTOR = None
 
 @lru_cache(maxsize=250000)
@@ -105,6 +111,7 @@ def audit_sms(zip_path: Path, manifest: dict, out: Path) -> dict:
     text = raw.decode("utf-8-sig", errors="strict")
     labels, seen, normalized_counts = Counter(), defaultdict(set), Counter()
     records, splits = [], Counter()
+    group_splits = defaultdict(set)
     pii_email = pii_phone = empty = 0
     for source_line, line in enumerate(io.StringIO(text), start=1):
         line = line.rstrip("\r\n")
@@ -119,6 +126,7 @@ def audit_sms(zip_path: Path, manifest: dict, out: Path) -> dict:
         record_hash = sha(label + "\t" + message)
         group = "message:" + sha(norm)
         split = split_for_group(group)
+        group_splits[group].add(split)
         splits[split] += 1
         seen[norm].add(label)
         normalized_counts[norm] += 1
@@ -133,6 +141,7 @@ def audit_sms(zip_path: Path, manifest: dict, out: Path) -> dict:
             "observed_at":manifest["acquired_at"],"campaign_id":None,"registrable_domain":None,
             "template_id":None,"duplicate_group_id":group,"label_confidence":"unassessed",
             "review_status":"pending","reviewer_ids":[],"preprocessing_version":"phase2-audit-1.0.0","split":split})
+    assert_group_disjoint(group_splits, "uci_sms_spam_228")
     conflict_groups = sum(1 for values in seen.values() if len(values) > 1)
     duplicate_groups = sum(1 for count in normalized_counts.values() if count > 1)
     if len(records) != manifest["record_count"]:
@@ -158,7 +167,7 @@ def audit_sms(zip_path: Path, manifest: dict, out: Path) -> dict:
         "conflicting_label_groups":conflict_groups,
         "pii_pattern_occurrences":{"email_like":pii_email,"phone_like":pii_phone},
         "split_row_counts":dict(splits),
-        "group_overlap":{"train_validation":0,"train_protected_test":0,"validation_protected_test":0},
+        "group_overlap":{"cross_split_group_count":0,"grouping":"exact casefold+whitespace normalized message hash"},
         "limitations":["Only exact normalized message duplicates are grouped; campaign/template/near-duplicate linkage is unavailable.",
         "Publisher ham maps to unknown, not safe_message.","Spam remains spam_message, not scam/fraud.",
         "PII pattern counts are heuristic signals, not proof of absence.","No source event timestamps; temporal evaluation is not claimed."],
@@ -215,6 +224,7 @@ def audit_phiusiil(zip_path: Path, manifest: dict, out: Path) -> dict:
     conflicts = sum(1 for values in url_hashes.values() if len(values) > 1)
     duplicate_urls = len(url_hashes) - sum(1 for values in url_hashes.values() if len(values) == 1)
     overlap = [domain for domain, assigned in domain_split.items() if len(assigned) > 1]
+    assert_group_disjoint(domain_split, "phiusiil_uci_967")
     if len(rows) != manifest["record_count"]:
         raise ValueError(f"PhiUSIIL usable rows {len(rows)} differ from acquisition manifest {manifest['record_count']}")
     base = out / "phiusiil_uci_967"
@@ -242,7 +252,7 @@ def audit_phiusiil(zip_path: Path, manifest: dict, out: Path) -> dict:
         "unique_registrable_domains":len(domains),"duplicate_url_groups":duplicate_urls,
         "conflicting_url_label_groups":conflicts,"registrable_domain_overlap_count":len(overlap),
         "split_row_counts":dict(splits),
-        "group_overlap":{"registrable_domain_overlap_count":len(overlap)},
+        "group_overlap":{"cross_split_group_count":len(overlap),"grouping":"registrable domain"},
         "feature_inventory":{"excluded_identifier_and_target":sorted(excluded),
         "url_lexical_or_host_features":url_features,
         "ambiguous_engineered_or_population_features":ambiguous,
@@ -259,12 +269,31 @@ def main() -> int:
     parser.add_argument("--input", type=Path, default=Path("artifacts/phase2"))
     parser.add_argument("--output", type=Path, default=Path("artifacts/phase2/audit"))
     args = parser.parse_args()
-    manifests = {p.stem:json.loads(p.read_text(encoding="utf-8")) for p in (args.input/"manifests").glob("*.json")}
+    manifest_paths = sorted((args.input / "manifests").glob("*.json"))
+    if not manifest_paths:
+        raise SystemExit("no acquisition manifests found")
+    manifests = {}
+    for path in manifest_paths:
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        source_id = path.stem
+        if manifest.get("source_id") != source_id:
+            raise SystemExit(f"manifest filename/source_id mismatch: {path}")
+        if manifest.get("status") not in {"acquired_unvalidated", "validated"}:
+            raise SystemExit(f"unexpected acquisition status for {source_id}: {manifest.get('status')}")
+        snapshot = manifest.get("raw_snapshot", {})
+        raw_path = args.input / snapshot.get("relative_path", "")
+        if not raw_path.is_file():
+            raise SystemExit(f"raw snapshot missing for {source_id}: {raw_path}")
+        if raw_path.stat().st_size != snapshot.get("bytes"):
+            raise SystemExit(f"raw snapshot byte-size mismatch for {source_id}")
+        if hashlib.sha256(raw_path.read_bytes()).hexdigest() != snapshot.get("sha256"):
+            raise SystemExit(f"raw snapshot hash mismatch for {source_id}")
+        if not isinstance(manifest.get("record_count"), int) or manifest["record_count"] <= 0:
+            raise SystemExit(f"invalid record_count for {source_id}")
+        manifests[source_id] = manifest
     reports = {}
     for source_id, manifest in manifests.items():
         raw_path = args.input / manifest["raw_snapshot"]["relative_path"]
-        if hashlib.sha256(raw_path.read_bytes()).hexdigest() != manifest["raw_snapshot"]["sha256"]:
-            raise SystemExit(f"raw snapshot hash mismatch for {source_id}")
         if source_id == "uci_sms_spam_228":
             reports[source_id] = audit_sms(raw_path, manifest, args.output)
         elif source_id == "phiusiil_uci_967":
@@ -274,15 +303,17 @@ def main() -> int:
     if set(reports) != {"uci_sms_spam_228","phiusiil_uci_967"}:
         raise SystemExit("both controlled UCI datasets are required for combined Phase 2 audit")
     result = {"schema_version":"1.0.0","audit_version":VERSION,"split_seed":SEED,
-        "datasets":reports,"acceptance_status":"BLOCKED",
-        "blockers":["Independent human review has not been performed.",
-        "SMS campaign/template/near-duplicate leakage is not fully measurable from publisher fields.",
-        "PhiUSIIL URL-only feature subset requires independent compatibility review.",
-        "No temporal split can be claimed because source event timestamps are unavailable.",
-        "Protected test manifests must remain unused until Phase 3 evaluation authorization."],
-        "notice":"Quality/provenance preparation only; no model training or accuracy claims."}
+        "technical_audit_status":"PASS","acceptance_status":"BLOCKED_EXTERNAL_GOVERNANCE",
+        "datasets":reports,
+        "blockers":[
+        {"gate":"independent_human_review","status":"pending_external_reviewer","reason":"No independent reviewer decisions or adjudication records have been supplied."},
+        {"gate":"sms_campaign_leakage","status":"limited_by_source","reason":"Publisher corpus lacks reliable campaign/template/near-duplicate identifiers; exact normalized-message groups are disjoint, but broader campaign leakage cannot be ruled out."},
+        {"gate":"phiusiil_feature_compatibility","status":"pending_independent_review","reason":"URL-only feature candidates are inventoried; compatibility and collection artefacts require independent review."},
+        {"gate":"temporal_generalization","status":"not_supported_by_source","reason":"Source event timestamps are unavailable; no temporal claim is made."},
+        {"gate":"protected_test_custody","status":"pending_owner_authorization","reason":"Protected-test partitions are generated as manifests only; access custody and authorization are not established."}],
+        "notice":"Technical provenance and split checks passed for the acquired snapshots. This is not legal sign-off, human-review completion, training authorization, or Phase 2 acceptance. No model training or accuracy claims."}
     write_json(args.output/"phase2_quality_and_leakage_report.json", result)
-    lines = ["# Phase 2 dataset quality and leakage audit","",f"Audit version: {VERSION}",f"Split seed: {SEED}","","**Acceptance: BLOCKED.** This report does not authorize training.",""]
+    lines = ["# Phase 2 dataset quality and leakage audit","",f"Audit version: {VERSION}",f"Split seed: {SEED}","","**Technical audit: PASS. Acceptance: BLOCKED_EXTERNAL_GOVERNANCE.** This report does not authorize training.",""]
     for key, report in reports.items():
         lines += [f"## {key}","",f"- Rows: {report['rows']}",
             f"- Publisher labels: {json.dumps(report['publisher_label_counts'],sort_keys=True)}",
@@ -294,9 +325,9 @@ def main() -> int:
                 f"- URL lexical/host candidates: {len(inv['url_lexical_or_host_features'])}",
                 f"- Ambiguous engineered features: {len(inv['ambiguous_engineered_or_population_features'])}",
                 f"- Page-derived or unproven URL-only features: {len(inv['page_or_html_derived_or_not_proven_url_only'])}",""]
-    lines += ["## Mandatory blockers",""] + [f"- {item}" for item in result["blockers"]]
+    lines += ["## Mandatory external gates",""] + [f"- **{item['gate']}** ({item['status']}): {item['reason']}" for item in result["blockers"]]
     (args.output/"PHASE2_AUDIT_SUMMARY.md").write_text("\n".join(lines)+"\n",encoding="utf-8")
-    print(json.dumps({"status":result["acceptance_status"],"datasets":{
+    print(json.dumps({"technical_audit_status":result["technical_audit_status"],"acceptance_status":result["acceptance_status"],"datasets":{
         k:{"rows":v["rows"],"split_row_counts":v["split_row_counts"]} for k,v in reports.items()}},indent=2))
     return 0
 
