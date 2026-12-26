@@ -58,6 +58,8 @@ def candidate_pairs(messages: list[tuple[str, str]], threshold: float = 0.72, ma
         if score >= threshold:
             results.append({"left_record_sha256": digest(left), "right_record_sha256": digest(right),
                             "token_shingle_jaccard": round(score, 6),
+                            "left_split": splits[left], "right_split": splits[right],
+                            "cross_partition_candidate": splits[left] != splits[right],
                             "review_status": "PENDING_HUMAN_ADJUDICATION",
                             "candidate_only": True})
     return results
