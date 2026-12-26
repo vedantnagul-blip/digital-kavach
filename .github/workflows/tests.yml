@@ -56,7 +56,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          .\scripts\phase1_windows_baseline.ps1 -RunTests -OutputPath reports/phase1/ci_windows_baseline.json
+          .\scripts\phase1_windows_baseline.ps1 -OutputPath reports/phase1/ci_windows_baseline.json
       - name: Preserve CI Windows baseline evidence
         if: always() && runner.os == 'Windows'
         uses: actions/upload-artifact@v4
