@@ -5,6 +5,7 @@ import argparse, hashlib, io, json, re, zipfile
 from collections import Counter, defaultdict
 from pathlib import Path
 
+SPLIT_SEED = "digital-kavach-phase2-group-split-v1"
 TOKEN_RE = re.compile(r"[a-z0-9]+")
 URL_RE = re.compile(r"(?i)\b(?:https?://|www\.)\S+")
 PHONE_RE = re.compile(r"(?<!\w)\+?\d[\d\s().-]{7,}\d(?!\w)")
@@ -27,10 +28,18 @@ def jaccard(left: set[str], right: set[str]) -> float:
     union = left | right
     return len(left & right) / len(union) if union else 1.0
 
+def split_for_message(message: str) -> str:
+    """Mirror the exact normalized-message split assignment in phase2_audit_acquired.py."""
+    exact_normalized = " ".join(message.casefold().split())
+    group = "message:" + digest(exact_normalized)
+    bucket = int(digest(f"{SPLIT_SEED}:{group}")[:8], 16) % 100
+    return "train" if bucket < 70 else "validation" if bucket < 85 else "protected_test"
+
 def candidate_pairs(messages: list[tuple[str, str]], threshold: float = 0.72, max_pairs: int = 100000) -> list[dict]:
     """Return hashed candidate edges. No content or automatic campaign labels are emitted."""
     normalized = [(record_id, normalize(message)) for record_id, message in messages]
     features = {record_id: shingles(text) for record_id, text in normalized}
+    splits = {record_id: split_for_message(message) for record_id, message in messages}
     postings = defaultdict(list)
     for record_id, grams in features.items():
         for gram in sorted(grams):
