@@ -116,3 +116,32 @@ def test_exit_code_one_without_reported_findings_fails_closed():
     passed, message = evaluate_report(_report([]), 1, _exceptions())
     assert not passed
     assert "contains no findings" in message
+
+
+def test_reviewed_pillow_exception_scope_is_guarded_in_streamlit_entrypoint():
+    import ast
+    from pathlib import Path
+
+    source = (Path(__file__).resolve().parents[1] / "app.py").read_text(encoding="utf-8")
+    tree = ast.parse(source)
+    forbidden = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("PIL"):
+            if node.module == "PIL.ImageMath" or any(alias.name == "ImageMath" for alias in node.names):
+                forbidden.append("PIL.ImageMath import")
+        elif isinstance(node, ast.Import):
+            if any(alias.name == "PIL.ImageMath" for alias in node.names):
+                forbidden.append("PIL.ImageMath import")
+        elif isinstance(node, ast.Call):
+            function = node.func
+            if (isinstance(function, ast.Attribute) and function.attr == "file_uploader"
+                    and isinstance(function.value, ast.Name) and function.value.id == "st"):
+                forbidden.append("Streamlit image/file upload entrypoint")
+            if (isinstance(function, ast.Attribute) and function.attr == "import_module"
+                    and node.args and isinstance(node.args[0], ast.Constant)
+                    and node.args[0].value == "PIL.ImageMath"):
+                forbidden.append("dynamic PIL.ImageMath import")
+    assert not forbidden, (
+        "The temporary Pillow exception is no longer valid if the app reaches "
+        f"the vulnerable ImageMath path or adds upload handling: {forbidden}"
+    )
