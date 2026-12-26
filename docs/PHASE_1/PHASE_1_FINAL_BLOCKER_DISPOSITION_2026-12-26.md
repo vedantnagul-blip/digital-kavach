@@ -46,7 +46,7 @@ No stable-ID catalogue with definitions and acceptance criteria was found in the
 
 The collector is committed at `scripts/phase1_windows_baseline.ps1`. It captures Windows/Python/pip/pytest versions, CLI help and environment-check output, model artifact and metadata hashes, SQLite file hashes, raw/processed/external file metadata, and optionally the full test run. It does not download datasets, train models, open SQLite databases or modify model/data files.
 
-GitHub-hosted Windows CI can parse this script, but cannot see the operator's local checkout, ignored files, virtual environment, local databases, model binaries, or environment variables. Running the collector on a hosted runner would not satisfy the local baseline requirement.
+PR #34 additionally executes the collector on GitHub-hosted Windows runners and preserves a CI-runner JSON artifact. This validates that the script runs on a clean hosted Windows environment, but it cannot see the operator's local checkout, ignored files, virtual environment, local databases, model binaries, or environment variables. The hosted runner report is not a substitute for the user's local baseline.
 
 **Exact evidence needed:** run from the actual Python project root on the user's Windows machine:
 
