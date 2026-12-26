@@ -50,6 +50,26 @@ jobs:
       - name: Generate row provenance, quality reports and leakage-safe group splits
         run: python scripts/phase2_audit_acquired.py --input artifacts/phase2 --output artifacts/phase2/audit
 
+      - name: Verify audit reproducibility from the same immutable snapshots
+        run: |
+          python scripts/phase2_audit_acquired.py --input artifacts/phase2 --output artifacts/phase2/replay
+          python - <<'PY'
+          import shutil
+          from pathlib import Path
+
+          first = Path("artifacts/phase2/audit")
+          second = Path("artifacts/phase2/replay")
+          first_files = {p.relative_to(first): p.read_bytes() for p in first.rglob("*") if p.is_file()}
+          second_files = {p.relative_to(second): p.read_bytes() for p in second.rglob("*") if p.is_file()}
+          if first_files.keys() != second_files.keys():
+              raise SystemExit("Repeated audit produced a different file inventory")
+          changed = [str(name) for name in first_files if first_files[name] != second_files[name]]
+          if changed:
+              raise SystemExit("Repeated audit is not byte-for-byte deterministic: " + ", ".join(changed))
+          print(f"PASS: {len(first_files)} audit files reproduced byte-for-byte")
+          shutil.rmtree(second)
+          PY
+
       - name: Validate manifests against schema and verify raw hashes
         run: |
           python - <<'PY'
