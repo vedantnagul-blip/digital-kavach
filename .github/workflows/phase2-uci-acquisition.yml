@@ -166,11 +166,17 @@ jobs:
           print("Technical evidence passed; Phase 2 acceptance remains blocked.")
           PY
 
-      - name: Preserve raw snapshots, manifests and acquisition report
+      - name: Preserve sanitized Phase 2 evidence only
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: phase2-uci-acquisition-${{ github.run_id }}
-          path: artifacts/phase2/
+          name: phase2-sanitized-evidence-${{ github.run_id }}
+          path: |
+            artifacts/phase2/manifests/*.json
+            artifacts/phase2/audit/phase2_quality_and_leakage_report.json
+            artifacts/phase2/audit/sms_near_duplicate_candidates.json
+            artifacts/phase2/governance_validation.json
+            artifacts/phase2/phiusil/*.csv
+            artifacts/phase2/phiusil/*.json
           if-no-files-found: warn
-          retention-days: 30
+          retention-days: 7
