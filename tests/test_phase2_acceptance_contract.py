@@ -89,3 +89,36 @@ def test_blind_review_package_excludes_protected_test_and_publisher_labels(tmp_p
     assert all("protected" not in item["record_id"] for item in package["samples"])
     assert all("original_label" not in item and "normalized_label" not in item for item in package["samples"])
     assert all(item["review_material"] != "must not be exposed" for item in package["samples"])
+
+
+def test_blind_review_sample_is_stratified_and_never_includes_protected_rows(tmp_path):
+    records = []
+    for label in ("ham", "spam"):
+        for index in range(30):
+            records.append({
+                "record_id": f"{label}:{index}",
+                "source_record_locator": f"source:{label}:{index}",
+                "source_row_sha256": (str(index % 10) * 64),
+                "original_label": label,
+                "normalized_label": "hidden",
+                "split": "train" if label == "ham" else "validation",
+                "review_material": f"redacted {label} sample",
+            })
+    for index in range(30):
+        records.append({
+            "record_id": f"protected:{index}",
+            "source_record_locator": f"protected:{index}",
+            "source_row_sha256": "f" * 64,
+            "original_label": "spam",
+            "normalized_label": "hidden",
+            "split": "protected_test",
+            "review_material": "protected sample",
+        })
+    import json
+    relative = audit.write_review_sample("stratified_dataset", records, tmp_path)
+    package = json.loads((tmp_path / relative).read_text(encoding="utf-8"))
+    assert package["sample_size"] == 50
+    assert sum("redacted ham" in row["review_material"] for row in package["samples"]) == 25
+    assert sum("redacted spam" in row["review_material"] for row in package["samples"]) == 25
+    assert all(not row["record_id"].startswith("protected:") for row in package["samples"])
+    assert all("original_label" not in row for row in package["samples"])
