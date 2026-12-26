@@ -267,12 +267,12 @@ def train_url_models() -> dict:
                                                 n_jobs=-1, random_state=SEED),
         "hist_gradient_boosting": HistGradientBoostingClassifier(max_iter=150, random_state=SEED),
     }
-    try:
-        from lightgbm import LGBMClassifier
-        candidates["lightgbm"] = LGBMClassifier(n_estimators=200, num_leaves=31,
-                                                n_jobs=-1, verbose=-1, random_state=SEED)
-    except ImportError:
-        log.warning("lightgbm not installed; skipped")
+    # LightGBM is intentionally disabled: all upstream versions through
+    # 4.7.0 are affected by CVE-2026-92786 (crafted model parsing / SHAP OOB
+    # write), and no upstream fixed release is currently available. The
+    # scikit-learn HistGradientBoosting candidate remains the supported
+    # gradient-boosting implementation. Re-enable only after a verified
+    # upstream release is outside the advisory's affected range.
 
     results, fitted = [], {}
     for name, model in candidates.items():

@@ -6,9 +6,9 @@ concurrency:
 
 on:
   push:
-    branches: [main, "improve/**", "phase-1/**", "phase-3/**", "phase-4/**", "phase-5/**", "phase-6/**", "phase-7/**", "phase-8/**", "release/**"]
+    branches: [main, "improve/**", "phase-1/**", "phase2/**", "phase-2/**", "phase-3/**", "phase-4/**", "phase-5/**", "phase-6/**", "phase-7/**", "phase-8/**", "release/**"]
   pull_request:
-    branches: [main, "phase-1/**", "phase-4/**", "phase-5/**", "phase-6/**", "phase-7/**", "phase-8/**"]
+    branches: [main, "phase-1/**", "phase-2/**", "phase-4/**", "phase-5/**", "phase-6/**", "phase-7/**", "phase-8/**"]
   workflow_dispatch:
 
 permissions:
@@ -89,7 +89,16 @@ jobs:
       - name: Generate CycloneDX dependency SBOM
         run: cyclonedx-py environment --output-format JSON --output-file reports/phase1/dependency-sbom.cdx.json
       - name: Audit declared dependencies for known vulnerabilities
-        run: pip-audit --requirement requirements.txt --format json --output reports/phase1/pip-audit.json
+        shell: bash
+        run: |
+          set +e
+          pip-audit --requirement requirements.txt --format json --output reports/phase1/pip-audit.json
+          audit_status=$?
+          set -e
+          python scripts/check_pip_audit_policy.py \
+            --report reports/phase1/pip-audit.json \
+            --exceptions config/security/pip_audit_exceptions.json \
+            --audit-exit-code "$audit_status"
       - name: Preserve runtime and supply-chain evidence
         if: always()
         uses: actions/upload-artifact@v4

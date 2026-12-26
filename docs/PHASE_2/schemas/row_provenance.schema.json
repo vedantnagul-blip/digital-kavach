@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://digital-kavach.example/schemas/row-provenance.schema.json",
+  "title": "Digital Kavach row-level dataset provenance",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "record_id", "source_id", "acquisition_id", "raw_sha256",
+    "source_record_locator", "record_type", "original_label",
+    "normalized_label", "label_mapping_version", "origin",
+    "observed_at", "preprocessing_version", "review_status"
+  ],
+  "properties": {
+    "record_id": { "type": "string", "minLength": 8 },
+    "source_id": { "type": "string", "minLength": 2 },
+    "acquisition_id": { "type": "string", "minLength": 8 },
+    "raw_sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "source_record_locator": { "type": "string", "minLength": 1 },
+    "source_row_sha256": { "type": ["string", "null"], "pattern": "^[a-f0-9]{64}$" },
+    "record_type": { "enum": ["message", "url", "domain", "advisory_excerpt", "control", "synthetic"] },
+    "original_label": { "type": ["string", "null"] },
+    "normalized_label": {
+      "enum": ["scam_message", "spam_message", "safe_message", "phishing_url", "malware_distribution_url", "benign_url_control_unverified", "suspicious_unverified", "unknown"]
+    },
+    "label_mapping_version": { "type": "string", "minLength": 1 },
+    "mapping_rationale": { "type": ["string", "null"] },
+    "language": { "type": ["string", "null"] },
+    "origin": { "enum": ["public_dataset", "threat_feed", "public_advisory", "public_report", "project_authored", "synthetic"] },
+    "event_time_original": { "type": ["string", "null"] },
+    "event_time_utc": { "type": ["string", "null"], "format": "date-time" },
+    "observed_at": { "type": "string", "format": "date-time" },
+    "campaign_id": { "type": ["string", "null"] },
+    "registrable_domain": { "type": ["string", "null"] },
+    "template_id": { "type": ["string", "null"] },
+    "duplicate_group_id": { "type": ["string", "null"] },
+    "label_confidence": { "enum": ["high", "medium", "low", "unassessed"] },
+    "review_status": { "enum": ["pending", "reviewed_agree", "adjudicated", "rejected", "needs_redaction", "not_required"] },
+    "reviewer_ids": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+    "preprocessing_version": { "type": "string", "minLength": 1 },
+    "excluded_reason": { "type": ["string", "null"] }
+  }
+}
