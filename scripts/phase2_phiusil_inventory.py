@@ -19,19 +19,12 @@ CATEGORIES = {
     "HTML_OR_DOM_DEPENDENT": "page_or_html_derived_or_not_proven_url_only",
 }
 
-def _dtype(values: set[str]) -> str:
-    if not values:
+def _dtype(observed_types: set[str]) -> str:
+    if not observed_types:
         return "null"
-    numeric = 0
-    for value in values:
-        try:
-            float(value)
-            numeric += 1
-        except ValueError:
-            pass
-    if numeric == len(values):
+    if observed_types == {"numeric"}:
         return "numeric"
-    if numeric == 0:
+    if observed_types == {"string"}:
         return "string"
     return "mixed"
 
