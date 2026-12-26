@@ -53,8 +53,8 @@ def test_lightgbm_is_not_installed_as_a_project_dependency():
     assert not any(line.startswith(("lightgbm", "lightgbm[")) for line in declared)
 
 
-def test_pillow_uses_immutable_upstream_commit_with_cve_fix():
+def test_pillow_is_not_pinned_to_an_unreleased_source_snapshot():
     from pathlib import Path
 
-    requirements = Path("requirements.txt").read_text(encoding="utf-8")
-    assert "Pillow @ git+https://github.com/python-pillow/Pillow.git@f1d7ae17507a9131ee5f7599dd045a6ef4d40e08" in requirements
+    requirements = Path("requirements.txt").read_text(encoding="utf-8").lower()
+    assert "pillow @ git+" not in requirements
