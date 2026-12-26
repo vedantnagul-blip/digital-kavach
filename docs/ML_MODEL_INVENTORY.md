@@ -19,7 +19,7 @@ These models are optional signals in a rules-first detection engine. They do not
 | Model | Training candidates / selected metadata | Features | Training data inputs | Runtime consumer | Artifact status |
 |---|---|---|---|---|---|
 | `message_model` | TF-IDF word Logistic Regression; TF-IDF char Logistic Regression; TF-IDF word LinearSVC; TF-IDF word Random Forest. Committed metadata records `tfidf_word_linear_svm`. | Word n-grams or character n-grams | `sms_messages.csv`, `indian_messages.csv`, `holdout_eval.csv` | `MessageDetector` via `predict_proba` | Metadata present; `.joblib` absent from tracked tree |
-| `url_model` | Logistic Regression; Random Forest; HistGradientBoosting; optional LightGBM. Committed metadata records HistGradientBoosting. | 30 selected offline URL-string features | `url_dataset.csv`, Tranco validation/holdout controls | `URLDetector` via `predict_proba_features` | Metadata present; `.joblib` absent from tracked tree |
+| `url_model` | Logistic Regression; Random Forest; HistGradientBoosting. LightGBM disabled due to CVE-2026-92786 until a verified upstream fix is available. Committed metadata records HistGradientBoosting. | 30 selected offline URL-string features | `url_dataset.csv`, Tranco validation/holdout controls | `URLDetector` via `predict_proba_features` | Metadata present; `.joblib` absent from tracked tree |
 | `brand_model` | Character TF-IDF + Logistic Regression | Host/brand character n-grams | Brand-family examples, explicitly synthetic `.example` lookalikes | `DomainDetector` via `predict_proba` | Metadata present; `.joblib` absent from tracked tree |
 
 ## 3. Message model
@@ -95,7 +95,7 @@ Implemented in `models/training/train_all.py::train_url_models`:
 2. Builds a cached feature matrix; cache key checks URL content/order and feature names.
 3. Creates disjoint registered-domain train/validation/test partitions using GroupShuffleSplit.
 4. Uses separate Tranco validation controls to evaluate over-flagging.
-5. Trains Logistic Regression (with StandardScaler), Random Forest, HistGradientBoosting and optional LightGBM candidates.
+5. Trains Logistic Regression (with StandardScaler), Random Forest and HistGradientBoosting candidates. LightGBM is intentionally disabled pending an upstream security fix.
 6. Selects on validation F1 subject to URL false-positive and Tranco-control flag-rate guardrails.
 7. Refits selected model on train + validation, evaluates the held-out test once, and records separate Tranco holdout control metrics.
 8. Saves `url_model.joblib` and a provenance-rich metadata JSON.
@@ -143,7 +143,7 @@ Implemented in `detection/domain_detector.py`:
 | LinearSVC | Conditional | Message candidate | `build_svm_pipeline`, `train_message_models` |
 | Random Forest | Conditional | URL/message candidates | `train_all.py` |
 | HistGradientBoosting | Conditional | URL candidate | `train_url_models` |
-| LightGBM | Conditional | Optional URL candidate when import succeeds | `train_url_models` |
+| LightGBM | Disabled | CVE-2026-92786 affects all releases through 4.7.0; re-enable only after a verified upstream fixed release | Not loaded or used |
 | StandardScaler | Conditional | Used in URL LR candidate pipeline | `train_url_models` |
 | GroupShuffleSplit | Yes | Active in URL/brand training | `train_all.py` |
 | StratifiedGroupKFold | Yes | Active in message training | `train_all.py` |
