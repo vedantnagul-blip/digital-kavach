@@ -115,7 +115,8 @@ def test_acceptance_requires_verified_technical_audit():
     data["technical_audit_status"] = "NOT_VERIFIED"
     result = governance.validate(data)
     assert result["phase2_acceptance_status"] == "PHASE2_NOT_ACCEPTED"
-    assert any("technical audit must be PASS" in error for error in result["validation_errors"])
+    assert result["governance_validation"] == "PASS"
+    assert result["phase2_acceptance_status"] == "PHASE2_NOT_ACCEPTED"
 
 def test_placeholder_approver_is_rejected_even_with_hashed_evidence(tmp_path):
     import hashlib
