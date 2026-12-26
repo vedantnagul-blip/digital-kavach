@@ -2,7 +2,7 @@ name: Phase 2 controlled UCI dataset acquisition
 
 on:
   push:
-    branches: ["phase2/final-dataset-completion"]
+    branches: ["phase2/**"]
   workflow_dispatch:
     inputs:
       dataset:
@@ -24,7 +24,7 @@ concurrency:
 
 jobs:
   acquire-and-validate:
-    name: Acquire approved UCI candidates (no training)
+    name: Technical evidence validation only (no acceptance or training)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -88,6 +88,40 @@ jobs:
                       if errors:
                           raise SystemExit(f"{path}:{line_number}: " + "; ".join(e.message for e in errors))
               print(f"VALID row provenance: {path}")
+          PY
+
+      - name: Verify technical audit status and publish acceptance blockers
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          report_path = Path("artifacts/phase2/audit/phase2_quality_and_leakage_report.json")
+          report = json.loads(report_path.read_text(encoding="utf-8"))
+          expected = {"uci_sms_spam_228", "phiusiil_uci_967"}
+          if report.get("technical_audit_status") != "PASS":
+              raise SystemExit("Technical audit did not pass")
+          if report.get("acceptance_status") != "BLOCKED_EXTERNAL_GOVERNANCE":
+              raise SystemExit("Unexpected acceptance status; refusing ambiguous green result")
+          if set(report.get("datasets", {})) != expected:
+              raise SystemExit("Combined audit is missing a required controlled dataset")
+          for dataset_id, item in report["datasets"].items():
+              if item.get("group_overlap", {}).get("cross_split_group_count") != 0:
+                  raise SystemExit(f"{dataset_id}: cross-split leakage group detected")
+          lines = [
+              "## Phase 2 technical evidence: PASS",
+              "",
+              "**Phase 2 acceptance: BLOCKED — external governance evidence is still required.**",
+              "",
+              "No model training was performed. This successful job validates technical preparation only.",
+              "",
+              "### Outstanding gates",
+          ]
+          for blocker in report.get("blockers", []):
+              lines.append(f"- **{blocker['gate']}** ({blocker['status']}): {blocker['reason']}")
+          Path(os.environ["GITHUB_STEP_SUMMARY"]).write_text("\n".join(lines) + "\n", encoding="utf-8")
+          print("Technical evidence passed; Phase 2 acceptance remains blocked.")
           PY
 
       - name: Preserve raw snapshots, manifests and acquisition report
