@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Protected test access event",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "event_id",
+    "actor_id",
+    "actor_role",
+    "action",
+    "purpose",
+    "manifest_sha256",
+    "commit_sha",
+    "timestamp_utc",
+    "decision"
+  ],
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "actor_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "actor_role": {
+      "type": "string",
+      "minLength": 1
+    },
+    "action": {
+      "enum": [
+        "access_requested",
+        "access_approved",
+        "access_denied",
+        "evaluation_started",
+        "evaluation_completed",
+        "access_revoked"
+      ]
+    },
+    "purpose": {
+      "type": "string",
+      "minLength": 1
+    },
+    "manifest_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "commit_sha": {
+      "type": "string",
+      "minLength": 7
+    },
+    "model_artifact_sha256": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "evaluation_code_sha256": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "timestamp_utc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "decision": {
+      "enum": [
+        "pending",
+        "approved",
+        "denied",
+        "completed",
+        "revoked"
+      ]
+    },
+    "approval_reference": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "notes_redacted": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  }
+}
