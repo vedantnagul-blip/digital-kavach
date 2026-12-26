@@ -16,5 +16,3 @@ seaborn>=0.12
 pytest>=7.4
 imbalanced-learn>=0.11
 streamlit>=1.35,<2.0
-# Temporary security pin: upstream's merged CVE-2026-137940 fix, immutable commit; replace with the first verified patched PyPI release.
-Pillow @ git+https://github.com/python-pillow/Pillow.git@f1d7ae17507a9131ee5f7599dd045a6ef4d40e08
