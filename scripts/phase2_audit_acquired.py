@@ -338,10 +338,11 @@ def main() -> int:
         "datasets":reports,
         "blockers":[
         {"gate":"independent_human_review","status":"pending_external_reviewer","reason":"No independent reviewer decisions or adjudication records have been supplied."},
+        {"gate":"source_legal_terms_approval","status":"pending_qualified_owner_review","reason":"Publisher attribution and licence metadata are recorded, but no qualified owner/legal reviewer has approved the intended training, retention and redistribution scope."},
         {"gate":"sms_campaign_leakage","status":"limited_by_source","reason":"Publisher corpus lacks reliable campaign/template/near-duplicate identifiers; exact normalized-message groups are disjoint, but broader campaign leakage cannot be ruled out."},
         {"gate":"phiusiil_feature_compatibility","status":"pending_independent_review","reason":"URL-only feature candidates are inventoried; compatibility and collection artefacts require independent review."},
-        {"gate":"temporal_generalization","status":"not_supported_by_source","reason":"Source event timestamps are unavailable; no temporal claim is made."},
         {"gate":"protected_test_custody","status":"pending_owner_authorization","reason":"Protected-test partitions are generated as manifests only; access custody and authorization are not established."}],
+        "known_limitations":[{"limitation":"temporal_generalization","status":"not_supported_by_source","reason":"Source event timestamps are unavailable; no temporal claim is made."}],
         "notice":"Technical provenance and split checks passed for the acquired snapshots. This is not legal sign-off, human-review completion, training authorization, or Phase 2 acceptance. No model training or accuracy claims."}
     write_json(args.output/"phase2_quality_and_leakage_report.json", result)
     lines = ["# Phase 2 dataset quality and leakage audit","",f"Audit version: {VERSION}",f"Split seed: {SEED}","","**Technical audit: PASS. Acceptance: BLOCKED_EXTERNAL_GOVERNANCE.** This report does not authorize training.",""]
@@ -357,6 +358,7 @@ def main() -> int:
                 f"- Ambiguous engineered features: {len(inv['ambiguous_engineered_or_population_features'])}",
                 f"- Page-derived or unproven URL-only features: {len(inv['page_or_html_derived_or_not_proven_url_only'])}",""]
     lines += ["## Mandatory external gates",""] + [f"- **{item['gate']}** ({item['status']}): {item['reason']}" for item in result["blockers"]]
+    lines += ["", "## Known source limitations", ""] + [f"- **{item['limitation']}** ({item['status']}): {item['reason']}" for item in result["known_limitations"]]
     (args.output/"PHASE2_AUDIT_SUMMARY.md").write_text("\n".join(lines)+"\n",encoding="utf-8")
     print(json.dumps({"technical_audit_status":result["technical_audit_status"],"acceptance_status":result["acceptance_status"],"datasets":{
         k:{"rows":v["rows"],"split_row_counts":v["split_row_counts"]} for k,v in reports.items()}},indent=2))
