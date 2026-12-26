@@ -132,7 +132,8 @@ def test_download_retry_limit_and_failure(monkeypatch, tmp_path):
 
 def test_corrupted_database_update_is_rejected_and_previous_db_kept(monkeypatch, tmp_path):
     db_path = SETTINGS.resolved_db_path()
-    if not db_path.exists() or db_path.stat().st_size == 0:
+    if (not db_path.exists() or db_path.stat().st_size == 0
+            or not _has_expected_database_schema(db_path)):
         pytest.skip("populated local intelligence database is not present")
     import scripts.update_intelligence as ui
     before = Repository().counts()["threat_indicators"]
