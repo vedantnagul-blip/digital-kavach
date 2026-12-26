@@ -74,6 +74,7 @@ jobs:
       - name: Verify audit reproducibility from the same immutable snapshots
         run: |
           python scripts/phase2_audit_acquired.py --input artifacts/phase2 --output artifacts/phase2/replay
+          python scripts/phase2_sms_near_duplicate.py --input artifacts/phase2 --output artifacts/phase2/replay/sms_near_duplicate_candidates.json
           python - <<'PY'
           import shutil
           from pathlib import Path
