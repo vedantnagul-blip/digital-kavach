@@ -31,7 +31,7 @@ def _sha256(path: Path) -> str:
             digest.update(chunk)
     return digest.hexdigest()
 
-def generate(input_dir: Path, audit_report_path: Path, register_path: Path, output_dir: Path, commit: str) -> dict:
+def generate(input_dir: Path, audit_report_path: Path, register_path: Path, output_dir: Path, commit: str, source_head_commit: str = "UNAVAILABLE") -> dict:
     errors, blockers = [], []
     if not commit or commit == "UNAVAILABLE":
         blockers.append("current repository commit identity is unavailable")
@@ -113,6 +113,7 @@ def generate(input_dir: Path, audit_report_path: Path, register_path: Path, outp
     decision = {
         "schema_version":"1.0.0",
         "repository_commit":commit,
+        "source_head_commit":source_head_commit,
         "dataset_snapshot_sha256":{k:v["sha256"] for k,v in verified_snapshots.items()},
         "TECHNICAL_AUDIT_STATUS":technical_status,
         "PHASE2_ACCEPTANCE_STATUS":"PHASE2_ACCEPTED" if accepted else "PHASE2_NOT_ACCEPTED",
@@ -125,13 +126,13 @@ def generate(input_dir: Path, audit_report_path: Path, register_path: Path, outp
     }
     output_dir.mkdir(parents=True, exist_ok=True)
     (output_dir / "final_technical_audit.json").write_text(json.dumps({
-        "schema_version":"1.0.0","repository_commit":commit,"technical_audit_status":technical_status,
+        "schema_version":"1.0.0","repository_commit":commit,"source_head_commit":source_head_commit,"technical_audit_status":technical_status,
         "verified_dataset_snapshots":verified_snapshots,"errors":errors,"blockers":blockers,
         "protected_test_confidentiality_status":decision["protected_test_confidentiality_status"]
     }, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     (output_dir / "final_governance_status.json").write_text(json.dumps(governance_result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     (output_dir / "approval_evidence_validation.json").write_text(json.dumps({
-        "schema_version":"1.0.0","repository_commit":commit,"gates":gate_results,
+        "schema_version":"1.0.0","repository_commit":commit,"source_head_commit":source_head_commit,"gates":gate_results,
         "governance_validation_errors":governance_result.get("validation_errors",[]),
         "status":"PASS" if all_gates_pass and not governance_result.get("validation_errors") else "PENDING_OR_FAIL"
     }, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -159,8 +160,9 @@ def main(argv=None) -> int:
     parser.add_argument("--register", type=Path, default=Path("docs/PHASE_2/governance_status.json"))
     parser.add_argument("--output", type=Path, default=Path("artifacts/phase2"))
     parser.add_argument("--commit", default=os.environ.get("GITHUB_SHA", "UNAVAILABLE"))
+    parser.add_argument("--source-head-commit", default=os.environ.get("PHASE2_SOURCE_HEAD_SHA", "UNAVAILABLE"))
     args = parser.parse_args(argv)
-    result = generate(args.input, args.audit_report, args.register, args.output, args.commit)
+    result = generate(args.input, args.audit_report, args.register, args.output, args.commit, args.source_head_commit)
     print(json.dumps(result, indent=2, sort_keys=True))
     return 1 if result["TECHNICAL_AUDIT_STATUS"] == "FAIL" else 0
 
