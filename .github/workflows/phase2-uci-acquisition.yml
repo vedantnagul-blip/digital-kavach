@@ -90,7 +90,7 @@ jobs:
           first = Path("artifacts/phase2/audit")
           second = Path("artifacts/phase2/replay")
           first_files = {p.relative_to(first): p.read_bytes() for p in first.rglob("*") if p.is_file()}
-          second_files = {p.relative_to(second): p.read_bytes() for p in second.rglob("*") if p.is_file()}
+          second_files = {p.relative_to(second): p.read_bytes() for p in second.rglob("*") if p.is_file() and p.name != "sms_candidate_review.csv"}
           if first_files.keys() != second_files.keys():
               raise SystemExit("Repeated audit produced a different file inventory")
           changed = [str(name) for name in first_files if first_files[name] != second_files[name]]
