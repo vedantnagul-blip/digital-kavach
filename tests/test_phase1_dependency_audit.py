@@ -29,3 +29,13 @@ def test_namespace_subpackage_with_tracked_descendant_is_resolvable():
     modules = {"digital_kavach", "digital_kavach.plugins", "digital_kavach.plugins.email"}
     top_levels = {"digital_kavach"}
     assert not is_unresolved_project_import("digital_kavach.plugins", modules, top_levels)
+
+
+def test_model_training_workflow_requires_explicit_manual_dispatch():
+    from pathlib import Path
+
+    workflow = Path(".github/workflows/train-models.yml").read_text(encoding="utf-8")
+    trigger_block = workflow.split("\non:", 1)[1].split("\npermissions:", 1)[0]
+    assert "workflow_dispatch:" in trigger_block
+    assert "push:" not in trigger_block
+    assert "schedule:" not in trigger_block
