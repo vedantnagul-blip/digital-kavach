@@ -49,3 +49,34 @@ The tracked `data/raw/`, `data/processed/`, and `data/external/` folders on the 
 A source is accepted only after its source-specific legal/terms review, authenticity check, permitted purpose, label semantics, acquisition manifest, SHA-256 verification, row provenance, quality report, duplicate/conflict analysis, leakage review, and human-review requirements are satisfied. If any required fact is unknown, keep the source quarantined.
 
 Phase 2 is not complete until every acquired source has a signed-off source record and the combined train/validation/protected-test manifests pass the leakage audit. The current state is **NOT ACCEPTED**.
+
+
+## Final-completion execution branch (2026-12-26)
+
+Work is being performed on `phase2/final-dataset-completion`, based on the then-current `main` SHA `9c98f5b2d3700ee6265eb9bca44966b68765466f`. Main is not modified directly.
+
+### Implemented in this execution branch
+
+- `scripts/phase2_acquire_uci.py` downloads only the two catalogued UCI candidates from HTTPS `archive.ics.uci.edu` URLs.
+- Downloads are bounded (100 MiB), require ZIP magic, reject redirects outside the UCI host, validate ZIP member paths and expanded size, and refuse to overwrite timestamp/hash-addressed raw snapshots.
+- SMS parser preserves and validates the publisher's `ham`/`spam` labels; PhiUSIIL parser checks URL/label columns and counts source rows.
+- Each successful acquisition produces a SHA-256, byte count, observed record count, source attribution and an `acquired_unvalidated` manifest. This is explicitly not training approval or Phase 2 acceptance.
+- `.github/workflows/phase2-uci-acquisition.yml` is a manually triggered workflow. Raw archives, manifests and reports are uploaded as a 30-day Actions artifact, not committed to Git.
+- `tests/test_phase2_acquisition.py` provides offline parser, archive-safety, hash and label-semantics regression tests.
+- The acquisition-manifest schema permits the required attribution field.
+
+### Execute acquisition
+
+From GitHub Actions, run **Phase 2 controlled UCI dataset acquisition** using `workflow_dispatch` and select `all` or one dataset. The workflow runs offline tests first, downloads only from the official UCI archive host, validates each manifest against the JSON Schema, recomputes the raw archive hash and uploads the evidence artifact.
+
+The same operation can be run locally:
+
+```powershell
+python scripts/phase2_acquire_uci.py --dataset all --output artifacts/phase2
+```
+
+Do not commit `artifacts/phase2/raw/` or any extracted third-party corpus to Git. Keep the Actions artifact or a separately approved access-controlled copy.
+
+### Acceptance remains gated
+
+The acquisition command records `acquired_unvalidated`, not `accepted_for_training`. It does not certify legal review, PII review, row-level provenance, complete feature leakage analysis, group-disjoint split evidence, protected test-set isolation or independent human review. These gates must be completed from the actual artifact before Phase 2 can be accepted. No model training is performed by this workflow.
