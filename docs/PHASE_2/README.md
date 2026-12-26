@@ -1,8 +1,8 @@
 # Phase 2 — Dataset research, acquisition governance and quality validation
 
-**Last verified against main:** `9786300b4b052beede9a92e249250835d367e4ca` (PR #37 merged)  
-**Current work branch:** `phase2/close-evidence-gates-2026-12-26`  
-**Status:** TECHNICAL ACQUISITION AND AUDIT IMPLEMENTED; FINAL ACCEPTANCE BLOCKED BY EXTERNAL GOVERNANCE.
+**Repository state:** PR #37 (controlled acquisition) and PR #38 (technical audit hardening) are merged into `main`.  
+**Status:** TECHNICAL ACQUISITION AND AUDIT IMPLEMENTED; FINAL ACCEPTANCE BLOCKED BY EXTERNAL GOVERNANCE.  
+**Validation:** The Phase 2 workflow now runs on `main` pushes as well as `phase2/**` work branches, so merged changes receive the dedicated Phase 2 validation.
 
 ## Scope
 
