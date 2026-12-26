@@ -119,9 +119,9 @@ def write_review_sample(dataset_id: str, records: list[dict], out: Path) -> str:
     payload = {
         "dataset_id": dataset_id,
         "sample_size": len(selected),
-        "selection": "deterministic SHA-256 ordering of immutable record IDs; no content copied",
+        "selection": "deterministic SHA-256 ordering of immutable record IDs; only redacted SMS excerpts or defanged URL excerpts are included",
         "review_status": "pending_independent_review",
-        "review_fields": ["reviewer_id", "review_decision", "confidence", "reviewed_at_utc", "disagreement", "adjudication", "reason"],
+        "review_fields": ["reviewer_1_id", "reviewer_1_decision", "reviewer_1_confidence", "reviewer_1_reviewed_at_utc", "reviewer_2_id", "reviewer_2_decision", "reviewer_2_confidence", "reviewer_2_reviewed_at_utc", "disagreement", "adjudicator_id", "adjudicated_decision", "adjudicated_at_utc", "reason", "redaction_status"],
         "samples": [{
             "record_id": row["record_id"],
             "source_record_locator": row["source_record_locator"],
