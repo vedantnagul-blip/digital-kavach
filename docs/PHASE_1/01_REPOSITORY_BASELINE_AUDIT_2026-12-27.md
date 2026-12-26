@@ -26,7 +26,7 @@ This is a baseline audit, not a remediation PR. No detector behavior, dataset, m
 | Branch refs | 38 returned; branch search pagination completed |
 | Pull requests | 40 surfaced in repository search |
 | Open PR requiring caution | PR #1, head `67173d6c6b172d42b632b943f58e8194a7fb536f` |
-| PR #1 comparison | Diverged; 483 commits ahead / 2 behind main; GitHub reports mergeable=false |
+| PR #1 comparison | Diverged; PR branch is 2 commits ahead / 483 behind main; GitHub reports mergeable=false |
 | Merge policy | Do not merge PR #1 wholesale; selectively reconcile only after fresh source review |
 
 PR #41: https://github.com/vedantnagul-blip/digital-kavach/pull/41  
