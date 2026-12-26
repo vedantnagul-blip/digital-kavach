@@ -115,19 +115,18 @@ def defang_review_url(value: str) -> str:
 def write_review_sample(dataset_id: str, records: list[dict], out: Path) -> str:
     review_dir = out / "review_package"
     review_dir.mkdir(parents=True, exist_ok=True)
-    selected = sorted(records, key=lambda row: sha(row["record_id"]))[:50]
+    eligible = [row for row in records if row.get("split") in {"train", "validation"}]
+    selected = sorted(eligible, key=lambda row: sha(row["record_id"]))[:50]
     payload = {
         "dataset_id": dataset_id,
         "sample_size": len(selected),
-        "selection": "deterministic SHA-256 ordering of immutable record IDs; only redacted SMS excerpts or defanged URL excerpts are included",
+        "selection": "deterministic SHA-256 ordering from train/validation only; protected-test rows excluded; only redacted SMS or defanged URL excerpts included; publisher labels hidden for blind review",
         "review_status": "pending_independent_review",
         "review_fields": ["reviewer_1_id", "reviewer_1_decision", "reviewer_1_confidence", "reviewer_1_reviewed_at_utc", "reviewer_2_id", "reviewer_2_decision", "reviewer_2_confidence", "reviewer_2_reviewed_at_utc", "disagreement", "adjudicator_id", "adjudicated_decision", "adjudicated_at_utc", "reason", "redaction_status"],
         "samples": [{
             "record_id": row["record_id"],
             "source_record_locator": row["source_record_locator"],
             "source_row_sha256": row["source_row_sha256"],
-            "original_label": row["original_label"],
-            "normalized_label": row["normalized_label"],
             "review_status": "pending",
             "review_material": row.get("review_material", "[No safe review excerpt available]")
         } for row in selected],
