@@ -8,6 +8,7 @@ No model training or evaluation occurs.
 from __future__ import annotations
 import argparse, csv, hashlib, io, ipaddress, json, re, zipfile
 from collections import Counter, defaultdict
+from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -45,7 +46,11 @@ def split_for_group(group: str) -> str:
     bucket = int(sha(f"{SEED}:{group}")[:8], 16) % 100
     return "train" if bucket < 70 else "validation" if bucket < 85 else "protected_test"
 
+_TLD_EXTRACTOR = None
+
+@lru_cache(maxsize=250000)
 def registrable_domain(host: str) -> str:
+    global _TLD_EXTRACTOR
     try:
         return "ip:" + str(ipaddress.ip_address(host.strip("[]")))
     except ValueError:
@@ -54,7 +59,9 @@ def registrable_domain(host: str) -> str:
         import tldextract
     except ImportError as exc:
         raise RuntimeError("tldextract is required for registrable-domain leakage grouping") from exc
-    result = tldextract.TLDExtract(suffix_list_urls=())(host)
+    if _TLD_EXTRACTOR is None:
+        _TLD_EXTRACTOR = tldextract.TLDExtract(suffix_list_urls=())
+    result = _TLD_EXTRACTOR(host)
     if not result.domain or not result.suffix:
         return "unregistered-host:" + host.casefold()
     return f"{result.domain}.{result.suffix}".casefold()
