@@ -24,7 +24,7 @@ The controlled acquisition workflow is [run 51980451501](https://github.com/veda
 - Publisher labels preserved. SMS `ham` maps to `unknown`, not `safe`; SMS `spam` remains spam, not confirmed fraud. PhiUSIIL publisher label `1` remains an unverified benign control.
 - Row-level provenance exports source locators and row hashes without copying SMS bodies or full URLs.
 - Exact normalized-message grouping and registrable-domain grouping for split assignment; cross-partition group overlap is now a hard audit failure.
-- Machine-readable schemas, offline regression tests, quality/leakage reports, deterministic blind review packages (redacted SMS / defanged URL excerpts; no publisher labels or protected-test rows) and protected-test manifests.
+- Machine-readable schemas, offline regression tests, quality/leakage reports, deterministic stratified blind review packages (up to 25 per publisher class; redacted SMS / defanged URL excerpts; no publisher labels or protected-test rows) and protected-test manifests.
 - The workflow reruns the complete audit against the same immutable snapshots and requires byte-for-byte identical evidence files before passing the reproducibility gate.
 - CI validates acquisition manifests, raw hashes, row provenance and the generated audit's technical status. A green technical job is not Phase 2 acceptance.
 
