@@ -88,16 +88,16 @@ def test_expired_exception_fails_closed():
 
 
 def test_exception_becomes_blocking_when_advisory_lists_a_fix():
-    exception = _exceptions()
-    exception["exceptions"][0]["fix_versions"] = ["13.1.0"]
+    vulnerability = _pillow_vuln()
+    vulnerability["fix_versions"] = ["13.1.0"]
     passed, message = evaluate_report(
-        _report([("pillow", "13.0.0", [_pillow_vuln()])]),
+        _report([("pillow", "13.0.0", [vulnerability])]),
         1,
-        exception,
+        _exceptions(),
         today=date(2026, 12, 26),
     )
     assert not passed
-    assert "advisory now lists a fix" in message
+    assert "pip-audit now reports a fix" in message
 
 
 def test_audit_tool_error_is_not_mistaken_for_a_vulnerability_exit():
@@ -158,14 +158,3 @@ def test_reviewed_pillow_exception_scope_is_guarded_across_runtime_sources():
         "The temporary Pillow exception is invalid if runtime code reaches "
         f"the vulnerable ImageMath path or adds upload handling: {forbidden}"
     )
-def test_exception_becomes_blocking_when_audit_report_lists_a_fix():
-    vulnerability = _pillow_vuln()
-    vulnerability["fix_versions"] = ["13.1.0"]
-    passed, message = evaluate_report(
-        _report([("pillow", "13.0.0", [vulnerability])]),
-        1,
-        _exceptions(),
-        today=date(2026, 12, 26),
-    )
-    assert not passed
-    assert "pip-audit now reports a fix" in message
