@@ -13,6 +13,9 @@ def test_near_duplicate_candidates_are_deterministic_and_content_free():
     assert first
     assert all("message" not in str(item).lower() for item in first)
     assert all(item["review_status"]=="PENDING_HUMAN_ADJUDICATION" for item in first)
+    assert all(item["left_split"] in {"train","validation","protected_test"} for item in first)
+    assert all(item["right_split"] in {"train","validation","protected_test"} for item in first)
+    assert all(item["cross_partition_candidate"] == (item["left_split"] != item["right_split"]) for item in first)
 
 def test_candidate_cap_fails_closed():
     rows=[(f"r{i}","common repeated campaign message content") for i in range(8)]
