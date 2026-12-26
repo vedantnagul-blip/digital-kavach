@@ -9,6 +9,11 @@ ROOT = Path(__file__).resolve().parents[1]
 REGISTER = ROOT / "docs" / "PHASE_2" / "governance_status.json"
 ALLOWED = {"PASS","FAIL","PENDING_EXTERNAL_REVIEW","PENDING_LEGAL_APPROVAL","PENDING_OWNER_AUTHORIZATION","BLOCKED_TECHNICAL","NOT_STARTED"}
 REQUIRED_GATES = {"independent_human_review","legal_terms_approval","sms_campaign_leakage_review","phiusiil_url_only_feature_approval","protected_test_custodian_access"}
+PLACEHOLDER_IDENTITIES = {"", "unknown", "tbd", "todo", "pending", "n/a", "na", "none", "null", "test", "reviewer", "approver", "owner", "authorized-legal-reviewer", "your name", "full name", "name"}
+SHA256_RE = __import__("re").compile(r"^[a-f0-9]{64}$", __import__("re").I)
+
+def _real_identity(value: object) -> bool:
+    return isinstance(value, str) and len(value.strip()) >= 3 and value.strip().casefold() not in PLACEHOLDER_IDENTITIES
 
 def load_register(path: Path = REGISTER) -> dict:
     payload = json.loads(path.read_text(encoding="utf-8"))
@@ -61,8 +66,8 @@ def _approval_errors(gate: dict, root: Path) -> list[str]:
         elif relative.as_posix() not in evidence_paths:
             errors.append(f"{field} must also appear in the hashed evidence list")
 
-    if not gate.get("approved_by"):
-        errors.append("PASS requires an identified authorized approver")
+    if not _real_identity(gate.get("approved_by")):
+        errors.append("PASS requires a non-placeholder identified authorized approver")
     if not gate.get("approved_at_utc"):
         errors.append("PASS requires an approval timestamp")
     else:
@@ -73,10 +78,12 @@ def _approval_errors(gate: dict, root: Path) -> list[str]:
     if gate.get("gate_id") == "independent_human_review":
         reviewers = gate.get("reviewers", [])
         ids = [r.get("reviewer_id") for r in reviewers if isinstance(r,dict)]
-        if len(ids)<2 or len(set(ids))!=len(ids) or any(not x for x in ids):
-            errors.append("independent review PASS requires two distinct reviewer identities")
-        if any(not r.get("decision") or not r.get("reviewed_at_utc") for r in reviewers if isinstance(r,dict)):
-            errors.append("each independent reviewer must provide a decision and UTC review timestamp")
+        if len(ids)<2 or len(set(ids))!=len(ids) or any(not _real_identity(x) for x in ids):
+            errors.append("independent review PASS requires two distinct non-placeholder reviewer identities")
+        if any(not r.get("decision") or not r.get("reviewed_at_utc") or not _real_identity(r.get("qualification")) or r.get("independent") is not True for r in reviewers if isinstance(r,dict)):
+            errors.append("each independent reviewer must provide qualification, independence attestation, decision and UTC review timestamp")
+        if gate.get("approved_by") in ids or gate.get("prepared_by") in ids:
+            errors.append("reviewer identity cannot be reused as approver or review-package preparer")
         require_record("adjudication_record")
 
     if gate.get("gate_id") == "legal_terms_approval":
@@ -88,7 +95,7 @@ def _approval_errors(gate: dict, root: Path) -> list[str]:
             errors.append("legal scope decisions must be explicit and include a rationale")
 
     if gate.get("gate_id") == "sms_campaign_leakage_review":
-        if not gate.get("independent_reviewer_id") or gate.get("review_decision") not in {"ACCEPT_WITH_LIMITATIONS","REJECT_DATASET","REMEDIATE_AND_REAUDIT"}:
+        if not _real_identity(gate.get("independent_reviewer_id")) or not _real_identity(gate.get("independent_reviewer_qualification")) or gate.get("review_decision") not in {"ACCEPT_WITH_LIMITATIONS","REJECT_DATASET","REMEDIATE_AND_REAUDIT"}:
             errors.append("SMS leakage PASS requires an independent reviewer and explicit disposition")
         if gate.get("residual_limitations_acknowledged") is not True:
             errors.append("SMS leakage PASS requires explicit acknowledgement of source limitations")
@@ -96,16 +103,16 @@ def _approval_errors(gate: dict, root: Path) -> list[str]:
     if gate.get("gate_id") == "phiusiil_url_only_feature_approval":
         if gate.get("review_decision") not in {"APPROVE_SUBSET","REJECT_DATASET"}:
             errors.append("PhiUSIIL PASS requires APPROVE_SUBSET or REJECT_DATASET")
-        if not gate.get("independent_reviewer_id") or not gate.get("source_snapshot_sha256"):
-            errors.append("PhiUSIIL approval must bind an independent reviewer and immutable source snapshot")
+        if not _real_identity(gate.get("independent_reviewer_id")) or not _real_identity(gate.get("independent_reviewer_qualification")) or not isinstance(gate.get("source_snapshot_sha256"), str) or not SHA256_RE.fullmatch(gate.get("source_snapshot_sha256", "")):
+            errors.append("PhiUSIIL approval must bind a qualified independent reviewer and valid immutable source SHA-256")
         if gate.get("review_decision") == "APPROVE_SUBSET" and not gate.get("approved_features"):
             errors.append("APPROVE_SUBSET requires a non-empty explicit feature list")
         if gate.get("review_decision") == "REJECT_DATASET" and gate.get("approved_features"):
             errors.append("REJECT_DATASET must not approve features")
 
     if gate.get("gate_id") == "protected_test_custodian_access":
-        if not gate.get("custodian_id"):
-            errors.append("protected-test PASS requires an appointed custodian")
+        if not _real_identity(gate.get("custodian_id")) or not _real_identity(gate.get("custodian_qualification")):
+            errors.append("protected-test PASS requires a named, qualified appointed custodian")
         require_record("access_policy_approval")
     return errors
 
@@ -119,8 +126,11 @@ def validate(payload: dict, root: Path = ROOT) -> dict:
             errors.extend(f"{gate_id}: {e}" for e in _approval_errors(gate,root))
         else:
             blockers.append({"gate_id":gate_id,"status":status,"blockers":gate.get("blockers",["No approved evidence recorded"])})
+    technical_status = payload.get("technical_audit_status", "NOT_VERIFIED")
+    if technical_status != "PASS":
+        errors.append(f"technical audit must be PASS before Phase 2 acceptance; observed {technical_status!r}")
     accepted = not errors and not blockers
-    return {"schema_version":"1.0.0","technical_audit_status":payload.get("technical_audit_status","NOT_VERIFIED"),
+    return {"schema_version":"1.0.0","technical_audit_status":technical_status,
             "phase2_acceptance_status":"PHASE2_ACCEPTED" if accepted else "PHASE2_NOT_ACCEPTED",
             "governance_validation":"PASS" if not errors else "FAIL","validation_errors":errors,
             "outstanding_gates":blockers,"phase3_training_authorized":False}
