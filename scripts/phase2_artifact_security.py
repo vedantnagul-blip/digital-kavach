@@ -12,6 +12,7 @@ EXPECTED_PATHS = {
     "artifacts/phase2/manifests/*.json",
     "artifacts/phase2/audit/phase2_quality_and_leakage_report.json",
     "artifacts/phase2/audit/sms_near_duplicate_candidates.json",
+    "artifacts/phase2/sms_candidate_review.csv",
     "artifacts/phase2/governance_validation.json",
     "artifacts/phase2/phiusil/*.csv",
     "artifacts/phase2/phiusil/*.json",
