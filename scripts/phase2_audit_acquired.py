@@ -116,11 +116,14 @@ def write_review_sample(dataset_id: str, records: list[dict], out: Path) -> str:
     review_dir = out / "review_package"
     review_dir.mkdir(parents=True, exist_ok=True)
     eligible = [row for row in records if row.get("split") in {"train", "validation"}]
-    selected = sorted(eligible, key=lambda row: sha(row["record_id"]))[:50]
+    selected = []
+    for label in sorted({row["original_label"] for row in eligible}):
+        label_rows = [row for row in eligible if row["original_label"] == label]
+        selected.extend(sorted(label_rows, key=lambda row: sha(row["record_id"]))[:25])
     payload = {
         "dataset_id": dataset_id,
         "sample_size": len(selected),
-        "selection": "deterministic SHA-256 ordering from train/validation only; protected-test rows excluded; only redacted SMS or defanged URL excerpts included; publisher labels hidden for blind review",
+        "selection": "deterministic stratified SHA-256 sample (up to 25 per publisher class) from train/validation only; protected-test rows excluded; redacted SMS or defanged URL excerpts included; publisher labels hidden for blind review",
         "review_status": "pending_independent_review",
         "review_fields": ["reviewer_1_id", "reviewer_1_decision", "reviewer_1_confidence", "reviewer_1_reviewed_at_utc", "reviewer_2_id", "reviewer_2_decision", "reviewer_2_confidence", "reviewer_2_reviewed_at_utc", "disagreement", "adjudicator_id", "adjudicated_decision", "adjudicated_at_utc", "reason", "redaction_status"],
         "samples": [{
