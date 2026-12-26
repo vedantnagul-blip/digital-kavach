@@ -1,11 +1,14 @@
 name: Phase 2 controlled UCI dataset acquisition
 
 on:
+  push:
+    branches: ["phase2/final-dataset-completion"]
   workflow_dispatch:
     inputs:
       dataset:
         description: Official UCI dataset to acquire
         required: true
+        default: all
         type: choice
         options:
           - all
@@ -41,7 +44,7 @@ jobs:
 
       - name: Acquire official UCI archives and verify raw snapshots
         env:
-          DATASET: ${{ inputs.dataset }}
+          DATASET: ${{ inputs.dataset || 'all' }}
         run: python scripts/phase2_acquire_uci.py --dataset "$DATASET" --output artifacts/phase2
 
       - name: Validate manifests against schema and verify raw hashes
