@@ -83,6 +83,35 @@ def write_json(path: Path, payload: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
+
+def write_provenance(records: list[dict], path: Path) -> None:
+    """Persist metadata only; reviewer excerpts are excluded from provenance."""
+    with path.open("w", encoding="utf-8", newline="\n") as stream:
+        for row in records:
+            metadata = {key: value for key, value in row.items() if key != "review_material"}
+            stream.write(json.dumps(metadata, sort_keys=True) + "\n")
+
+def redact_review_sms(message: str) -> str:
+    """Create a reviewer-only excerpt; raw text never enters provenance output."""
+    value = EMAIL_RE.sub("[EMAIL REDACTED]", message)
+    value = PHONE_RE.sub("[PHONE REDACTED]", value)
+    value = re.sub(r"(?i)\b(?:otp|one[ -]?time password)\s*[:#-]?\s*\d{4,8}\b", "[OTP REDACTED]", value)
+    value = re.sub(r"(?<!\d)\d{9,}(?!\d)", "[LONG NUMBER REDACTED]", value)
+    return value[:1200]
+
+
+def defang_review_url(value: str) -> str:
+    """Return a non-clickable URL excerpt with query and fragment removed."""
+    try:
+        parsed = urlsplit(value if "://" in value else "http://" + value)
+        scheme = "hxxps" if parsed.scheme.casefold() == "https" else "hxxp"
+        host = (parsed.hostname or "").replace(".", "[.]")
+        path = parsed.path[:300].replace(".", "[.]")
+        return f"{scheme}://{host}{path}"
+    except ValueError:
+        return "[URL REDACTED — malformed source value]"
+
+
 def write_review_sample(dataset_id: str, records: list[dict], out: Path) -> str:
     review_dir = out / "review_package"
     review_dir.mkdir(parents=True, exist_ok=True)
@@ -99,8 +128,10 @@ def write_review_sample(dataset_id: str, records: list[dict], out: Path) -> str:
             "source_row_sha256": row["source_row_sha256"],
             "original_label": row["original_label"],
             "normalized_label": row["normalized_label"],
-            "review_status": "pending"
-        } for row in selected]
+            "review_status": "pending",
+            "review_material": row.get("review_material", "[No safe review excerpt available]")
+        } for row in selected],
+        "reviewer_safety_notice": "Review material is heuristically redacted and URLs are defanged. Do not click, open, copy into a browser, or follow any URL. If personal data remains visible, mark needs_redaction and stop reviewing that sample."
     }
     path = review_dir / f"{dataset_id}_review_sample.json"
     write_json(path, payload)
@@ -133,6 +164,7 @@ def audit_sms(zip_path: Path, manifest: dict, out: Path) -> dict:
         pii_email += len(EMAIL_RE.findall(message))
         pii_phone += len(PHONE_RE.findall(message))
         records.append({"record_id":f"uci_sms_spam_228:{source_line}","source_id":"uci_sms_spam_228",
+            "review_material":redact_review_sms(message),
             "acquisition_id":manifest["acquisition_id"],"raw_sha256":manifest["raw_snapshot"]["sha256"],
             "source_record_locator":f"SMSSpamCollection:{source_line}","source_row_sha256":record_hash,
             "record_type":"message","original_label":label,"normalized_label":map_sms_label(label),
@@ -148,9 +180,7 @@ def audit_sms(zip_path: Path, manifest: dict, out: Path) -> dict:
         raise ValueError("SMS parsed count differs from acquisition manifest")
     base = out / "uci_sms_spam"
     base.mkdir(parents=True, exist_ok=True)
-    with (base / "row_provenance.jsonl").open("w", encoding="utf-8", newline="\n") as f:
-        for row in records:
-            f.write(json.dumps(row, sort_keys=True) + "\n")
+    write_provenance(records, base / "row_provenance.jsonl")
     review_package = write_review_sample("uci_sms_spam_228", records, out)
     split_rows = defaultdict(list)
     for row in records:
@@ -212,6 +242,7 @@ def audit_phiusiil(zip_path: Path, manifest: dict, out: Path) -> dict:
         splits[split] += 1
         domain_split[domain].add(split)
         rows.append({"record_id":f"phiusiil_uci_967:{row_no}","source_id":"phiusiil_uci_967",
+            "review_material":defang_review_url(url),
             "acquisition_id":manifest["acquisition_id"],"raw_sha256":manifest["raw_snapshot"]["sha256"],
             "source_record_locator":f"PhiUSIIL_Phishing_URL_Dataset.csv:{row_no}",
             "source_row_sha256":sha(json.dumps(row, sort_keys=True, ensure_ascii=False)),
@@ -229,9 +260,7 @@ def audit_phiusiil(zip_path: Path, manifest: dict, out: Path) -> dict:
         raise ValueError(f"PhiUSIIL usable rows {len(rows)} differ from acquisition manifest {manifest['record_count']}")
     base = out / "phiusiil_uci_967"
     base.mkdir(parents=True, exist_ok=True)
-    with (base / "row_provenance.jsonl").open("w", encoding="utf-8", newline="\n") as f:
-        for row in rows:
-            f.write(json.dumps(row, sort_keys=True) + "\n")
+    write_provenance(rows, base / "row_provenance.jsonl")
     review_package = write_review_sample("phiusiil_uci_967", rows, out)
     split_rows = defaultdict(list)
     for row in rows:
