@@ -39,3 +39,15 @@ def test_model_training_workflow_requires_explicit_manual_dispatch():
     assert "workflow_dispatch:" in trigger_block
     assert "push:" not in trigger_block
     assert "schedule:" not in trigger_block
+
+
+def test_lightgbm_is_not_installed_as_a_project_dependency():
+    from pathlib import Path
+
+    requirements = Path("requirements.txt").read_text(encoding="utf-8")
+    declared = [
+        line.split("#", 1)[0].strip().lower()
+        for line in requirements.splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    ]
+    assert not any(line.startswith(("lightgbm", "lightgbm[")) for line in declared)
