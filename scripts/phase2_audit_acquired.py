@@ -90,13 +90,15 @@ def audit_sms(zip_path: Path, manifest: dict, out: Path) -> dict:
         normalized_counts[norm] += 1
         pii_email += len(EMAIL_RE.findall(message))
         pii_phone += len(PHONE_RE.findall(message))
-        records.append({"dataset_id":"uci_sms_spam_228",
-            "source_record_id":f"SMSSpamCollection:{source_line}",
-            "raw_snapshot_sha256":manifest["raw_snapshot"]["sha256"],
-            "original_label":label,
-            "normalized_label":map_sms_label(label),
-            "record_hash":record_hash,"duplicate_group_id":group,"split":split,
-            "review_status":"pending_independent_review"})
+        records.append({"record_id":f"uci_sms_spam_228:{source_line}","source_id":"uci_sms_spam_228",
+            "acquisition_id":manifest["acquisition_id"],"raw_sha256":manifest["raw_snapshot"]["sha256"],
+            "source_record_locator":f"SMSSpamCollection:{source_line}","source_row_sha256":record_hash,
+            "record_type":"message","original_label":label,"normalized_label":map_sms_label(label),
+            "label_mapping_version":"uci-sms-label-map-v1","mapping_rationale":"Publisher spam remains spam_message; publisher ham maps to unknown, never safe_message.",
+            "language":None,"origin":"public_dataset","event_time_original":None,"event_time_utc":None,
+            "observed_at":manifest["acquired_at"],"campaign_id":None,"registrable_domain":None,
+            "template_id":None,"duplicate_group_id":group,"label_confidence":"unassessed",
+            "review_status":"pending","reviewer_ids":[],"preprocessing_version":"phase2-audit-1.0.0","split":split})
     conflict_groups = sum(1 for values in seen.values() if len(values) > 1)
     duplicate_groups = sum(1 for count in normalized_counts.values() if count > 1)
     if len(records) != manifest["record_count"]:
@@ -108,7 +110,7 @@ def audit_sms(zip_path: Path, manifest: dict, out: Path) -> dict:
             f.write(json.dumps(row, sort_keys=True) + "\n")
     split_rows = defaultdict(list)
     for row in records:
-        split_rows[row["split"]].append(row["source_record_id"])
+        split_rows[row["split"]].append(row["source_record_locator"])
     for split, ids in split_rows.items():
         (base / f"{split}_manifest.json").write_text(json.dumps({
             "dataset_id":"uci_sms_spam_228","split":split,"seed":SEED,
