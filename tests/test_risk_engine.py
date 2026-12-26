@@ -17,7 +17,7 @@ from threat_intelligence import urlhaus, openphish
 
 def _has_expected_database_schema(db_path: Path) -> bool:
     """Check an existing SQLite file read-only before treating it as populated."""
-    uri = f"file:{db_path.as_posix()}?mode=ro"
+    uri = f"{db_path.resolve().as_uri()}?mode=ro"
     with sqlite3.connect(uri, uri=True) as connection:
         tables = {
             row[0] for row in connection.execute(
