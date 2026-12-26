@@ -91,3 +91,16 @@ GitHub returned all PRs #1–#32. Every PR's changed-file list was fetched. “M
 4. Historical Phase 3–8 branches are not automatically accepted. Current main must be judged from its own source and current evidence.
 5. This inventory records metadata, changed-file scopes and main-relative ancestry. It is not a complete semantic review of every historical line of every PR, nor a substitute for phase-specific test/evaluation evidence.
 6. The new Phase 1 branch is isolated; no main ref was changed by this work.
+
+
+## Post-capture refresh — PRs #33 and #34
+
+The original inventory above was captured before the subsequent Phase 1 follow-up PRs. A current GitHub API refresh on 2026-12-26 found:
+
+- PR #32: closed and merged; head `b53075dec9efad0b71514ffde92dcba54cc3997e`.
+- PR #33: closed and merged; head `559a09604e8266271d9d63bde62b5ca9e4ddbe50`.
+- PR #34: open, unmerged; head branch `audit/phase1-final-blocker-remediation-2026-12-26`; current head `4300638b88f3e08b66d0ab556d8cb987e774d663`; base `main` at `381fef9bf65dbf730b08aef309f1c21d7cc101a1`.
+
+PR #34 adds Phase 1 audit tooling, Windows baseline CI execution, runtime import/SBOM checks, a manual-only training workflow trigger and updated blocker reports. It remains **not a Phase 1 acceptance claim**. Its known dependency advisories and owner/local evidence blockers remain open. The `main` ref remained `381fef9bf65dbf730b08aef309f1c21d7cc101a1` during this refresh; no changes were pushed to main by PR #34.
+
+The prior branch/PR table is retained as a dated snapshot rather than silently rewritten. The current follow-up above supersedes its PR count and state for PRs #32–#34.
