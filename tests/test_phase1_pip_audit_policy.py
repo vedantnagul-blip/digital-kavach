@@ -56,7 +56,7 @@ def test_exact_pillow_finding_is_accepted_as_temporary_risk_not_clean_audit():
 
 def test_unlisted_package_vulnerability_still_fails():
     passed, message = evaluate_report(
-        _report([("requests", "2.34.2", [{"id": "CVE-UNKNOWN"}])]),
+        _report([("requests", "2.34.2", [{"id": "CVE-UNKNOWN", "aliases": [], "fix_versions": []}])]),
         1,
         _exceptions(),
         today=date(2026, 12, 26),
