@@ -36,7 +36,7 @@ def test_independent_review_requires_distinct_reviewers_and_adjudication(tmp_pat
     data=baseline(); gate=data["gates"][0]
     gate.update(status="PASS",evidence=[{"path":"signed.json","sha256":hashlib.sha256(b"{}").hexdigest()}],approved_by="owner",approved_at_utc="2026-12-26T12:00:00Z",approval_record="signed.json",reviewers=[{"reviewer_id":"same"},{"reviewer_id":"same"}],adjudication_record="signed.json")
     result=governance.validate(data,tmp_path)
-    assert any("two distinct reviewer identities" in e for e in result["validation_errors"])
+    assert any("distinct non-placeholder reviewer identities" in e for e in result["validation_errors"])
 
 def test_evidence_path_cannot_escape_repository(tmp_path):
     import hashlib
