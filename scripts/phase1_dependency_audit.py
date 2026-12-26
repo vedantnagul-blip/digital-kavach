@@ -27,8 +27,10 @@ def module_name(path: Path) -> str:
     return ".".join(parts)
 
 
-def resolve_relative(current: str, level: int, imported: str | None) -> str:
-    package = current.split(".")[:-1]
+def resolve_relative(current: str, level: int, imported: str | None, *, is_package: bool) -> str:
+    if level == 0:
+        return imported or ""
+    package = current.split(".") if is_package else current.split(".")[:-1]
     if level > 1:
         package = package[: max(0, len(package) - (level - 1))]
     suffix = imported or ""
@@ -67,7 +69,7 @@ def main() -> int:
             if isinstance(node, ast.Import):
                 targets = [(alias.name, node.lineno) for alias in node.names]
             elif isinstance(node, ast.ImportFrom):
-                target = resolve_relative(current, node.level, node.module)
+                target = resolve_relative(current, node.level, node.module, is_package=(path.name == "__init__.py"))
                 targets = [(target, node.lineno)] if target else []
             else:
                 targets = []
