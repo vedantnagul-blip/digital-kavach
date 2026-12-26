@@ -59,15 +59,15 @@ Review the generated `reports/phase1/local_windows_baseline.json` for local path
 
 ## 5. Runtime importability and dependency/SBOM review
 
-**Status: PARTIAL — new checks added, results pending.**
+**Status: PARTIAL / FAILING — smoke-test and SBOM generation succeeded in the first completed run; the initial smoke-script path defect was corrected; the latest rerun is pending. The vulnerability audit found two advisories and correctly failed.**
 
 PR #34 adds:
 - `scripts/phase1_runtime_import_smoke.py`, which imports 16 explicitly selected core runtime modules in a clean CI environment without model deserialization, DB connections, migrations, network access, collection or training.
 - A CI job in `.github/workflows/tests.yml` to run that smoke test, generate a CycloneDX SBOM from `requirements.txt`, run `pip-audit`, and retain generated reports as a workflow artifact.
 
-This is a bounded check. It does not prove every optional, plugin, CLI or platform-specific import path, nor does the requirements-derived SBOM inventory ignored local artifacts. The 266 static import edges still require semantic review. The five declared packages without direct static import roots (dnspython, python-whois, pydantic, seaborn, imbalanced-learn) remain a review queue, not proof of unused dependencies.
+This is a bounded check. It does not prove every optional, plugin, CLI or platform-specific import path, nor does the environment SBOM inventory ignored local artifacts. The first import smoke invocation failed because running a script from the scripts directory did not place the repository root on sys.path; this root cause was fixed by explicitly adding the repository root, and a corrected CI rerun is pending. The first run's SBOM generation succeeded. pip-audit found two known advisories: Pillow 13.0.0 — CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9), and LightGBM 4.7.0 — CVE-2026-92786 (GHSA-fhjh-xqqj-cjf5). No fixed versions were returned by the advisory source at capture time. The reported exploit conditions are specific to ImageMath integer divide/modulo on crafted mode-I image data for Pillow, and malicious text-model parsing during LightGBM SHAP feature-contribution prediction. Reachability through the application was not established. Pillow is transitive in the resolved environment; LightGBM is optional in requirements. Do not claim these are exploitable through Digital Kavach without a path analysis. The 266 static import edges still require semantic review. The five declared packages without direct static import roots (dnspython, python-whois, pydantic, seaborn, imbalanced-learn) remain a review queue, not proof of unused dependencies.
 
-**Acceptance evidence needed:** successful CI runtime smoke on supported Python versions, retained SBOM, pip-audit result, package-purpose review and a documented disposition for all five packages. If pip-audit reports known vulnerabilities, they must be triaged and fixed or explicitly accepted by the project owner before this gate can pass.
+**Acceptance evidence needed:** successful corrected CI runtime smoke on supported Python versions, retained resolved-environment SBOM, triage of the two known advisories, package-purpose review and a documented disposition for all five packages. The current vulnerability gate cannot pass while the two findings remain unresolved; because the scanner reported no fixed versions, mitigation/removal decisions require a tested compatibility review and explicit owner risk acceptance if upstream fixes are unavailable.
 
 ## 6. Dataset provenance and licensing
 
@@ -100,7 +100,7 @@ These are implementation defects, but their fixes require later implementation p
 | Exact original DK-001–DK-060 register | BLOCKED | Owner-provided canonical source/version |
 | 340+ dimension catalogue | BLOCKED | Authoritative catalogue or explicit approval of a new baseline |
 | Local Windows baseline | BLOCKED | Actual operator-machine run and reviewed JSON |
-| Runtime importability / dependency review | PARTIAL | PR #34 CI results, SBOM, vulnerability triage and package disposition |
+| Runtime importability / dependency review | PARTIAL / FAILING | Corrected smoke-test CI, 266-edge semantic review, two unresolved dependency advisories (Pillow CVE-2026-137940; LightGBM CVE-2026-92786), five package-purpose dispositions |
 | Dataset provenance/licence approval | PARTIAL | Phase 2 source rights, raw artifacts, row lineage and independent validation evidence |
 | Runtime P0/P1 defects | OPEN | Fix in assigned implementation phases with regression evidence |
 
