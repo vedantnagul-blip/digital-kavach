@@ -27,7 +27,7 @@ For audited main SHA `cdeb19c657b1f42ced09d609526edcf327006e3f`:
 ### Phase 1 execution branch
 
 - Static import audit [run 51962709261](https://github.com/vedantnagul-blip/digital-kavach/actions/runs/51962709261): success on execution branch commit `b53075dec9efad0b71514ffde92dcba54cc3997e`; generated and uploaded graph artifact.
-- Python test runs for the latest branch commit were still in progress at this document's initial capture. Earlier execution-branch run [51962307097](https://github.com/vedantnagul-blip/digital-kavach/actions/runs/51962307097) passed Python 3.11 and 3.13 compile/regression steps. The final branch SHA must be rechecked before sign-off.
+- On branch commit `b53075dec9efad0b71514ffde92dcba54cc3997e`, Python test run [51962709255](https://github.com/vedantnagul-blip/digital-kavach/actions/runs/51962709255) passed both Python 3.11 and 3.13 compile/regression jobs. Cross-platform run [51962709329](https://github.com/vedantnagul-blip/digital-kavach/actions/runs/51962709329) passed Ubuntu and Windows on Python 3.11 and 3.12, including the complete available suite, dataset audit, and Windows PowerShell parser. These results apply to the PR #32 head SHA, not the later follow-up documentation-only commits proposed in PR #33.
 
 ### Limits
 
