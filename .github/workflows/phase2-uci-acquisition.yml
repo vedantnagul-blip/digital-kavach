@@ -82,7 +82,7 @@ jobs:
       - name: Verify audit reproducibility from the same immutable snapshots
         run: |
           python scripts/phase2_audit_acquired.py --input artifacts/phase2 --output artifacts/phase2/replay
-          python scripts/phase2_sms_near_duplicate.py --input artifacts/phase2 --output artifacts/phase2/replay/sms_near_duplicate_candidates.json
+          python scripts/phase2_sms_near_duplicate.py --input artifacts/phase2 --output artifacts/phase2/replay/sms_near_duplicate_candidates.json --csv-output artifacts/phase2/replay/sms_candidate_review.csv
           python - <<'PY'
           import shutil
           from pathlib import Path
@@ -96,7 +96,11 @@ jobs:
           changed = [str(name) for name in first_files if first_files[name] != second_files[name]]
           if changed:
               raise SystemExit("Repeated audit is not byte-for-byte deterministic: " + ", ".join(changed))
-          print(f"PASS: {len(first_files)} audit files reproduced byte-for-byte")
+          first_csv = Path("artifacts/phase2/sms_candidate_review.csv")
+          replay_csv = Path("artifacts/phase2/replay/sms_candidate_review.csv")
+          if not first_csv.is_file() or not replay_csv.is_file() or first_csv.read_bytes() != replay_csv.read_bytes():
+              raise SystemExit("SMS candidate review CSV is not byte-for-byte reproducible")
+          print(f"PASS: {len(first_files)} audit files and SMS candidate CSV reproduced byte-for-byte")
           shutil.rmtree(second)
           PY
 
