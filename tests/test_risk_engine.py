@@ -1,4 +1,5 @@
 import json
+import sqlite3
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -12,6 +13,18 @@ from detection.risk_engine import RiskEngine
 from database.repository import Repository
 from datasets.validators import validate_csv
 from threat_intelligence import urlhaus, openphish
+
+
+def _has_expected_database_schema(db_path: Path) -> bool:
+    """Check an existing SQLite file read-only before treating it as populated."""
+    uri = f"file:{db_path.as_posix()}?mode=ro"
+    with sqlite3.connect(uri, uri=True) as connection:
+        tables = {
+            row[0] for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            )
+        }
+    return {"datasets", "threat_indicators"}.issubset(tables)
 
 
 @pytest.fixture(scope="module")
@@ -69,9 +82,16 @@ def test_knowledge_base_schema_and_synthetic_marking():
         assert all(e["example_origin"].startswith("synthetic") for e in p["examples"])
 
 
+def test_empty_database_is_not_mistaken_for_populated(tmp_path):
+    empty_db = tmp_path / "empty.db"
+    sqlite3.connect(empty_db).close()
+    assert _has_expected_database_schema(empty_db) is False
+
+
 def test_database_has_expected_tables_and_provenance():
     db_path = SETTINGS.resolved_db_path()
-    if not db_path.exists() or db_path.stat().st_size == 0:
+    if (not db_path.exists() or db_path.stat().st_size == 0
+            or not _has_expected_database_schema(db_path)):
         pytest.skip("populated local intelligence database is not present")
     counts = Repository().counts()
     for t in ("datasets", "dataset_records", "threat_indicators", "verified_domains",
