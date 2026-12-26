@@ -1,0 +1,76 @@
+{
+  "schema_version": "1.0.0",
+  "last_revalidated_commit": "d728a84fc2af9622857974b7b8e3ca0fdf687058",
+  "technical_audit_status": "PASS_PENDING_LATEST_MAIN_WORKFLOW",
+  "phase2_acceptance_status": "PHASE2_NOT_ACCEPTED",
+  "phase3_training_authorized": false,
+  "gates": [
+    {
+      "gate_id": "independent_human_review",
+      "name": "Independent human review and adjudication",
+      "status": "PENDING_EXTERNAL_REVIEW",
+      "responsible_role": "Two independent qualified reviewers and adjudicator",
+      "evidence": [],
+      "approved_by": null,
+      "approved_at_utc": null,
+      "approval_record": null,
+      "blockers": [
+        "Two independent reviews and adjudication have not been supplied."
+      ]
+    },
+    {
+      "gate_id": "legal_terms_approval",
+      "name": "Legal and dataset terms approval",
+      "status": "PENDING_LEGAL_APPROVAL",
+      "responsible_role": "Authorized legal or data-rights reviewer",
+      "evidence": [],
+      "approved_by": null,
+      "approved_at_utc": null,
+      "approval_record": null,
+      "blockers": [
+        "Intended training, retention, commercial-use and redistribution scope has not received authorized legal approval."
+      ]
+    },
+    {
+      "gate_id": "sms_campaign_leakage_review",
+      "name": "SMS campaign and near-duplicate leakage review",
+      "status": "PENDING_EXTERNAL_REVIEW",
+      "responsible_role": "Independent dataset/leakage reviewer",
+      "evidence": [],
+      "approved_by": null,
+      "approved_at_utc": null,
+      "approval_record": null,
+      "blockers": [
+        "Publisher data lacks reliable campaign/template IDs; near-duplicate candidates require independent adjudication."
+      ]
+    },
+    {
+      "gate_id": "phiusiil_url_only_feature_approval",
+      "name": "PhiUSIIL URL-only feature compatibility approval",
+      "status": "PENDING_EXTERNAL_REVIEW",
+      "responsible_role": "Independent URL-feature and ML reviewer",
+      "evidence": [],
+      "approved_by": null,
+      "approved_at_utc": null,
+      "approval_record": null,
+      "blockers": [
+        "56-column source inventory must be generated from immutable acquired snapshot and independently reviewed; no features are production-approved."
+      ]
+    },
+    {
+      "gate_id": "protected_test_custodian_access",
+      "name": "Protected-test custodian and access authorization",
+      "status": "PENDING_OWNER_AUTHORIZATION",
+      "responsible_role": "Project owner and appointed protected-test custodian",
+      "evidence": [],
+      "approved_by": null,
+      "approved_at_utc": null,
+      "approval_record": null,
+      "custodian_id": null,
+      "access_policy_approval": null,
+      "blockers": [
+        "No named custodian appointment or approved access policy has been supplied."
+      ]
+    }
+  ]
+}
