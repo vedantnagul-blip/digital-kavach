@@ -127,9 +127,7 @@ def validate(payload: dict, root: Path = ROOT) -> dict:
         else:
             blockers.append({"gate_id":gate_id,"status":status,"blockers":gate.get("blockers",["No approved evidence recorded"])})
     technical_status = payload.get("technical_audit_status", "NOT_VERIFIED")
-    if technical_status != "PASS":
-        errors.append(f"technical audit must be PASS before Phase 2 acceptance; observed {technical_status!r}")
-    accepted = not errors and not blockers
+    accepted = not errors and not blockers and technical_status == "PASS"
     return {"schema_version":"1.0.0","technical_audit_status":technical_status,
             "phase2_acceptance_status":"PHASE2_ACCEPTED" if accepted else "PHASE2_NOT_ACCEPTED",
             "governance_validation":"PASS" if not errors else "FAIL","validation_errors":errors,
