@@ -188,3 +188,12 @@ The following cannot be certified from the current repository-hosted evidence:
 ## 10. Next work boundary
 
 This PR is limited to Sub-phase 1.1 baseline evidence and the master register. It does not fix the findings above, start Phase 1.2, modify Phase 2, train models, or change the detection engine. After this PR's CI and review, stop and issue the Sub-phase 1.1 decision. Do not proceed to another sub-phase automatically.
+
+
+## 11. PR and execution traceability
+
+- Draft PR: https://github.com/vedantnagul-blip/digital-kavach/pull/42
+- Execution branch: `phase1/01-repository-baseline-audit-2026-12-27`
+- Initial baseline SHA: `9a350480efccc13ae6cba7a9891de10d32605bd4`
+- Audit/register implementation commit: `65f97df7427c4e88a609f297acfb96234be64dd1`
+- PR CI is being run against the draft PR. Final acceptance remains IN_PROGRESS until the static import graph, PR checks and review evidence are inspected.
