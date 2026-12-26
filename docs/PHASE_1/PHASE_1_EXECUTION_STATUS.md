@@ -72,3 +72,10 @@ The tracked repository has no executable model artifacts. Local ignored artifact
 - No production deployment or configuration change performed.
 - Main branch was not modified.
 - Work is isolated on the audit branch.
+
+## Artifacts added in this execution branch
+
+- `scripts/phase1_windows_baseline.ps1`: read-only operator baseline collector; pytest execution is opt-in via `-RunTests`. It inventories local model files and metadata without loading model binaries, training models or downloading data.
+- `scripts/phase1_dependency_audit.py`: standard-library AST-based import/dependency inventory generator. It emits machine-readable graphs and a summary when run from a complete checkout.
+
+These scripts have been committed but have **not** been executed against the operator's Windows checkout in this session. Therefore G4 and G7 remain NOT VERIFIED. The graph generator's static-analysis limitations are explicitly recorded in its output.
