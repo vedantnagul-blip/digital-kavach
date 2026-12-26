@@ -52,6 +52,19 @@ jobs:
             [System.Management.Automation.Language.Parser]::ParseFile($script, [ref]$tokens, [ref]$errors) | Out-Null
             if ($errors.Count -gt 0) { $errors | Format-List | Out-String | Write-Error }
           }
+      - name: Execute Phase 1 baseline collector on CI Windows runner
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          .\scripts\phase1_windows_baseline.ps1 -RunTests -OutputPath reports/phase1/ci_windows_baseline.json
+      - name: Preserve CI Windows baseline evidence
+        if: always() && runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase1-ci-windows-baseline-python-${{ matrix.python-version }}
+          path: reports/phase1/ci_windows_baseline.json
+          if-no-files-found: warn
+          retention-days: 90
 
   phase1-runtime-supply-chain:
     name: Phase 1 runtime imports / SBOM / vulnerability audit
