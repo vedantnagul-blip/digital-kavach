@@ -14,6 +14,7 @@ $results = [ordered]@{
     pip = $null
     pytest = $null
     cli_help = $null
+    environment_check = $null
     model_artifacts = @()
     model_metadata = @()
     test_run = $null
@@ -41,8 +42,10 @@ $results.pytest = Invoke-CapturedCommand -File "python" -Arguments @("-m", "pyte
 
 if (Test-Path ".\main.py") {
     $results.cli_help = Invoke-CapturedCommand -File "python" -Arguments @("main.py", "--help")
+    $results.environment_check = Invoke-CapturedCommand -File "python" -Arguments @("main.py", "check-env")
 } else {
     $results.cli_help = @{ error = "main.py not found in current directory; run this script from the Python project root." }
+    $results.environment_check = @{ status = "NOT_RUN"; reason = "main.py not found" }
 }
 
 $modelRoot = Join-Path (Get-Location) "models/saved"
