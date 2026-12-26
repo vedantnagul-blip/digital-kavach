@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "reviewed_at": "2026-12-26",
-  "status": "research_only_not_phase2_accepted",
+  "status": "acquisition_completed_acceptance_pending",
   "sources": [
     {
       "source_id": "phiusiil_uci_967",
@@ -19,7 +19,9 @@
         "HTML/page-derived features may not exist at inference",
         "known class collection artefacts and feature leakage"
       ],
-      "acquisition_performed_in_phase2": false
+      "acquisition_performed_in_phase2": true,
+      "acquisition_evidence": "PR #37 merged; controlled UCI acquisition workflow artifact and SHA-256 manifests recorded in GitHub Actions run 51980451501.",
+      "acquisition_status": "acquired_unvalidated_external_review_pending"
     },
     {
       "source_id": "uci_sms_spam_228",
@@ -36,7 +38,9 @@
         "mostly English and non-Indian",
         "spam is not equivalent to scam/fraud"
       ],
-      "acquisition_performed_in_phase2": false
+      "acquisition_performed_in_phase2": true,
+      "acquisition_evidence": "PR #37 merged; controlled UCI acquisition workflow artifact and SHA-256 manifests recorded in GitHub Actions run 51980451501.",
+      "acquisition_status": "acquired_unvalidated_external_review_pending"
     },
     {
       "source_id": "nazario_phishing_corpus",
@@ -248,5 +252,6 @@
       ],
       "acquisition_performed_in_phase2": false
     }
-  ]
+  ],
+  "acquisition_note": "Both controlled UCI candidate archives were acquired in Phase 2. This catalog flag records acquisition only; it does not assert legal sign-off, human review, training approval, or Phase 2 acceptance."
 }

@@ -2,7 +2,7 @@ name: Phase 2 controlled UCI dataset acquisition
 
 on:
   push:
-    branches: ["phase2/final-dataset-completion"]
+    branches: ["phase2/**"]
   workflow_dispatch:
     inputs:
       dataset:
@@ -24,7 +24,7 @@ concurrency:
 
 jobs:
   acquire-and-validate:
-    name: Acquire approved UCI candidates (no training)
+    name: Technical evidence validation only (no acceptance or training)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -40,7 +40,7 @@ jobs:
         run: python -m pip install --disable-pip-version-check jsonschema pytest tldextract
 
       - name: Run offline acquisition regression tests
-        run: python -m pytest -q tests/test_phase2_acquisition.py tests/test_phase2_audit_acquired.py tests/test_phase2_governance_contracts.py
+        run: python -m pytest -q tests/test_phase2_acquisition.py tests/test_phase2_audit_acquired.py tests/test_phase2_governance_contracts.py tests/test_phase2_acceptance_contract.py
 
       - name: Acquire official UCI archives and verify raw snapshots
         env:
@@ -49,6 +49,26 @@ jobs:
 
       - name: Generate row provenance, quality reports and leakage-safe group splits
         run: python scripts/phase2_audit_acquired.py --input artifacts/phase2 --output artifacts/phase2/audit
+
+      - name: Verify audit reproducibility from the same immutable snapshots
+        run: |
+          python scripts/phase2_audit_acquired.py --input artifacts/phase2 --output artifacts/phase2/replay
+          python - <<'PY'
+          import shutil
+          from pathlib import Path
+
+          first = Path("artifacts/phase2/audit")
+          second = Path("artifacts/phase2/replay")
+          first_files = {p.relative_to(first): p.read_bytes() for p in first.rglob("*") if p.is_file()}
+          second_files = {p.relative_to(second): p.read_bytes() for p in second.rglob("*") if p.is_file()}
+          if first_files.keys() != second_files.keys():
+              raise SystemExit("Repeated audit produced a different file inventory")
+          changed = [str(name) for name in first_files if first_files[name] != second_files[name]]
+          if changed:
+              raise SystemExit("Repeated audit is not byte-for-byte deterministic: " + ", ".join(changed))
+          print(f"PASS: {len(first_files)} audit files reproduced byte-for-byte")
+          shutil.rmtree(second)
+          PY
 
       - name: Validate manifests against schema and verify raw hashes
         run: |
@@ -88,6 +108,40 @@ jobs:
                       if errors:
                           raise SystemExit(f"{path}:{line_number}: " + "; ".join(e.message for e in errors))
               print(f"VALID row provenance: {path}")
+          PY
+
+      - name: Verify technical audit status and publish acceptance blockers
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          report_path = Path("artifacts/phase2/audit/phase2_quality_and_leakage_report.json")
+          report = json.loads(report_path.read_text(encoding="utf-8"))
+          expected = {"uci_sms_spam_228", "phiusiil_uci_967"}
+          if report.get("technical_audit_status") != "PASS":
+              raise SystemExit("Technical audit did not pass")
+          if report.get("acceptance_status") != "BLOCKED_EXTERNAL_GOVERNANCE":
+              raise SystemExit("Unexpected acceptance status; refusing ambiguous green result")
+          if set(report.get("datasets", {})) != expected:
+              raise SystemExit("Combined audit is missing a required controlled dataset")
+          for dataset_id, item in report["datasets"].items():
+              if item.get("group_overlap", {}).get("cross_split_group_count") != 0:
+                  raise SystemExit(f"{dataset_id}: cross-split leakage group detected")
+          lines = [
+              "## Phase 2 technical evidence: PASS",
+              "",
+              "**Phase 2 acceptance: BLOCKED — external governance evidence is still required.**",
+              "",
+              "No model training was performed. This successful job validates technical preparation only.",
+              "",
+              "### Outstanding gates",
+          ]
+          for blocker in report.get("blockers", []):
+              lines.append(f"- **{blocker['gate']}** ({blocker['status']}): {blocker['reason']}")
+          Path(os.environ["GITHUB_STEP_SUMMARY"]).write_text("\n".join(lines) + "\n", encoding="utf-8")
+          print("Technical evidence passed; Phase 2 acceptance remains blocked.")
           PY
 
       - name: Preserve raw snapshots, manifests and acquisition report

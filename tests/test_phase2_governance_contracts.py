@@ -39,7 +39,15 @@ def test_source_catalog_fails_closed_for_restricted_sources():
     assert by_id["urlhaus"]["disposition"] == "quarantine"
     assert by_id["enron_email"]["disposition"] == "quarantine"
     assert by_id["spamassassin_public_corpus"]["disposition"] == "quarantine"
-    assert all(item["acquisition_performed_in_phase2"] is False for item in catalog["sources"])
+    assert by_id["phiusiil_uci_967"]["acquisition_performed_in_phase2"] is True
+    assert by_id["uci_sms_spam_228"]["acquisition_performed_in_phase2"] is True
+    assert all(
+        item["acquisition_performed_in_phase2"] is False
+        for source_id, item in by_id.items()
+        if source_id not in {"phiusiil_uci_967", "uci_sms_spam_228"}
+    )
+    assert by_id["phiusiil_uci_967"]["acquisition_status"] == "acquired_unvalidated_external_review_pending"
+    assert by_id["uci_sms_spam_228"]["acquisition_status"] == "acquired_unvalidated_external_review_pending"
 
 
 def test_source_catalog_does_not_treat_reputation_or_advisories_as_labels():

@@ -46,6 +46,12 @@ def split_for_group(group: str) -> str:
     bucket = int(sha(f"{SEED}:{group}")[:8], 16) % 100
     return "train" if bucket < 70 else "validation" if bucket < 85 else "protected_test"
 
+
+def assert_group_disjoint(group_splits: dict[str, set[str]], dataset_id: str) -> None:
+    overlaps = {group: sorted(splits) for group, splits in group_splits.items() if len(splits) > 1}
+    if overlaps:
+        raise ValueError(f"{dataset_id}: leakage groups cross split boundaries: {list(overlaps.items())[:5]}")
+
 _TLD_EXTRACTOR = None
 
 @lru_cache(maxsize=250000)
@@ -77,24 +83,57 @@ def write_json(path: Path, payload: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
+
+def write_provenance(records: list[dict], path: Path) -> None:
+    """Persist metadata only; reviewer excerpts are excluded from provenance."""
+    with path.open("w", encoding="utf-8", newline="\n") as stream:
+        for row in records:
+            metadata = {key: value for key, value in row.items() if key != "review_material"}
+            stream.write(json.dumps(metadata, sort_keys=True) + "\n")
+
+def redact_review_sms(message: str) -> str:
+    """Create a reviewer-only excerpt; raw text never enters provenance output."""
+    value = EMAIL_RE.sub("[EMAIL REDACTED]", message)
+    value = PHONE_RE.sub("[PHONE REDACTED]", value)
+    value = re.sub(r"(?i)\b(?:otp|one[ -]?time password)\s*[:#-]?\s*\d{4,8}\b", "[OTP REDACTED]", value)
+    value = re.sub(r"(?<!\d)\d{9,}(?!\d)", "[LONG NUMBER REDACTED]", value)
+    return value[:1200]
+
+
+def defang_review_url(value: str) -> str:
+    """Return a non-clickable URL excerpt with query and fragment removed."""
+    try:
+        parsed = urlsplit(value if "://" in value else "http://" + value)
+        scheme = "hxxps" if parsed.scheme.casefold() == "https" else "hxxp"
+        host = (parsed.hostname or "").replace(".", "[.]")
+        path = parsed.path[:300].replace(".", "[.]")
+        return f"{scheme}://{host}{path}"
+    except ValueError:
+        return "[URL REDACTED — malformed source value]"
+
+
 def write_review_sample(dataset_id: str, records: list[dict], out: Path) -> str:
     review_dir = out / "review_package"
     review_dir.mkdir(parents=True, exist_ok=True)
-    selected = sorted(records, key=lambda row: sha(row["record_id"]))[:50]
+    eligible = [row for row in records if row.get("split") in {"train", "validation"}]
+    selected = []
+    for label in sorted({row["original_label"] for row in eligible}):
+        label_rows = [row for row in eligible if row["original_label"] == label]
+        selected.extend(sorted(label_rows, key=lambda row: sha(row["record_id"]))[:25])
     payload = {
         "dataset_id": dataset_id,
         "sample_size": len(selected),
-        "selection": "deterministic SHA-256 ordering of immutable record IDs; no content copied",
+        "selection": "deterministic stratified SHA-256 sample (up to 25 per publisher class) from train/validation only; protected-test rows excluded; redacted SMS or defanged URL excerpts included; publisher labels hidden for blind review",
         "review_status": "pending_independent_review",
-        "review_fields": ["reviewer_id", "review_decision", "confidence", "reviewed_at_utc", "disagreement", "adjudication", "reason"],
+        "review_fields": ["reviewer_1_id", "reviewer_1_decision", "reviewer_1_confidence", "reviewer_1_reviewed_at_utc", "reviewer_2_id", "reviewer_2_decision", "reviewer_2_confidence", "reviewer_2_reviewed_at_utc", "disagreement", "adjudicator_id", "adjudicated_decision", "adjudicated_at_utc", "reason", "redaction_status"],
         "samples": [{
             "record_id": row["record_id"],
             "source_record_locator": row["source_record_locator"],
             "source_row_sha256": row["source_row_sha256"],
-            "original_label": row["original_label"],
-            "normalized_label": row["normalized_label"],
-            "review_status": "pending"
-        } for row in selected]
+            "review_status": "pending",
+            "review_material": row.get("review_material", "[No safe review excerpt available]")
+        } for row in selected],
+        "reviewer_safety_notice": "Review material is heuristically redacted and URLs are defanged. Do not click, open, copy into a browser, or follow any URL. If personal data remains visible, mark needs_redaction and stop reviewing that sample."
     }
     path = review_dir / f"{dataset_id}_review_sample.json"
     write_json(path, payload)
@@ -105,6 +144,7 @@ def audit_sms(zip_path: Path, manifest: dict, out: Path) -> dict:
     text = raw.decode("utf-8-sig", errors="strict")
     labels, seen, normalized_counts = Counter(), defaultdict(set), Counter()
     records, splits = [], Counter()
+    group_splits = defaultdict(set)
     pii_email = pii_phone = empty = 0
     for source_line, line in enumerate(io.StringIO(text), start=1):
         line = line.rstrip("\r\n")
@@ -119,12 +159,14 @@ def audit_sms(zip_path: Path, manifest: dict, out: Path) -> dict:
         record_hash = sha(label + "\t" + message)
         group = "message:" + sha(norm)
         split = split_for_group(group)
+        group_splits[group].add(split)
         splits[split] += 1
         seen[norm].add(label)
         normalized_counts[norm] += 1
         pii_email += len(EMAIL_RE.findall(message))
         pii_phone += len(PHONE_RE.findall(message))
         records.append({"record_id":f"uci_sms_spam_228:{source_line}","source_id":"uci_sms_spam_228",
+            "review_material":redact_review_sms(message),
             "acquisition_id":manifest["acquisition_id"],"raw_sha256":manifest["raw_snapshot"]["sha256"],
             "source_record_locator":f"SMSSpamCollection:{source_line}","source_row_sha256":record_hash,
             "record_type":"message","original_label":label,"normalized_label":map_sms_label(label),
@@ -133,15 +175,14 @@ def audit_sms(zip_path: Path, manifest: dict, out: Path) -> dict:
             "observed_at":manifest["acquired_at"],"campaign_id":None,"registrable_domain":None,
             "template_id":None,"duplicate_group_id":group,"label_confidence":"unassessed",
             "review_status":"pending","reviewer_ids":[],"preprocessing_version":"phase2-audit-1.0.0","split":split})
+    assert_group_disjoint(group_splits, "uci_sms_spam_228")
     conflict_groups = sum(1 for values in seen.values() if len(values) > 1)
     duplicate_groups = sum(1 for count in normalized_counts.values() if count > 1)
     if len(records) != manifest["record_count"]:
         raise ValueError("SMS parsed count differs from acquisition manifest")
     base = out / "uci_sms_spam"
     base.mkdir(parents=True, exist_ok=True)
-    with (base / "row_provenance.jsonl").open("w", encoding="utf-8", newline="\n") as f:
-        for row in records:
-            f.write(json.dumps(row, sort_keys=True) + "\n")
+    write_provenance(records, base / "row_provenance.jsonl")
     review_package = write_review_sample("uci_sms_spam_228", records, out)
     split_rows = defaultdict(list)
     for row in records:
@@ -158,7 +199,7 @@ def audit_sms(zip_path: Path, manifest: dict, out: Path) -> dict:
         "conflicting_label_groups":conflict_groups,
         "pii_pattern_occurrences":{"email_like":pii_email,"phone_like":pii_phone},
         "split_row_counts":dict(splits),
-        "group_overlap":{"train_validation":0,"train_protected_test":0,"validation_protected_test":0},
+        "group_overlap":{"cross_split_group_count":0,"grouping":"exact casefold+whitespace normalized message hash"},
         "limitations":["Only exact normalized message duplicates are grouped; campaign/template/near-duplicate linkage is unavailable.",
         "Publisher ham maps to unknown, not safe_message.","Spam remains spam_message, not scam/fraud.",
         "PII pattern counts are heuristic signals, not proof of absence.","No source event timestamps; temporal evaluation is not claimed."],
@@ -203,6 +244,7 @@ def audit_phiusiil(zip_path: Path, manifest: dict, out: Path) -> dict:
         splits[split] += 1
         domain_split[domain].add(split)
         rows.append({"record_id":f"phiusiil_uci_967:{row_no}","source_id":"phiusiil_uci_967",
+            "review_material":defang_review_url(url),
             "acquisition_id":manifest["acquisition_id"],"raw_sha256":manifest["raw_snapshot"]["sha256"],
             "source_record_locator":f"PhiUSIIL_Phishing_URL_Dataset.csv:{row_no}",
             "source_row_sha256":sha(json.dumps(row, sort_keys=True, ensure_ascii=False)),
@@ -215,13 +257,12 @@ def audit_phiusiil(zip_path: Path, manifest: dict, out: Path) -> dict:
     conflicts = sum(1 for values in url_hashes.values() if len(values) > 1)
     duplicate_urls = len(url_hashes) - sum(1 for values in url_hashes.values() if len(values) == 1)
     overlap = [domain for domain, assigned in domain_split.items() if len(assigned) > 1]
+    assert_group_disjoint(domain_split, "phiusiil_uci_967")
     if len(rows) != manifest["record_count"]:
         raise ValueError(f"PhiUSIIL usable rows {len(rows)} differ from acquisition manifest {manifest['record_count']}")
     base = out / "phiusiil_uci_967"
     base.mkdir(parents=True, exist_ok=True)
-    with (base / "row_provenance.jsonl").open("w", encoding="utf-8", newline="\n") as f:
-        for row in rows:
-            f.write(json.dumps(row, sort_keys=True) + "\n")
+    write_provenance(rows, base / "row_provenance.jsonl")
     review_package = write_review_sample("phiusiil_uci_967", rows, out)
     split_rows = defaultdict(list)
     for row in rows:
@@ -242,7 +283,7 @@ def audit_phiusiil(zip_path: Path, manifest: dict, out: Path) -> dict:
         "unique_registrable_domains":len(domains),"duplicate_url_groups":duplicate_urls,
         "conflicting_url_label_groups":conflicts,"registrable_domain_overlap_count":len(overlap),
         "split_row_counts":dict(splits),
-        "group_overlap":{"registrable_domain_overlap_count":len(overlap)},
+        "group_overlap":{"cross_split_group_count":len(overlap),"grouping":"registrable domain"},
         "feature_inventory":{"excluded_identifier_and_target":sorted(excluded),
         "url_lexical_or_host_features":url_features,
         "ambiguous_engineered_or_population_features":ambiguous,
@@ -259,12 +300,31 @@ def main() -> int:
     parser.add_argument("--input", type=Path, default=Path("artifacts/phase2"))
     parser.add_argument("--output", type=Path, default=Path("artifacts/phase2/audit"))
     args = parser.parse_args()
-    manifests = {p.stem:json.loads(p.read_text(encoding="utf-8")) for p in (args.input/"manifests").glob("*.json")}
+    manifest_paths = sorted((args.input / "manifests").glob("*.json"))
+    if not manifest_paths:
+        raise SystemExit("no acquisition manifests found")
+    manifests = {}
+    for path in manifest_paths:
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        source_id = path.stem
+        if manifest.get("source_id") != source_id:
+            raise SystemExit(f"manifest filename/source_id mismatch: {path}")
+        if manifest.get("status") not in {"acquired_unvalidated", "validated"}:
+            raise SystemExit(f"unexpected acquisition status for {source_id}: {manifest.get('status')}")
+        snapshot = manifest.get("raw_snapshot", {})
+        raw_path = args.input / snapshot.get("relative_path", "")
+        if not raw_path.is_file():
+            raise SystemExit(f"raw snapshot missing for {source_id}: {raw_path}")
+        if raw_path.stat().st_size != snapshot.get("bytes"):
+            raise SystemExit(f"raw snapshot byte-size mismatch for {source_id}")
+        if hashlib.sha256(raw_path.read_bytes()).hexdigest() != snapshot.get("sha256"):
+            raise SystemExit(f"raw snapshot hash mismatch for {source_id}")
+        if not isinstance(manifest.get("record_count"), int) or manifest["record_count"] <= 0:
+            raise SystemExit(f"invalid record_count for {source_id}")
+        manifests[source_id] = manifest
     reports = {}
     for source_id, manifest in manifests.items():
         raw_path = args.input / manifest["raw_snapshot"]["relative_path"]
-        if hashlib.sha256(raw_path.read_bytes()).hexdigest() != manifest["raw_snapshot"]["sha256"]:
-            raise SystemExit(f"raw snapshot hash mismatch for {source_id}")
         if source_id == "uci_sms_spam_228":
             reports[source_id] = audit_sms(raw_path, manifest, args.output)
         elif source_id == "phiusiil_uci_967":
@@ -274,15 +334,18 @@ def main() -> int:
     if set(reports) != {"uci_sms_spam_228","phiusiil_uci_967"}:
         raise SystemExit("both controlled UCI datasets are required for combined Phase 2 audit")
     result = {"schema_version":"1.0.0","audit_version":VERSION,"split_seed":SEED,
-        "datasets":reports,"acceptance_status":"BLOCKED",
-        "blockers":["Independent human review has not been performed.",
-        "SMS campaign/template/near-duplicate leakage is not fully measurable from publisher fields.",
-        "PhiUSIIL URL-only feature subset requires independent compatibility review.",
-        "No temporal split can be claimed because source event timestamps are unavailable.",
-        "Protected test manifests must remain unused until Phase 3 evaluation authorization."],
-        "notice":"Quality/provenance preparation only; no model training or accuracy claims."}
+        "technical_audit_status":"PASS","acceptance_status":"BLOCKED_EXTERNAL_GOVERNANCE",
+        "datasets":reports,
+        "blockers":[
+        {"gate":"independent_human_review","status":"pending_external_reviewer","reason":"No independent reviewer decisions or adjudication records have been supplied."},
+        {"gate":"source_legal_terms_approval","status":"pending_qualified_owner_review","reason":"Publisher attribution and licence metadata are recorded, but no qualified owner/legal reviewer has approved the intended training, retention and redistribution scope."},
+        {"gate":"sms_campaign_leakage","status":"limited_by_source","reason":"Publisher corpus lacks reliable campaign/template/near-duplicate identifiers; exact normalized-message groups are disjoint, but broader campaign leakage cannot be ruled out."},
+        {"gate":"phiusiil_feature_compatibility","status":"pending_independent_review","reason":"URL-only feature candidates are inventoried; compatibility and collection artefacts require independent review."},
+        {"gate":"protected_test_custody","status":"pending_owner_authorization","reason":"Protected-test partitions are generated as manifests only; access custody and authorization are not established."}],
+        "known_limitations":[{"limitation":"temporal_generalization","status":"not_supported_by_source","reason":"Source event timestamps are unavailable; no temporal claim is made."}],
+        "notice":"Technical provenance and split checks passed for the acquired snapshots. This is not legal sign-off, human-review completion, training authorization, or Phase 2 acceptance. No model training or accuracy claims."}
     write_json(args.output/"phase2_quality_and_leakage_report.json", result)
-    lines = ["# Phase 2 dataset quality and leakage audit","",f"Audit version: {VERSION}",f"Split seed: {SEED}","","**Acceptance: BLOCKED.** This report does not authorize training.",""]
+    lines = ["# Phase 2 dataset quality and leakage audit","",f"Audit version: {VERSION}",f"Split seed: {SEED}","","**Technical audit: PASS. Acceptance: BLOCKED_EXTERNAL_GOVERNANCE.** This report does not authorize training.",""]
     for key, report in reports.items():
         lines += [f"## {key}","",f"- Rows: {report['rows']}",
             f"- Publisher labels: {json.dumps(report['publisher_label_counts'],sort_keys=True)}",
@@ -294,9 +357,10 @@ def main() -> int:
                 f"- URL lexical/host candidates: {len(inv['url_lexical_or_host_features'])}",
                 f"- Ambiguous engineered features: {len(inv['ambiguous_engineered_or_population_features'])}",
                 f"- Page-derived or unproven URL-only features: {len(inv['page_or_html_derived_or_not_proven_url_only'])}",""]
-    lines += ["## Mandatory blockers",""] + [f"- {item}" for item in result["blockers"]]
+    lines += ["## Mandatory external gates",""] + [f"- **{item['gate']}** ({item['status']}): {item['reason']}" for item in result["blockers"]]
+    lines += ["", "## Known source limitations", ""] + [f"- **{item['limitation']}** ({item['status']}): {item['reason']}" for item in result["known_limitations"]]
     (args.output/"PHASE2_AUDIT_SUMMARY.md").write_text("\n".join(lines)+"\n",encoding="utf-8")
-    print(json.dumps({"status":result["acceptance_status"],"datasets":{
+    print(json.dumps({"technical_audit_status":result["technical_audit_status"],"acceptance_status":result["acceptance_status"],"datasets":{
         k:{"rows":v["rows"],"split_row_counts":v["split_row_counts"]} for k,v in reports.items()}},indent=2))
     return 0
 
