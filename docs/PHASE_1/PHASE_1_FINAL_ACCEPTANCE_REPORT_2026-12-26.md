@@ -123,6 +123,9 @@ Created on this execution branch:
 - `docs/MASTER_GAP_REGISTER.md` — source-backed gap IDs that are explicitly not represented as original DK IDs.
 - `docs/PHASE_1/BRANCH_AND_PR_INVENTORY_2026-12-26.md` — all branch comparisons and PR changed-file scopes.
 - `docs/PHASE_1/DEPENDENCY_GRAPH_REVIEW_2026-12-26.md` — inspected graph metrics, external roots, requirement comparison and limits.
+- `docs/PHASE_1/BRANCH_AND_PR_INVENTORY_2026-12-26.md` — all branch comparisons and PR changed-file scopes.
+- `docs/PHASE_1/WORKFLOW_AND_CI_REVIEW_2026-12-26.md` — all six workflow definitions, triggers and CI evidence.
+- `docs/PHASE_1/DATASET_PROVENANCE_INVENTORY_2026-12-26.md` — registered sources, historical collection evidence, licence restrictions and missing current raw artifacts.
 
 These documents preserve the modular-monolith design and avoid authorizing runtime changes in Phase 1.
 
@@ -136,10 +139,10 @@ These documents preserve the modular-monolith design and avoid authorizing runti
 | Exact original DK-001–DK-060 register | BLOCKED | Owner must provide or identify the canonical source with exact wording and version. |
 | Individually evidenced 340+ dimension audit | BLOCKED | Authoritative dimension catalogue with stable IDs/definitions and acceptance criteria is missing. Do not invent checklist dimensions. |
 | Repository-wide import graph generated and summary-reviewed | PARTIAL | Static audit passed: 103 modules, 266 internal edges, 13 external roots, 0 parse errors, 0 unresolved targets, 0 recognized dynamic-import sites and 0 cycle candidates. Artifact ID `17917855435`, SHA-256 `e6c0b65a1afb5bd1e5e6b59f7780c813d6e3ef4c6e422ba9a77d31ffbad6be09`. Full 266-edge semantic review and runtime import proof remain outstanding. |
-| Runtime importability and dependency/SBOM review | BLOCKED | Clean-environment imports, optional dependency paths, lock/SBOM and vulnerability review are not proven by static AST output. |
+| Runtime importability and dependency/SBOM review | BLOCKED | Clean-environment imports, optional dependency paths, lock/SBOM and vulnerability review are not proven by static AST output. The AST root comparison also found five declared packages without direct static imports; see dependency review. |
 | Architecture ADRs and incremental migration plan | PASS for Phase 1 documentation | Artifacts listed in section 5 are committed on this branch. |
-| Dataset provenance/licensing inventory | PARTIAL | Registry and existing public-source notes are available; complete per-source legal decisions, immutable acquisition manifests and row lineage are not Phase 1 evidence and remain a Phase 2 gate. |
-| Local Windows baseline | BLOCKED | Run `scripts/phase1_windows_baseline.ps1 -RunTests` from the actual Windows project root and provide/review `reports/phase1/local_windows_baseline.json`. |
+| Dataset provenance/licensing inventory | PARTIAL | Registry, historical collection/last-update reports, source licence notes and candidate dataset screening were inspected and summarized in `docs/PHASE_1/DATASET_PROVENANCE_INVENTORY_2026-12-26.md`. Raw bytes are absent from tracked raw/processed folders; historical hashes cannot be recomputed from absent artifacts; some licences and row-level lineage remain unresolved. |
+| Local Windows baseline | BLOCKED | Run `scripts/phase1_windows_baseline.ps1 -RunTests` from the actual Windows project root and provide/review `reports/phase1/local_windows_baseline.json`. CI parses the PowerShell operational script but does not execute this Phase 1 collector on the user's machine. |
 | Local ignored model/database inventory | BLOCKED | Requires the Windows baseline; GitHub tracked tree cannot reveal ignored local artifacts. |
 | Final Phase 1 acceptance | **BLOCKED — NOT ACCEPTED** | Canonical DK register, authoritative 340+ catalogue, reviewed current-main graph, runtime/dependency review and Windows baseline remain mandatory. |
 
@@ -170,4 +173,4 @@ The canonical DK-001–DK-060 register and authoritative 340+ dimension catalogu
 
 **PHASE 1: BLOCKED — NOT ACCEPTED. PHASE 2: BLOCKED — NOT STARTED.**
 
-The execution branch has completed current-main inventory, all branch/PR enumeration and main-relative comparisons, PR changed-file inspection, material source revalidation, architecture ADRs/migration sequencing, static graph generation and artifact inspection, and a source-backed gap register. The remaining acceptance requirements are evidence-dependent and cannot be honestly marked complete by repository documentation alone.
+The execution branch has completed current-main inventory, all branch/PR enumeration and main-relative comparisons, PR changed-file inspection, material source revalidation, all workflow definition reviews, dataset source/licence metadata inventory, architecture ADRs/migration sequencing, static graph generation and artifact inspection, and a source-backed gap register. The remaining acceptance requirements are evidence-dependent and cannot be honestly marked complete by repository documentation alone.
