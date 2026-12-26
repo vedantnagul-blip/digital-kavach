@@ -1,0 +1,45 @@
+{
+  "schema_version": "1.0.0",
+  "acquisition_id": "REPLACE_WITH_UNIQUE_ID",
+  "source_id": "REPLACE_WITH_APPROVED_SOURCE_ID",
+  "publisher": "REQUIRED",
+  "source_url": "https://example.invalid/source",
+  "final_url": null,
+  "source_revision": null,
+  "terms_url": "https://example.invalid/terms",
+  "licence_identifier": null,
+  "terms_checked_at": "2000-01-01T00:00:00Z",
+  "permitted_purpose": "MUST_MATCH_APPROVED_SOURCE_RECORD",
+  "approval_reference": "REQUIRED_APPROVAL_RECORD",
+  "approved_by": null,
+  "status": "pending_review",
+  "acquired_at": "2000-01-01T00:00:00Z",
+  "collector_version": "REQUIRED",
+  "operator_id": null,
+  "http": {
+    "status": null,
+    "content_type": null,
+    "etag": null,
+    "last_modified": null,
+    "redirect_chain": []
+  },
+  "raw_snapshot": {
+    "relative_path": "REQUIRED",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "bytes": 0,
+    "media_type": null,
+    "format": "REQUIRED",
+    "immutable": true,
+    "publisher_checksum": null,
+    "publisher_checksum_verified": null
+  },
+  "record_count": null,
+  "original_label_semantics": "REQUIRED; DO NOT INFER",
+  "retention": {
+    "class": "quarantine",
+    "review_or_delete_after": null,
+    "deletion_policy": "Set before acquisition"
+  },
+  "validation": null,
+  "warnings": ["TEMPLATE ONLY — not an acquisition record; replace every placeholder and validate against schema."]
+}
