@@ -139,7 +139,8 @@ def generate(input_dir: Path, audit_report_path: Path, register_path: Path, outp
     (output_dir / "acceptance_decision.json").write_text(json.dumps(decision, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     report = [
         "# Phase 2 final acceptance report", "",
-        f"- Repository commit: `{commit}`",
+        f"- Repository verification ref: `{commit}`",
+        f"- Source branch head: `{source_head_commit}`",
         f"- Technical audit: **{technical_status}**",
         f"- Phase 2 acceptance: **{decision['PHASE2_ACCEPTANCE_STATUS']}**",
         f"- Protected-test confidentiality: **{decision['protected_test_confidentiality_status']}**",
