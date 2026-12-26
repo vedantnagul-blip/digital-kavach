@@ -65,3 +65,27 @@ def test_provenance_writer_never_persists_reviewer_excerpt(tmp_path):
     assert "private excerpt" not in stored
     assert "review_material" not in stored
     assert '"record_id": "row:1"' in stored
+
+
+def test_blind_review_package_excludes_protected_test_and_publisher_labels(tmp_path):
+    records = [
+        {"record_id": "row:train", "source_record_locator": "source:1",
+         "source_row_sha256": "a" * 64, "original_label": "spam",
+         "normalized_label": "spam_message", "split": "train",
+         "review_material": "redacted message"},
+        {"record_id": "row:validation", "source_record_locator": "source:2",
+         "source_row_sha256": "b" * 64, "original_label": "ham",
+         "normalized_label": "unknown", "split": "validation",
+         "review_material": "another message"},
+        {"record_id": "row:protected", "source_record_locator": "source:3",
+         "source_row_sha256": "c" * 64, "original_label": "spam",
+         "normalized_label": "spam_message", "split": "protected_test",
+         "review_material": "must not be exposed"},
+    ]
+    relative = audit.write_review_sample("test_dataset", records, tmp_path)
+    import json
+    package = json.loads((tmp_path / relative).read_text(encoding="utf-8"))
+    assert package["sample_size"] == 2
+    assert all("protected" not in item["record_id"] for item in package["samples"])
+    assert all("original_label" not in item and "normalized_label" not in item for item in package["samples"])
+    assert all(item["review_material"] != "must not be exposed" for item in package["samples"])
