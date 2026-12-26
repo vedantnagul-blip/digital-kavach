@@ -4,9 +4,10 @@ concurrency:
   group: digital-kavach-training-${{ github.ref }}
   cancel-in-progress: true
 
+# Training and data collection must never start from a branch push.
+# Keep this workflow explicitly operator-triggered until dataset/licence and
+# model-training phase gates have been approved.
 on:
-  push:
-    branches: ["phase-6/**", "phase-8/**"]
   workflow_dispatch:
     inputs:
       task:
