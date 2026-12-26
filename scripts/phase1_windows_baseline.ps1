@@ -87,7 +87,7 @@ foreach ($dataRoot in @("data/raw", "data/processed", "data/external")) {
     if (Test-Path -LiteralPath $fullRoot) {
         Get-ChildItem -LiteralPath $fullRoot -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object {
             $results.local_data_files += [ordered]@{
-                relative_path = $_.FullName.Substring((Get-Location).Path.Length).TrimStart('\\', '/')
+                relative_path = $_.FullName.Substring((Get-Location).Path.Length).TrimStart([char[]]@([char]92, [char]47))
                 size_bytes = $_.Length
                 last_write_time_utc = $_.LastWriteTimeUtc.ToString("o")
             }
@@ -103,7 +103,7 @@ foreach ($databaseRoot in @("data", "database")) {
             Where-Object { $_.Extension -in @(".db", ".sqlite", ".sqlite3") } |
             ForEach-Object {
                 $results.database_files += [ordered]@{
-                    relative_path = $_.FullName.Substring((Get-Location).Path.Length).TrimStart('\\', '/')
+                    relative_path = $_.FullName.Substring((Get-Location).Path.Length).TrimStart([char[]]@([char]92, [char]47))
                     size_bytes = $_.Length
                     sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash
                 }
