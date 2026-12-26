@@ -28,6 +28,8 @@ jobs:
   acquire-and-validate:
     name: Technical evidence validation only (no acceptance or training)
     runs-on: ubuntu-latest
+    env:
+      PHASE2_SOURCE_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
     timeout-minutes: 20
     steps:
       - name: Check out exact commit
