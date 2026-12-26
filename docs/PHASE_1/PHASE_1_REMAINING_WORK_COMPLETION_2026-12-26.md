@@ -58,3 +58,10 @@ The audit source returned no fixed versions at capture time. The specific vulner
 No datasets were downloaded, no model was trained, and no detection runtime behaviour was changed by this Phase 1 work. The training workflow is now manual-only, but a manual dispatch must not be used until the dataset and model phase gates are approved.
 
 **Phase 1 remains BLOCKED — NOT ACCEPTED.** This branch contains all work that can be completed without inventing owner requirements, accessing the user's local machine, or starting Phase 2. Do not merge as a Phase 1 acceptance claim. The remaining evidence must be supplied or resolved and then revalidated.
+
+
+## Final regression revalidation after workflow guard
+
+The workflow guard regression test was added in commit `1cbb526652f441770ea86da46d141e7498792307`. Python regression workflow [run 51965789119](https://github.com/vedantnagul-blip/digital-kavach/actions/runs/51965789119) completed successfully on Python 3.11 and 3.13; both jobs report **331 passed, 10 skipped**. Static graph workflow [run 51965789112](https://github.com/vedantnagul-blip/digital-kavach/actions/runs/51965789112) completed successfully. A later cross-platform workflow attempt was cancelled by concurrency after subsequent branch commits; the prior cross-platform run 51965142878 had all four Ubuntu/Windows Python 3.11/3.12 test jobs pass, but that run predates the final manual-trigger regression test. The final guard test itself passed on Python 3.11 and 3.13.
+
+The supply-chain scan remains unresolved as recorded above. A CI cancellation is not counted as a pass.
