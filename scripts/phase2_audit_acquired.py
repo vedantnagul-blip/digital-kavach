@@ -70,6 +70,29 @@ def write_json(path: Path, payload: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
+def write_review_sample(dataset_id: str, records: list[dict], out: Path) -> str:
+    review_dir = out / "review_package"
+    review_dir.mkdir(parents=True, exist_ok=True)
+    selected = sorted(records, key=lambda row: sha(row["record_id"]))[:50]
+    payload = {
+        "dataset_id": dataset_id,
+        "sample_size": len(selected),
+        "selection": "deterministic SHA-256 ordering of immutable record IDs; no content copied",
+        "review_status": "pending_independent_review",
+        "review_fields": ["reviewer_id", "review_decision", "confidence", "reviewed_at_utc", "disagreement", "adjudication", "reason"],
+        "samples": [{
+            "record_id": row["record_id"],
+            "source_record_locator": row["source_record_locator"],
+            "source_row_sha256": row["source_row_sha256"],
+            "original_label": row["original_label"],
+            "normalized_label": row["normalized_label"],
+            "review_status": "pending"
+        } for row in selected]
+    }
+    path = review_dir / f"{dataset_id}_review_sample.json"
+    write_json(path, payload)
+    return path.relative_to(out).as_posix()
+
 def audit_sms(zip_path: Path, manifest: dict, out: Path) -> dict:
     raw = load_zip_member(zip_path, "SMSSpamCollection")
     text = raw.decode("utf-8-sig", errors="strict")
@@ -112,6 +135,7 @@ def audit_sms(zip_path: Path, manifest: dict, out: Path) -> dict:
     with (base / "row_provenance.jsonl").open("w", encoding="utf-8", newline="\n") as f:
         for row in records:
             f.write(json.dumps(row, sort_keys=True) + "\n")
+    review_package = write_review_sample("uci_sms_spam_228", records, out)
     split_rows = defaultdict(list)
     for row in records:
         split_rows[row["split"]].append(row["source_record_locator"])
@@ -131,7 +155,7 @@ def audit_sms(zip_path: Path, manifest: dict, out: Path) -> dict:
         "limitations":["Only exact normalized message duplicates are grouped; campaign/template/near-duplicate linkage is unavailable.",
         "Publisher ham maps to unknown, not safe_message.","Spam remains spam_message, not scam/fraud.",
         "PII pattern counts are heuristic signals, not proof of absence.","No source event timestamps; temporal evaluation is not claimed."],
-        "provenance_file":"uci_sms_spam/row_provenance.jsonl"}
+        "provenance_file":"uci_sms_spam/row_provenance.jsonl","review_package":review_package}
 
 def audit_phiusiil(zip_path: Path, manifest: dict, out: Path) -> dict:
     raw = load_zip_member(zip_path, "PhiUSIIL_Phishing_URL_Dataset.csv")
@@ -191,6 +215,7 @@ def audit_phiusiil(zip_path: Path, manifest: dict, out: Path) -> dict:
     with (base / "row_provenance.jsonl").open("w", encoding="utf-8", newline="\n") as f:
         for row in rows:
             f.write(json.dumps(row, sort_keys=True) + "\n")
+    review_package = write_review_sample("phiusiil_uci_967", rows, out)
     split_rows = defaultdict(list)
     for row in rows:
         split_rows[row["split"]].append(row["source_record_locator"])
@@ -220,7 +245,7 @@ def audit_phiusiil(zip_path: Path, manifest: dict, out: Path) -> dict:
         "Many features require webpage/HTML access and are unavailable to a URL-string-only scanner.",
         "TLDLegitimateProb, URLSimilarityIndex and URLCharProb are conservatively ambiguous.",
         "Class-specific collection artefacts and source sampling bias require independent review."],
-        "provenance_file":"phiusiil_uci_967/row_provenance.jsonl"}
+        "provenance_file":"phiusiil_uci_967/row_provenance.jsonl","review_package":review_package}
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
