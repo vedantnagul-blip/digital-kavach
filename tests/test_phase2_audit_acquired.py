@@ -17,13 +17,19 @@ def test_group_split_is_deterministic_and_has_only_declared_partitions():
     assert first in {"train", "validation", "protected_test"}
 
 
-def test_sms_spam_is_not_mapped_to_scam_and_ham_is_not_safe():
-    assert "spam_message" in {"spam_message"}
-    assert "unknown" != "safe_message"
+def test_sms_label_mapping_never_promotes_ham_to_safe_or_spam_to_fraud():
+    assert audit.map_sms_label("ham") == "unknown"
+    assert audit.map_sms_label("spam") == "spam_message"
+
+
+def test_phiusiil_label_mapping_preserves_publisher_semantics():
+    assert audit.map_phiusiil_label("0") == "phishing_url"
+    assert audit.map_phiusiil_label("1") == "benign_url_control_unverified"
 
 
 def test_phiusiil_feature_policy_excludes_target_and_ambiguous_features():
     assert "URL" in audit.URL_ONLY
+    assert "CharContinuationRate" in audit.URL_ONLY
     assert "label" not in audit.URL_ONLY
     assert "TLDLegitimateProb" in audit.AMBIGUOUS
     assert "URLSimilarityIndex" in audit.AMBIGUOUS
