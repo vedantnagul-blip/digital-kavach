@@ -50,3 +50,27 @@ def test_protected_test_requires_custodian_and_access_approval(tmp_path):
     gate.update(status="PASS",evidence=[{"path":"missing.json","sha256":"a"*64}],approved_by="owner",approved_at_utc="2026-12-26T12:00:00Z",approval_record="missing.json")
     result=governance.validate(data,tmp_path)
     assert any("custodian appointment" in e for e in result["validation_errors"])
+
+
+def test_feature_inventory_is_complete_and_production_allowlist_stays_empty(tmp_path):
+    import csv
+    candidate=["URL","URLLength","Domain","DomainLength","IsDomainIP","TLD","TLDLength","NoOfSubDomain","HasObfuscation","NoOfObfuscatedChar","ObfuscationRatio","NoOfLettersInURL","LetterRatioInURL","CharContinuationRate","NoOfDegitsInURL","DegitRatioInURL","NoOfEqualsInURL","NoOfQMarkInURL","NoOfAmpersandInURL","NoOfOtherSpecialCharsInURL","SpacialCharRatioInURL","IsHTTPS"]
+    ambiguous=["URLSimilarityIndex","TLDLegitimateProb","URLCharProb"]
+    excluded=["FILENAME","label"]
+    page=[f"page_feature_{i}" for i in range(29)]
+    audit={"datasets":{"phiusiil_uci_967":{"feature_inventory":{
+        "url_lexical_or_host_features":candidate,
+        "ambiguous_engineered_or_population_features":ambiguous,
+        "excluded_identifier_and_target":excluded,
+        "page_or_html_derived_or_not_proven_url_only":page
+    }}}}
+    audit_path=tmp_path/"audit.json"; audit_path.write_text(json.dumps(audit),encoding="utf-8")
+    out=tmp_path/"out"
+    assert governance.export_feature_inventory(audit_path,out)==56
+    with (out/"feature_inventory.csv").open(encoding="utf-8") as stream:
+        rows=list(csv.DictReader(stream))
+    assert len(rows)==56
+    allowlist=json.loads((out/"url_only_feature_allowlist.json").read_text(encoding="utf-8"))
+    assert allowlist["production_enabled"] is False
+    assert allowlist["approved_features"]==[]
+    assert set(allowlist["candidate_url_only_features"])==set(candidate)
