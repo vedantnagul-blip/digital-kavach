@@ -49,7 +49,7 @@ def test_protected_test_requires_custodian_and_access_approval(tmp_path):
     data=baseline(); gate=data["gates"][-1]
     gate.update(status="PASS",evidence=[{"path":"missing.json","sha256":"a"*64}],approved_by="owner",approved_at_utc="2026-12-26T12:00:00Z",approval_record="missing.json")
     result=governance.validate(data,tmp_path)
-    assert any("custodian appointment" in e for e in result["validation_errors"])
+    assert any("appointed custodian" in e for e in result["validation_errors"])
 
 
 def test_feature_inventory_is_complete_and_production_allowlist_stays_empty(tmp_path):
@@ -93,3 +93,19 @@ def test_phiusiil_feature_contract_requires_snapshot_bound_human_approval():
     try: governance.validate_feature_columns(["URL"],allowlist)
     except ValueError as exc: assert "lacks independent approval" in str(exc)
     else: raise AssertionError("allowlist without approval provenance must fail")
+
+
+def test_approval_evidence_hash_is_verified_not_just_well_formed(tmp_path):
+    evidence=tmp_path/"approval.json"; evidence.write_text('{"approved":true}',encoding="utf-8")
+    data=baseline(); gate=data["gates"][0]
+    gate.update(status="PASS",evidence=[{"path":"approval.json","sha256":"a"*64}],approved_by="owner",approved_at_utc="2026-12-26T12:00:00Z",approval_record="approval.json",reviewers=[{"reviewer_id":"r1","decision":"ACCEPT","reviewed_at_utc":"2026-12-26T10:00:00Z"},{"reviewer_id":"r2","decision":"ACCEPT","reviewed_at_utc":"2026-12-26T10:01:00Z"}],adjudication_record="approval.json")
+    result=governance.validate(data,tmp_path)
+    assert any("evidence SHA-256 mismatch" in e for e in result["validation_errors"])
+
+def test_legal_pass_requires_each_intended_use_scope_to_be_decided(tmp_path):
+    import hashlib
+    evidence=tmp_path/"legal.json"; evidence.write_text("{}",encoding="utf-8")
+    data=baseline(); gate=data["gates"][1]
+    gate.update(status="PASS",evidence=[{"path":"legal.json","sha256":hashlib.sha256(b"{}").hexdigest()}],approved_by="authorized-legal-reviewer",approved_at_utc="2026-12-26T12:00:00Z",approval_record="legal.json")
+    result=governance.validate(data,tmp_path)
+    assert any("explicit decisions for every intended-use scope" in e for e in result["validation_errors"])
