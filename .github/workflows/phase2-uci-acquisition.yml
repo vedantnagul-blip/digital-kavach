@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: phase2-acquisition-\${{ github.ref }}
+  group: phase2-acquisition-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -41,7 +41,7 @@ jobs:
 
       - name: Acquire official UCI archives and verify raw snapshots
         env:
-          DATASET: \${{ inputs.dataset }}
+          DATASET: ${{ inputs.dataset }}
         run: python scripts/phase2_acquire_uci.py --dataset "$DATASET" --output artifacts/phase2
 
       - name: Validate manifests against schema and verify raw hashes
@@ -75,7 +75,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: phase2-uci-acquisition-\${{ github.run_id }}
+          name: phase2-uci-acquisition-${{ github.run_id }}
           path: artifacts/phase2/
           if-no-files-found: warn
           retention-days: 30
