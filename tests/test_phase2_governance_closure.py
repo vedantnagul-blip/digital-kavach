@@ -155,3 +155,21 @@ def test_independent_review_requires_qualification_and_independence_attestation(
     )
     result = governance.validate(data, tmp_path)
     assert any("qualification, independence attestation" in error for error in result["validation_errors"])
+
+def test_feature_contract_rejects_wrong_feature_order():
+    allowlist = {"production_enabled":True,"approved_features":["URL","URLLength"],"reviewer_approval":"independent-review","source_snapshot_sha256":"a"*64}
+    try:
+        governance.validate_feature_columns(["URLLength","URL"], allowlist)
+    except ValueError as exc:
+        assert "exactly match" in str(exc)
+    else:
+        raise AssertionError("training/inference feature order mismatch must fail")
+
+def test_feature_contract_rejects_target_and_identifier_columns():
+    allowlist = {"production_enabled":True,"approved_features":["URL","label"],"reviewer_approval":"independent-review","source_snapshot_sha256":"a"*64}
+    try:
+        governance.validate_feature_columns(["URL","label"], allowlist)
+    except ValueError as exc:
+        assert "prohibited" in str(exc)
+    else:
+        raise AssertionError("target columns must never enter model features")
