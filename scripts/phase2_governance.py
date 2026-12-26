@@ -77,6 +77,22 @@ def validate(payload: dict, root: Path = ROOT) -> dict:
             "governance_validation":"PASS" if not errors else "FAIL","validation_errors":errors,
             "outstanding_gates":blockers,"phase3_training_authorized":False}
 
+def validate_feature_columns(requested: list[str], allowlist: dict) -> None:
+    """Fail closed unless the exact feature set has explicit independent approval."""
+    if allowlist.get("production_enabled") is not True:
+        raise ValueError("PhiUSIIL URL-only feature pipeline is disabled pending independent approval")
+    approved = allowlist.get("approved_features")
+    if not isinstance(approved, list) or not approved:
+        raise ValueError("approved_features must be a non-empty reviewed allowlist")
+    if len(requested) != len(set(requested)):
+        raise ValueError("duplicate feature names are not permitted")
+    unexpected = sorted(set(requested) - set(approved))
+    if unexpected:
+        raise ValueError(f"unapproved feature columns: {unexpected}")
+    if not allowlist.get("reviewer_approval") or not allowlist.get("source_snapshot_sha256"):
+        raise ValueError("feature allowlist lacks independent approval or source snapshot binding")
+
+
 def export_feature_inventory(audit_report: Path, out_dir: Path) -> int:
     report = json.loads(audit_report.read_text(encoding="utf-8"))
     feature = report["datasets"]["phiusiil_uci_967"]["feature_inventory"]
