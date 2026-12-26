@@ -118,35 +118,46 @@ def test_exit_code_one_without_reported_findings_fails_closed():
     assert "contains no findings" in message
 
 
-def test_reviewed_pillow_exception_scope_is_guarded_in_streamlit_entrypoint():
+def test_reviewed_pillow_exception_scope_is_guarded_across_runtime_sources():
     import ast
     from pathlib import Path
 
-    source = (Path(__file__).resolve().parents[1] / "app.py").read_text(encoding="utf-8")
-    tree = ast.parse(source)
+    root = Path(__file__).resolve().parents[1]
+    source_roots = [
+        root / "app.py", root / "main.py", root / "config", root / "database",
+        root / "datasets", root / "detection", root / "features", root / "models",
+        root / "scripts", root / "threat_intelligence",
+    ]
+    python_files = []
+    for source_root in source_roots:
+        if source_root.is_file():
+            python_files.append(source_root)
+        elif source_root.is_dir():
+            python_files.extend(source_root.rglob("*.py"))
+
     forbidden = []
-    for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("PIL"):
-            if node.module == "PIL.ImageMath" or any(alias.name == "ImageMath" for alias in node.names):
-                forbidden.append("PIL.ImageMath import")
-        elif isinstance(node, ast.Import):
-            if any(alias.name == "PIL.ImageMath" for alias in node.names):
-                forbidden.append("PIL.ImageMath import")
-        elif isinstance(node, ast.Call):
-            function = node.func
-            if (isinstance(function, ast.Attribute) and function.attr == "file_uploader"
-                    and isinstance(function.value, ast.Name) and function.value.id == "st"):
-                forbidden.append("Streamlit image/file upload entrypoint")
-            if (isinstance(function, ast.Attribute) and function.attr == "import_module"
-                    and node.args and isinstance(node.args[0], ast.Constant)
-                    and node.args[0].value == "PIL.ImageMath"):
-                forbidden.append("dynamic PIL.ImageMath import")
+    for path in python_files:
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("PIL"):
+                if node.module == "PIL.ImageMath" or any(alias.name == "ImageMath" for alias in node.names):
+                    forbidden.append(f"{path.relative_to(root)}: PIL.ImageMath import")
+            elif isinstance(node, ast.Import):
+                if any(alias.name == "PIL.ImageMath" for alias in node.names):
+                    forbidden.append(f"{path.relative_to(root)}: PIL.ImageMath import")
+            elif isinstance(node, ast.Call):
+                function = node.func
+                if (isinstance(function, ast.Attribute) and function.attr == "file_uploader"
+                        and isinstance(function.value, ast.Name) and function.value.id == "st"):
+                    forbidden.append(f"{path.relative_to(root)}: Streamlit upload entrypoint")
+                if (isinstance(function, ast.Attribute) and function.attr == "import_module"
+                        and node.args and isinstance(node.args[0], ast.Constant)
+                        and node.args[0].value == "PIL.ImageMath"):
+                    forbidden.append(f"{path.relative_to(root)}: dynamic PIL.ImageMath import")
     assert not forbidden, (
-        "The temporary Pillow exception is no longer valid if the app reaches "
+        "The temporary Pillow exception is invalid if runtime code reaches "
         f"the vulnerable ImageMath path or adds upload handling: {forbidden}"
     )
-
-
 def test_exception_becomes_blocking_when_audit_report_lists_a_fix():
     vulnerability = _pillow_vuln()
     vulnerability["fix_versions"] = ["13.1.0"]
