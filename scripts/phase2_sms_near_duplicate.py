@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Deterministic SMS near-duplicate candidate generation; never auto-adjudicates campaigns."""
 from __future__ import annotations
-import argparse, hashlib, io, json, re, zipfile
+import argparse, hashlib, io, json, math, re, zipfile
 from collections import Counter, defaultdict
 from pathlib import Path
 
 SPLIT_SEED = "digital-kavach-phase2-group-split-v1"
 TOKEN_RE = re.compile(r"[a-z0-9]+")
+MAX_MESSAGE_CHARS = 10000
 URL_RE = re.compile(r"(?i)\b(?:https?://|www\.)\S+")
 PHONE_RE = re.compile(r"(?<!\w)\+?\d[\d\s().-]{7,}\d(?!\w)")
 
@@ -37,7 +38,28 @@ def split_for_message(message: str) -> str:
 
 def candidate_pairs(messages: list[tuple[str, str]], threshold: float = 0.72, max_pairs: int = 100000) -> list[dict]:
     """Return hashed candidate edges. No content or automatic campaign labels are emitted."""
-    normalized = [(record_id, normalize(message)) for record_id, message in messages]
+    if not isinstance(threshold, (int, float)) or not math.isfinite(threshold) or not 0.0 <= threshold <= 1.0:
+        raise ValueError("threshold must be a finite number between 0 and 1")
+    if not isinstance(max_pairs, int) or isinstance(max_pairs, bool) or max_pairs < 1:
+        raise ValueError("max_pairs must be a positive integer")
+    if not isinstance(messages, list):
+        raise TypeError("messages must be a list of (record_id, message) tuples")
+    seen_ids = set()
+    normalized = []
+    for item in messages:
+        if not isinstance(item, (tuple, list)) or len(item) != 2:
+            raise ValueError("each SMS record must contain exactly a record ID and message")
+        record_id, message = item
+        if not isinstance(record_id, str) or not record_id.strip() or record_id in seen_ids:
+            raise ValueError("record IDs must be non-empty and unique strings")
+        if not isinstance(message, str):
+            raise TypeError("SMS message content must be a string")
+        if not message.strip():
+            raise ValueError("empty SMS messages are not valid near-duplicate inputs")
+        if len(message) > MAX_MESSAGE_CHARS:
+            raise ValueError(f"SMS message exceeds {MAX_MESSAGE_CHARS} characters")
+        seen_ids.add(record_id)
+        normalized.append((record_id, normalize(message)))
     features = {record_id: shingles(text) for record_id, text in normalized}
     splits = {record_id: split_for_message(message) for record_id, message in messages}
     postings = defaultdict(list)
