@@ -1,0 +1,6 @@
+role,train_access,validation_access,protected_test_features,protected_test_labels,allowed_action,approval_required
+developer,yes,yes,no,no,develop against train/validation only,none
+model_trainer,yes,yes,no,no,train and tune using train/validation only,none
+appointed_custodian,as separately authorized,as separately authorized,controlled,controlled,approve and execute versioned evaluation only,owner appointment and access approval
+independent_evaluator,no,no,controlled,controlled,run approved immutable evaluation only,custodian approval
+project_owner,as separately authorized,not automatically,not automatically,not automatically,appoint custodian and approve access policy,documented owner authorization

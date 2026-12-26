@@ -55,12 +55,33 @@ From the repository root, using Python 3.12 and the workflow's dependencies:
 
 ```powershell
 python -m pip install jsonschema pytest tldextract
-python -m pytest -q tests/test_phase2_acquisition.py tests/test_phase2_audit_acquired.py tests/test_phase2_governance_contracts.py tests/test_phase2_acceptance_contract.py
+python -m pytest -q tests/test_phase2_acquisition.py tests/test_phase2_audit_acquired.py tests/test_phase2_governance_contracts.py tests/test_phase2_acceptance_contract.py tests/test_phase2_governance_closure.py
 python scripts/phase2_acquire_uci.py --dataset all --output artifacts/phase2
 python scripts/phase2_audit_acquired.py --input artifacts/phase2 --output artifacts/phase2/audit
 ```
 
 Keep `artifacts/phase2/raw/` and all third-party corpora out of Git. The workflow artifact is retained for 30 days; preserve an approved longer-term copy only under an authorized access and retention policy.
+
+## Governance closure implementation
+
+The fail-closed governance register is maintained in [governance_status.json](governance_status.json). The validator at scripts/phase2_governance.py rejects unsupported states and refuses PASS without verifiable evidence, authorized approver identity, timestamp and approval record. Independent review additionally requires two distinct reviewers and adjudication; protected-test approval requires a custodian and approved access policy.
+
+The Phase 2 CI now validates the register and exports the PhiUSIIL feature inventory and candidate URL-only allowlist from the immutable acquired snapshot into the workflow artifact. The allowlist is intentionally empty for production: candidates are not approvals. The feature inventory covers the 56 CSV columns (54 features plus FILENAME and label), and is tied to the current acquisition artifact. The full independent approval remains pending.
+
+Additional review materials:
+- reviews/README.md, reviewer_instructions.md, review_template.csv and adjudication_protocol.md
+- dataset_rights_register.csv, dataset_usage_matrix.md, legal_review_request.md and legal_approval_status.md
+- sms_leakage_review_protocol.md
+- phiusil_feature_review_protocol.md
+- protected_test_custodian_appointment.md and protected-test access templates
+
+Run the governance validator after acquisition/audit:
+
+```powershell
+python scripts/phase2_governance.py --audit-report artifacts/phase2/audit/phase2_quality_and_leakage_report.json --report artifacts/phase2/governance_validation.json --feature-output artifacts/phase2/phiusil
+```
+
+A non-zero strict exit is expected until genuine external approvals are recorded. Do not change the register to PASS to silence CI.
 
 ## What is required before Phase 2 can be declared complete
 

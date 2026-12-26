@@ -1,0 +1,11 @@
+{
+  "schema_version": "1.0.0",
+  "dataset_id": "phiusiil_uci_967",
+  "status": "PENDING_INDEPENDENT_REVIEW",
+  "production_enabled": false,
+  "candidate_url_only_features": [],
+  "approved_features": [],
+  "source_snapshot_sha256": null,
+  "reviewer_approval": null,
+  "policy": "The candidate inventory is generated from the immutable source snapshot in CI. This committed baseline intentionally approves no feature for production or training."
+}
