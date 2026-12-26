@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fail-closed Phase 2 governance register and acceptance validator."""
 from __future__ import annotations
-import argparse, csv, json
+import argparse, csv, hashlib, json
 from datetime import datetime
 from pathlib import Path
 
@@ -29,17 +29,38 @@ def _approval_errors(gate: dict, root: Path) -> list[str]:
     evidence = gate.get("evidence")
     if not isinstance(evidence, list) or not evidence:
         return ["PASS requires at least one evidence reference"]
+    evidence_paths = set()
     for item in evidence:
         if not isinstance(item, dict) or not item.get("path"):
             errors.append("each evidence item must contain a repository-relative path")
             continue
-        candidate = (root / item["path"]).resolve()
-        if root.resolve() not in candidate.parents:
+        relative = Path(item["path"])
+        candidate = (root / relative).resolve()
+        if relative.is_absolute() or root.resolve() not in candidate.parents:
             errors.append("evidence path escapes repository root")
-        elif not candidate.is_file():
+            continue
+        evidence_paths.add(relative.as_posix())
+        if not candidate.is_file():
             errors.append(f"evidence file does not exist: {item['path']}")
-        if not item.get("sha256") or len(item["sha256"]) != 64:
-            errors.append(f"evidence item lacks a SHA-256 digest: {item.get('path')}")
+            continue
+        expected = item.get("sha256")
+        if not isinstance(expected, str) or len(expected) != 64:
+            errors.append(f"evidence item lacks a SHA-256 digest: {item['path']}")
+        elif hashlib.sha256(candidate.read_bytes()).hexdigest() != expected:
+            errors.append(f"evidence SHA-256 mismatch: {item['path']}")
+
+    def require_record(field: str) -> None:
+        value = gate.get(field)
+        if not isinstance(value, str) or not value:
+            errors.append(f"PASS requires {field}")
+            return
+        relative = Path(value)
+        candidate = (root / relative).resolve()
+        if relative.is_absolute() or root.resolve() not in candidate.parents or not candidate.is_file():
+            errors.append(f"{field} must reference an existing repository-contained evidence file")
+        elif relative.as_posix() not in evidence_paths:
+            errors.append(f"{field} must also appear in the hashed evidence list")
+
     if not gate.get("approved_by"):
         errors.append("PASS requires an identified authorized approver")
     if not gate.get("approved_at_utc"):
@@ -47,18 +68,45 @@ def _approval_errors(gate: dict, root: Path) -> list[str]:
     else:
         try: datetime.fromisoformat(gate["approved_at_utc"].replace("Z","+00:00"))
         except (TypeError,ValueError): errors.append("approved_at_utc must be ISO-8601")
-    if not gate.get("approval_record"):
-        errors.append("PASS requires an approval_record reference")
+    require_record("approval_record")
+
     if gate.get("gate_id") == "independent_human_review":
         reviewers = gate.get("reviewers", [])
         ids = [r.get("reviewer_id") for r in reviewers if isinstance(r,dict)]
         if len(ids)<2 or len(set(ids))!=len(ids) or any(not x for x in ids):
             errors.append("independent review PASS requires two distinct reviewer identities")
-        if not gate.get("adjudication_record"):
-            errors.append("independent review PASS requires an adjudication record")
+        if any(not r.get("decision") or not r.get("reviewed_at_utc") for r in reviewers if isinstance(r,dict)):
+            errors.append("each independent reviewer must provide a decision and UTC review timestamp")
+        require_record("adjudication_record")
+
+    if gate.get("gate_id") == "legal_terms_approval":
+        required_scopes = {"download_retain","local_training","derived_models","redistribution","commercial_use","retention"}
+        decisions = gate.get("scope_decisions")
+        if not isinstance(decisions,dict) or not required_scopes.issubset(decisions):
+            errors.append("legal PASS requires explicit decisions for every intended-use scope")
+        elif any(not isinstance(decisions[key],dict) or decisions[key].get("decision") not in {"approved","denied","conditional"} or not decisions[key].get("rationale") for key in required_scopes):
+            errors.append("legal scope decisions must be explicit and include a rationale")
+
+    if gate.get("gate_id") == "sms_campaign_leakage_review":
+        if not gate.get("independent_reviewer_id") or gate.get("review_decision") not in {"ACCEPT_WITH_LIMITATIONS","REJECT_DATASET","REMEDIATE_AND_REAUDIT"}:
+            errors.append("SMS leakage PASS requires an independent reviewer and explicit disposition")
+        if gate.get("residual_limitations_acknowledged") is not True:
+            errors.append("SMS leakage PASS requires explicit acknowledgement of source limitations")
+
+    if gate.get("gate_id") == "phiusiil_url_only_feature_approval":
+        if gate.get("review_decision") not in {"APPROVE_SUBSET","REJECT_DATASET"}:
+            errors.append("PhiUSIIL PASS requires APPROVE_SUBSET or REJECT_DATASET")
+        if not gate.get("independent_reviewer_id") or not gate.get("source_snapshot_sha256"):
+            errors.append("PhiUSIIL approval must bind an independent reviewer and immutable source snapshot")
+        if gate.get("review_decision") == "APPROVE_SUBSET" and not gate.get("approved_features"):
+            errors.append("APPROVE_SUBSET requires a non-empty explicit feature list")
+        if gate.get("review_decision") == "REJECT_DATASET" and gate.get("approved_features"):
+            errors.append("REJECT_DATASET must not approve features")
+
     if gate.get("gate_id") == "protected_test_custodian_access":
-        if not gate.get("custodian_id") or not gate.get("access_policy_approval"):
-            errors.append("protected-test PASS requires custodian appointment and access-policy approval")
+        if not gate.get("custodian_id"):
+            errors.append("protected-test PASS requires an appointed custodian")
+        require_record("access_policy_approval")
     return errors
 
 def validate(payload: dict, root: Path = ROOT) -> dict:
