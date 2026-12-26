@@ -1,6 +1,8 @@
 name: Phase 2 controlled UCI dataset acquisition
 
 on:
+  pull_request:
+    branches: ["main"]
   push:
     branches: ["main", "phase2/**"]
   workflow_dispatch:
@@ -26,6 +28,8 @@ jobs:
   acquire-and-validate:
     name: Technical evidence validation only (no acceptance or training)
     runs-on: ubuntu-latest
+    env:
+      PHASE2_SOURCE_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
     timeout-minutes: 20
     steps:
       - name: Check out exact commit
@@ -40,7 +44,7 @@ jobs:
         run: python -m pip install --disable-pip-version-check jsonschema pytest tldextract
 
       - name: Run offline acquisition regression tests
-        run: python -m pytest -q tests/test_phase2_acquisition.py tests/test_phase2_audit_acquired.py tests/test_phase2_governance_contracts.py tests/test_phase2_acceptance_contract.py
+        run: python -m pytest -q tests/test_phase2_acquisition.py tests/test_phase2_audit_acquired.py tests/test_phase2_governance_contracts.py tests/test_phase2_acceptance_contract.py tests/test_phase2_governance_closure.py tests/test_phase2_sms_near_duplicate.py tests/test_phase2_artifact_security.py tests/test_phase2_phiusil_inventory.py tests/test_phase2_url_only_parity.py tests/test_phase2_acceptance_final.py
 
       - name: Acquire official UCI archives and verify raw snapshots
         env:
@@ -50,9 +54,40 @@ jobs:
       - name: Generate row provenance, quality reports and leakage-safe group splits
         run: python scripts/phase2_audit_acquired.py --input artifacts/phase2 --output artifacts/phase2/audit
 
+      - name: Generate privacy-preserving SMS near-duplicate candidates
+        run: python scripts/phase2_sms_near_duplicate.py --input artifacts/phase2 --output artifacts/phase2/audit/sms_near_duplicate_candidates.json --csv-output artifacts/phase2/sms_candidate_review.csv
+
+      - name: Validate governance register and generate PhiUSIIL feature review artifacts
+        run: python scripts/phase2_governance.py --audit-report artifacts/phase2/audit/phase2_quality_and_leakage_report.json --report artifacts/phase2/governance_validation.json --feature-output artifacts/phase2/phiusil
+
+      - name: Build actual PhiUSIIL inventory from the verified raw snapshot
+        run: python scripts/phase2_phiusil_inventory.py --input artifacts/phase2 --audit-report artifacts/phase2/audit/phase2_quality_and_leakage_report.json --output artifacts/phase2/phiusil
+
+      - name: Audit public artifact allowlist and protected-test exposure
+        run: python scripts/phase2_artifact_security.py --workflow .github/workflows/phase2-uci-acquisition.yml --output artifacts/phase2/protected_test_security_report.json
+
+      - name: Generate final technical, approval and acceptance evidence
+        run: python scripts/phase2_acceptance.py --input artifacts/phase2 --audit-report artifacts/phase2/audit/phase2_quality_and_leakage_report.json --register docs/PHASE_2/governance_status.json --output artifacts/phase2
+
+      - name: Verify governance remains blocked without genuine approvals
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("artifacts/phase2/governance_validation.json").read_text(encoding="utf-8"))
+          if report["phase2_acceptance_status"] != "PHASE2_NOT_ACCEPTED":
+              raise SystemExit("Unexpected acceptance status; approvals must never be fabricated")
+          if report["phase3_training_authorized"] is not False:
+              raise SystemExit("Phase 3 must remain unauthorized")
+          if len(report["outstanding_gates"]) != 5:
+              raise SystemExit("Expected all five external governance gates to remain explicit")
+          print("PASS: fail-closed governance register; all external gates remain visible")
+          PY
+
       - name: Verify audit reproducibility from the same immutable snapshots
         run: |
           python scripts/phase2_audit_acquired.py --input artifacts/phase2 --output artifacts/phase2/replay
+          python scripts/phase2_sms_near_duplicate.py --input artifacts/phase2 --output artifacts/phase2/replay/sms_near_duplicate_candidates.json --csv-output artifacts/phase2/replay/sms_candidate_review.csv
           python - <<'PY'
           import shutil
           from pathlib import Path
@@ -60,13 +95,17 @@ jobs:
           first = Path("artifacts/phase2/audit")
           second = Path("artifacts/phase2/replay")
           first_files = {p.relative_to(first): p.read_bytes() for p in first.rglob("*") if p.is_file()}
-          second_files = {p.relative_to(second): p.read_bytes() for p in second.rglob("*") if p.is_file()}
+          second_files = {p.relative_to(second): p.read_bytes() for p in second.rglob("*") if p.is_file() and p.name != "sms_candidate_review.csv"}
           if first_files.keys() != second_files.keys():
               raise SystemExit("Repeated audit produced a different file inventory")
           changed = [str(name) for name in first_files if first_files[name] != second_files[name]]
           if changed:
               raise SystemExit("Repeated audit is not byte-for-byte deterministic: " + ", ".join(changed))
-          print(f"PASS: {len(first_files)} audit files reproduced byte-for-byte")
+          first_csv = Path("artifacts/phase2/sms_candidate_review.csv")
+          replay_csv = Path("artifacts/phase2/replay/sms_candidate_review.csv")
+          if not first_csv.is_file() or not replay_csv.is_file() or first_csv.read_bytes() != replay_csv.read_bytes():
+              raise SystemExit("SMS candidate review CSV is not byte-for-byte reproducible")
+          print(f"PASS: {len(first_files)} audit files and SMS candidate CSV reproduced byte-for-byte")
           shutil.rmtree(second)
           PY
 
@@ -144,11 +183,24 @@ jobs:
           print("Technical evidence passed; Phase 2 acceptance remains blocked.")
           PY
 
-      - name: Preserve raw snapshots, manifests and acquisition report
+      - name: Preserve sanitized Phase 2 evidence only
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: phase2-uci-acquisition-${{ github.run_id }}
-          path: artifacts/phase2/
+          name: phase2-sanitized-evidence-${{ github.run_id }}
+          path: |
+            artifacts/phase2/manifests/*.json
+            artifacts/phase2/audit/phase2_quality_and_leakage_report.json
+            artifacts/phase2/audit/sms_near_duplicate_candidates.json
+            artifacts/phase2/sms_candidate_review.csv
+            artifacts/phase2/governance_validation.json
+            artifacts/phase2/phiusil/*.csv
+            artifacts/phase2/phiusil/*.json
+            artifacts/phase2/protected_test_security_report.json
+            artifacts/phase2/acceptance_decision.json
+            artifacts/phase2/final_acceptance_report.md
+            artifacts/phase2/approval_evidence_validation.json
+            artifacts/phase2/final_governance_status.json
+            artifacts/phase2/final_technical_audit.json
           if-no-files-found: warn
-          retention-days: 30
+          retention-days: 7
