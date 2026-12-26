@@ -52,3 +52,49 @@ jobs:
             [System.Management.Automation.Language.Parser]::ParseFile($script, [ref]$tokens, [ref]$errors) | Out-Null
             if ($errors.Count -gt 0) { $errors | Format-List | Out-String | Write-Error }
           }
+      - name: Execute Phase 1 baseline collector on CI Windows runner
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          .\scripts\phase1_windows_baseline.ps1 -OutputPath reports/phase1/ci_windows_baseline.json
+      - name: Preserve CI Windows baseline evidence
+        if: always() && runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase1-ci-windows-baseline-python-${{ matrix.python-version }}
+          path: reports/phase1/ci_windows_baseline.json
+          if-no-files-found: warn
+          retention-days: 90
+
+  phase1-runtime-supply-chain:
+    name: Phase 1 runtime imports / SBOM / vulnerability audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install project dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Smoke-import core runtime modules
+        run: |
+          mkdir -p reports/phase1
+          python scripts/phase1_runtime_import_smoke.py | tee reports/phase1/runtime_import_smoke.json
+      - name: Install audit tools
+        run: python -m pip install pip-audit cyclonedx-bom
+      - name: Generate CycloneDX dependency SBOM
+        run: cyclonedx-py environment --output-format JSON --output-file reports/phase1/dependency-sbom.cdx.json
+      - name: Audit declared dependencies for known vulnerabilities
+        run: pip-audit --requirement requirements.txt --format json --output reports/phase1/pip-audit.json
+      - name: Preserve runtime and supply-chain evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase1-runtime-supply-chain
+          path: reports/phase1/
+          if-no-files-found: warn
+          retention-days: 90

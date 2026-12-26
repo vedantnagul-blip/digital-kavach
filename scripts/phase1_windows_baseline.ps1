@@ -45,10 +45,10 @@ $results.pytest = Invoke-CapturedCommand -File "python" -Arguments @("-m", "pyte
 
 if (Test-Path ".\main.py") {
     $results.cli_help = Invoke-CapturedCommand -File "python" -Arguments @("main.py", "--help")
-    $results.environment_check = Invoke-CapturedCommand -File "python" -Arguments @("main.py", "check-env")
+    $results.environment_check = Invoke-CapturedCommand -File "python" -Arguments @("-m", "pip", "check")
 } else {
     $results.cli_help = @{ error = "main.py not found in current directory; run this script from the Python project root." }
-    $results.environment_check = @{ status = "NOT_RUN"; reason = "main.py not found" }
+    $results.environment_check = Invoke-CapturedCommand -File "python" -Arguments @("-m", "pip", "check")
 }
 
 $modelRoot = Join-Path (Get-Location) "models/saved"
@@ -125,3 +125,5 @@ if ($parent -and -not (Test-Path $parent)) {
 $results | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $OutputPath -Encoding UTF8
 Write-Host "Baseline report written to: $OutputPath"
 Write-Host "No datasets were downloaded and no models were trained."
+if ($RunTests -and $results.test_run.exit_code -ne 0) { exit $results.test_run.exit_code }
+exit 0
