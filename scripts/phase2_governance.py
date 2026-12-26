@@ -136,7 +136,11 @@ def validate(payload: dict, root: Path = ROOT) -> dict:
             "outstanding_gates":blockers,"phase3_training_authorized":False}
 
 def validate_feature_columns(requested: list[str], allowlist: dict) -> None:
-    """Fail closed unless the exact feature set has explicit independent approval."""
+    """Fail closed unless the exact ordered feature schema has explicit independent approval."""
+    if not isinstance(requested, list) or any(not isinstance(name, str) or not name for name in requested):
+        raise TypeError("requested features must be a list of non-empty strings")
+    if not isinstance(allowlist, dict):
+        raise TypeError("feature allowlist must be an object")
     if allowlist.get("production_enabled") is not True:
         raise ValueError("PhiUSIIL URL-only feature pipeline is disabled pending independent approval")
     approved = allowlist.get("approved_features")
