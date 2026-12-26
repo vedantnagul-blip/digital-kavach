@@ -171,14 +171,16 @@ def audit_phiusiil(zip_path: Path, manifest: dict, out: Path) -> dict:
         split = split_for_group(group)
         splits[split] += 1
         domain_split[domain].add(split)
-        rows.append({"dataset_id":"phiusiil_uci_967",
-            "source_record_id":f"PhiUSIIL_Phishing_URL_Dataset.csv:{row_no}",
-            "raw_snapshot_sha256":manifest["raw_snapshot"]["sha256"],
-            "original_label":label,
-            "normalized_label":map_phiusiil_label(label),
-            "record_hash":sha(json.dumps(row, sort_keys=True, ensure_ascii=False)),
-            "duplicate_group_id":group,"registrable_domain":domain,"split":split,
-            "review_status":"pending_independent_review"})
+        rows.append({"record_id":f"phiusiil_uci_967:{row_no}","source_id":"phiusiil_uci_967",
+            "acquisition_id":manifest["acquisition_id"],"raw_sha256":manifest["raw_snapshot"]["sha256"],
+            "source_record_locator":f"PhiUSIIL_Phishing_URL_Dataset.csv:{row_no}",
+            "source_row_sha256":sha(json.dumps(row, sort_keys=True, ensure_ascii=False)),
+            "record_type":"url","original_label":label,"normalized_label":map_phiusiil_label(label),
+            "label_mapping_version":"phiusiil-label-map-v1","mapping_rationale":"Publisher label 0 maps to phishing_url; publisher label 1 remains an unverified benign URL control.",
+            "language":None,"origin":"public_dataset","event_time_original":None,"event_time_utc":None,
+            "observed_at":manifest["acquired_at"],"campaign_id":None,"registrable_domain":domain,
+            "template_id":None,"duplicate_group_id":group,"label_confidence":"unassessed",
+            "review_status":"pending","reviewer_ids":[],"preprocessing_version":"phase2-audit-1.0.0","split":split})
     conflicts = sum(1 for values in url_hashes.values() if len(values) > 1)
     duplicate_urls = len(url_hashes) - sum(1 for values in url_hashes.values() if len(values) == 1)
     overlap = [domain for domain, assigned in domain_split.items() if len(assigned) > 1]
@@ -191,7 +193,7 @@ def audit_phiusiil(zip_path: Path, manifest: dict, out: Path) -> dict:
             f.write(json.dumps(row, sort_keys=True) + "\n")
     split_rows = defaultdict(list)
     for row in rows:
-        split_rows[row["split"]].append(row["source_record_id"])
+        split_rows[row["split"]].append(row["source_record_locator"])
     for split, ids in split_rows.items():
         (base / f"{split}_manifest.json").write_text(json.dumps({
             "dataset_id":"phiusiil_uci_967","split":split,"seed":SEED,
