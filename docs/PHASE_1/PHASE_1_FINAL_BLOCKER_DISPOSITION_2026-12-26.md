@@ -44,9 +44,9 @@ No stable-ID catalogue with definitions and acceptance criteria was found in the
 
 **Status: BLOCKED — operator-machine execution required.**
 
-The collector is committed at `scripts/phase1_windows_baseline.ps1`. It captures Windows/Python/pip/pytest versions, CLI help and environment-check output, model artifact and metadata hashes, SQLite file hashes, raw/processed/external file metadata, and optionally the full test run. It does not download datasets, train models, open SQLite databases or modify model/data files.
+The collector is committed at `scripts/phase1_windows_baseline.ps1`. It captures Windows/Python/pip/pytest versions, CLI help, pip dependency-consistency output, model artifact and metadata hashes, SQLite file hashes, raw/processed/external file metadata, and optionally the full test run. It does not download datasets, train models, open SQLite databases or modify model/data files. The earlier unsupported `main.py check-env` invocation was replaced with the valid `python -m pip check` command.
 
-PR #34 additionally executes the collector on GitHub-hosted Windows runners and preserves a CI-runner JSON artifact. This validates that the script runs on a clean hosted Windows environment, but it cannot see the operator's local checkout, ignored files, virtual environment, local databases, model binaries, or environment variables. The hosted runner report is not a substitute for the user's local baseline.
+PR #34 additionally executes the collector on GitHub-hosted Windows runners and preserves a CI-runner JSON artifact. The first attempt exposed a test repeatability issue: CI had already run the suite, then the collector ran it a second time; the first run left an empty SQLite file and two DB tests treated it as a populated database. The fix makes DB integration tests inspect the schema read-only before running and adds an empty-database regression test. CI now executes the collector without rerunning the test suite. This validates the collector on a clean hosted Windows environment, but it cannot see the operator's local checkout, ignored files, virtual environment, local databases, model binaries, or environment variables. The hosted runner report is not a substitute for the user's local baseline.
 
 **Exact evidence needed:** run from the actual Python project root on the user's Windows machine:
 
@@ -109,3 +109,13 @@ These are implementation defects, but their fixes require later implementation p
 No Phase 2 acquisition, training, model replacement, detector runtime redesign or deployment has been performed by this branch. No user data or local database has been changed. Main was not modified by PR #34.
 
 **Final decision: Phase 1 BLOCKED — NOT ACCEPTED. Phase 2 BLOCKED — NOT STARTED.**
+
+
+## 10. Phase 1 implementation defects safely corrected on the audit branch
+
+- Replaced the baseline collector's unsupported `main.py check-env` call with `python -m pip check`.
+- Made the collector's process exit code explicit: a requested failing test run is returned as failure; a successful metadata-only collection exits successfully.
+- Avoided running the complete test suite twice in the same Windows CI job.
+- Fixed the DB integration-test precondition: an existing but empty/uninitialized SQLite file is not treated as a populated intelligence database. The schema check opens the file read-only and a regression test covers the empty-file case.
+
+These changes are limited to Phase 1 audit tooling and test reliability. They do not change scam detection runtime behaviour. Latest cross-platform CI is pending at report capture.
