@@ -1,6 +1,8 @@
 name: Phase 2 controlled UCI dataset acquisition
 
 on:
+  pull_request:
+    branches: ["main"]
   push:
     branches: ["main", "phase2/**"]
   workflow_dispatch:
@@ -181,5 +183,6 @@ jobs:
             artifacts/phase2/governance_validation.json
             artifacts/phase2/phiusil/*.csv
             artifacts/phase2/phiusil/*.json
+            artifacts/phase2/protected_test_security_report.json
           if-no-files-found: warn
           retention-days: 7
