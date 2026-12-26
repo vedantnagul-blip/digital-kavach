@@ -47,4 +47,9 @@ Reviewers should identify:
 
 ## Output
 
+- The generated review packages contain only train/validation records, never protected-test rows. Publisher labels are hidden so both reviewers annotate independently without label anchoring.
+- SMS excerpts are heuristically redacted for email addresses, phone-like values, OTPs and long numeric strings. URL excerpts are defanged and query/fragment components are omitted. These are best-effort safeguards, not a guarantee that every personal identifier has been removed.
+- If any personal data remains visible, stop reviewing that record and mark `needs_redaction`. Do not copy raw text or URLs into notes, issues, commits or public artifacts.
+- The package includes separate fields for two independent reviewers and a third adjudicator. Do not fill in another reviewer’s fields or reveal the publisher label before independent decisions are recorded.
+
 Every reviewed row must have immutable record ID, source/acquisition ID, reviewer IDs, independent decisions, adjudication, label taxonomy version, rationale code, confidence, redaction status and timestamp. No raw personal data should be copied into reviewer notes.
