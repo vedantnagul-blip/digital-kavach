@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Deterministic SMS near-duplicate candidate generation; never auto-adjudicates campaigns."""
 from __future__ import annotations
-import argparse, hashlib, io, json, math, re, zipfile
+import argparse, csv, hashlib, io, json, math, re, zipfile
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -90,6 +90,7 @@ def main(argv=None) -> int:
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input",type=Path,default=Path("artifacts/phase2"))
     parser.add_argument("--output",type=Path,default=Path("artifacts/phase2/audit/sms_near_duplicate_candidates.json"))
+    parser.add_argument("--csv-output",type=Path,default=Path("artifacts/phase2/sms_candidate_review.csv"))
     parser.add_argument("--threshold",type=float,default=0.72)
     parser.add_argument("--max-pairs",type=int,default=100000)
     args=parser.parse_args(argv)
@@ -118,6 +119,12 @@ def main(argv=None) -> int:
              "status":"PENDING_INDEPENDENT_REVIEW"}
     args.output.parent.mkdir(parents=True,exist_ok=True)
     args.output.write_text(json.dumps(payload,indent=2,sort_keys=True)+"\n",encoding="utf-8")
+    args.csv_output.parent.mkdir(parents=True, exist_ok=True)
+    with args.csv_output.open("w", encoding="utf-8", newline="") as stream:
+        fields = ["left_record_sha256","right_record_sha256","token_shingle_jaccard","left_split","right_split","cross_partition_candidate","review_status","candidate_only"]
+        writer = csv.DictWriter(stream, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(candidates)
     print(json.dumps({k:v for k,v in payload.items() if k!="candidates"},indent=2))
     return 0
 
