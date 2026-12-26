@@ -37,6 +37,20 @@ def resolve_relative(current: str, level: int, imported: str | None, *, is_packa
     return ".".join(part for part in [*package, suffix] if part)
 
 
+def is_unresolved_project_import(
+    target: str, modules: set[str], top_levels: set[str]
+) -> bool:
+    """Return whether a project-local dotted target is absent from the tree."""
+    root_name = target.split(".")[0]
+    if root_name not in top_levels:
+        return False
+    return (
+        target != root_name
+        and target not in modules
+        and not any(name.startswith(target + ".") for name in modules)
+    )
+
+
 def main() -> int:
     files = sorted(
         p for p in ROOT.rglob("*.py")
@@ -82,8 +96,17 @@ def main() -> int:
                         "path": str(path.relative_to(ROOT)), "line": line,
                         "kind": "static_import"
                     })
+                elif is_unresolved_project_import(target, set(modules), top_levels):
+                    # Namespace packages and generated modules may be legitimate;
+                    # keep unresolved targets visible for manual review.
+                    unresolved.append({
+                        "source": current,
+                        "target": target,
+                        "path": str(path.relative_to(ROOT)),
+                        "line": line,
+                        "reason": "project import target does not resolve to a tracked Python module"
+                    })
                 elif root_name in top_levels:
-                    # Package import can resolve to an internal namespace/package
                     internal_edges.append({
                         "source": current, "target": root_name,
                         "path": str(path.relative_to(ROOT)), "line": line,
