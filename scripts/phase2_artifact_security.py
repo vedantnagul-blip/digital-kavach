@@ -17,6 +17,11 @@ EXPECTED_PATHS = {
     "artifacts/phase2/phiusil/*.csv",
     "artifacts/phase2/phiusil/*.json",
     "artifacts/phase2/protected_test_security_report.json",
+    "artifacts/phase2/final_technical_audit.json",
+    "artifacts/phase2/final_governance_status.json",
+    "artifacts/phase2/approval_evidence_validation.json",
+    "artifacts/phase2/acceptance_decision.json",
+    "artifacts/phase2/final_acceptance_report.md",
 }
 FORBIDDEN_TOKENS = ("artifacts/phase2/", "raw/", "row_provenance", "review_package", "split_manifest")
 
