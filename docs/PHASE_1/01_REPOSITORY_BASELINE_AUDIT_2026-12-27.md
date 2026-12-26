@@ -110,7 +110,16 @@ All runs below are associated with the audited main merge commit or its exact ma
 | Cross-platform tests, Python 3.11 / 3.12 on Ubuntu and Windows | [51988082163](https://github.com/vedantnagul-blip/digital-kavach/actions/runs/51988082163) | All four jobs SUCCESS; each reported 405 passed, 10 skipped; dataset audit passed; Windows PowerShell scripts parsed and baseline collector executed on hosted Windows |
 | Runtime import / SBOM / dependency audit | [51988082163](https://github.com/vedantnagul-blip/digital-kavach/actions/runs/51988082163) | Job SUCCESS under the documented temporary Pillow vulnerability exception |
 
-The Phase 2 evidence artifact is ID `17927865718`, 120,574 bytes, SHA-256 `a41844edfb8293ec7ddb0ace8ee630a56a78fc56857bd6434ce23a67d65510da`; it expires on 2027-01-02. It contains sanitized reports, not raw datasets or protected-test material.
+The Phase 2 evidence artifact from the main-branch run was ID `17927865718`, 120,574 bytes, SHA-256 `a41844edfb8293ec7ddb0ace8ee630a56a78fc56857bd6434ce23a67d65510da`; it expires on 2027-01-02. The PR #42 technical-evidence run [51991425708](https://github.com/vedantnagul-blip/digital-kavach/actions/runs/51991425708) also succeeded and produced sanitized artifact ID `17929500427` (120,731 bytes; SHA-256 `32a4119425501f47793c239e8b8f398142bfc3fa773d9380e86b703f96557d1e`). Both artifacts exclude raw snapshots and protected-test material.
+
+### PR #42 checks on audited head `3ac54acbcfd4e69a85465d1d5e91d1c6f00e0814`
+
+- [Python tests run 51991425719](https://github.com/vedantnagul-blip/digital-kavach/actions/runs/51991425719): Python 3.11 and 3.13 jobs both SUCCESS; each reported 405 passed, 10 skipped.
+- [Cross-platform tests and supply-chain run 51991425720](https://github.com/vedantnagul-blip/digital-kavach/actions/runs/51991425720): Ubuntu and Windows × Python 3.11/3.12 jobs SUCCESS; each test job reported 405 passed, 10 skipped. The Windows baseline collector ran on both hosted Windows jobs and uploaded artifacts `17929430420` and `17928853616`. The dependency/SBOM job succeeded under the same explicit Pillow exception.
+- [Static import graph run 51991425714](https://github.com/vedantnagul-blip/digital-kavach/actions/runs/51991425714): SUCCESS. The artifact `17928858203` (SHA-256 `eb3dfcbb9af113c9ac9ddcdd5d8c182232f5d877f898163aecf812da952ded04`) reports 124 modules, 267 internal import edges, 31 entry-point candidates, 3 dynamic-import sites, 0 unresolved imports, 0 parse errors and 0 circular-import components. The three dynamic-import sites remain manual-review items.
+- [Phase 2 technical-evidence run 51991425708](https://github.com/vedantnagul-blip/digital-kavach/actions/runs/51991425708): SUCCESS as a technical-evidence workflow only. The generated final acceptance artifact still reports Phase 2 NOT ACCEPTED, final technical status BLOCKED by protected-test confidentiality, and Phase 3 training NOT AUTHORIZED / NOT PERFORMED.
+
+PR #42 remains a draft and has not been merged. These checks are on the documented audit head; a later metadata-only commit is separately rechecked before any acceptance decision.
 
 **Interpretation:** CI is green for the exact runs above. Ten tests are skipped because clean CI does not provision ignored model/data/database artifacts. A hosted Windows run is not a substitute for a baseline collected from the project owner's own Windows installation. No local owner-machine execution was performed in this audit.
 
@@ -182,8 +191,8 @@ The following cannot be certified from the current repository-hosted evidence:
 | Material prior Phase 2 claims revalidated against current artifact | PASS |
 | Prioritized source-backed findings recorded | PASS |
 | Import graph generated and inspected on this exact SHA | PENDING |
-| Owner-local Windows baseline | PENDING |
-| Final sub-phase acceptance | **IN_PROGRESS — NOT ACCEPTED** |
+| Owner-local Windows baseline | PENDING — hosted Windows collector ran; owner-machine baseline is deferred to P1.02 |
+| Final sub-phase acceptance | **IN_PROGRESS — NOT ACCEPTED; PR #42 review pending** |
 
 ## 10. Next work boundary
 
@@ -197,3 +206,12 @@ This PR is limited to Sub-phase 1.1 baseline evidence and the master register. I
 - Initial baseline SHA: `9a350480efccc13ae6cba7a9891de10d32605bd4`
 - Audit/register implementation commit: `65f97df7427c4e88a609f297acfb96234be64dd1`
 - PR CI is being run against the draft PR. Final acceptance remains IN_PROGRESS until the static import graph, PR checks and review evidence are inspected.
+
+
+## 12. Final evidence interpretation
+
+The static import-graph requirement for P1.01 is now evidenced by the PR workflow artifact. The graph reports no statically unresolved project imports, parse errors or circular-import components. This is not proof of runtime reachability or the absence of dynamic import behavior: three dynamic-import sites are recorded and must be manually reviewed in the later architecture/dependency sub-phases.
+
+The hosted Windows baseline script executed successfully on Python 3.11 and 3.12 CI runners. It does not inspect the owner's actual machine; that local environment and ignored artifacts remain unverified and are tracked for P1.02.
+
+All PR #42 workflows on the audited head completed successfully. The Phase 2 workflow's success is strictly a technical-evidence result; its final acceptance decision remains blocked. The Pillow finding remains an explicit temporary exception, not a clean security audit. P1.01 remains IN_PROGRESS until PR review/acceptance.
