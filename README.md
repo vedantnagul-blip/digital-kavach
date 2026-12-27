@@ -32,7 +32,7 @@ Unknown or malformed inputs must not be interpreted as proof of safety. A low ri
 
 ## Requirements
 
-- Python 3.11 or newer.
+- CI-verified compatibility: Python 3.11–3.13 on Ubuntu and Python 3.11–3.12 on Windows. Python 3.14+ and Windows/Python 3.13 are not yet verified.
 - Windows PowerShell, macOS or Linux.
 - Network access is not required for local scans. Optional dataset collection and intelligence updates require network access.
 
