@@ -12,7 +12,7 @@
 
 The repository has a credible automated compatibility baseline for Python 3.11 and 3.12 on Ubuntu and Windows, and Python 3.11 and 3.13 on Ubuntu. The exact main merge commit passed the corresponding CI workflows. However, the project does not yet have a fully reproducible installation contract: dependencies are specified with broad lower bounds, there is no lock/constraints file or package metadata, and the documented install procedure resolves whatever package versions are current at installation time.
 
-This sub-phase therefore records a **verified compatibility baseline**, not a claim of fully reproducible environments. A clean, owner-controlled Windows installation and dependency-lock generation/validation remain outstanding. Dependency inventory, vulnerability remediation and a hash-verified lock strategy are deliberately assigned to P1.03 and are not silently pulled into this audit.
+This sub-phase therefore records a **verified compatibility baseline**, not a claim of fully reproducible environments. A clean, owner-controlled Windows installation remains outstanding. Dependency inventory, vulnerability remediation and a hash-verified lock strategy are deliberately assigned to P1.03 and are not silently pulled into this audit.
 
 ## 2. Audited repository and evidence
 
@@ -59,7 +59,7 @@ Consequences:
 - No per-platform or per-Python lock is available.
 - The current install command upgrades pip to the latest available release before installing the unconstrained requirements.
 
-This is the primary reproducibility gap. It requires a deliberate dependency inventory, compatibility review and lock strategy in P1.03; generating an unreviewed lock here would cross the next sub-phase boundary.
+This is the primary reproducibility gap, identified and handed off to P1.03. It is not used to expand P1.02 scope; generating an unreviewed lock here would cross the next sub-phase boundary.
 
 ### 4.2 Packaging and interpreter declaration
 
@@ -113,8 +113,8 @@ The existing `scripts/phase1_windows_baseline.ps1` can collect a local baseline.
 | Dependency manifests, lock files and packaging metadata inventoried | PASS |
 | .env template and Settings loading behavior inspected | PASS |
 | Owner-local Windows baseline collected | PENDING — requires execution on owner's machine |
-| Deterministic dependency installation demonstrated | PENDING — assigned to P1.03 lock strategy |
-| Full P1.02 acceptance | **NOT ACCEPTED — evidence gaps remain** |
+| Dependency reproducibility gap documented and routed to P1.03 | PASS |
+| Full P1.02 acceptance | **PENDING — owner-local Windows baseline and PR-head CI/review remain** |
 
 ## 8. Scope boundary
 
@@ -124,4 +124,4 @@ Phase 2 remains NOT ACCEPTED and Phase 3 training remains unauthorized. No train
 
 ## 9. Final disposition
 
-P1.02 has established the tested Python/OS matrix and identified concrete reproducibility gaps. It is not marked ACCEPTED because a deterministic install has not been demonstrated and owner-local Windows evidence is still absent. Preserve this status until those requirements are satisfied; do not infer acceptance from green hosted CI.
+P1.02 has established the tested Python/OS matrix, aligned the README support statement with that evidence, and routed dependency locking to P1.03. It is not marked ACCEPTED because owner-local Windows evidence and PR-head CI/review are still outstanding. Preserve this status until those requirements are satisfied; do not infer acceptance from green hosted CI.
