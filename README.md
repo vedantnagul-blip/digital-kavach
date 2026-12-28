@@ -95,7 +95,10 @@ The audit baseline is `main` commit `e208071bdea3fdccc126dbd025a5c61b8f1d3115` (
 
 ## Tests
 
+Install development/test dependencies before running the test suite:
+
 ```powershell
+python -m pip install -r requirements-dev.txt
 python -m pytest -q tests
 python scripts/audit_datasets.py
 ```
