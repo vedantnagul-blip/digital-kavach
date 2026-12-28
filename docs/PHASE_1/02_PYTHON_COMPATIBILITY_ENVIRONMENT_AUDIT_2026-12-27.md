@@ -188,7 +188,7 @@ Observed results supplied from the owner terminal:
 This closes the owner-local fresh-database regression requirement. PR #44 and PR #45 are merged. The current PR #44 review timeline was rechecked on 2026-12-28 and returned no submitted reviews. Therefore P1.02 remains **IN_PROGRESS / NOT ACCEPTED** pending a genuine independent GitHub review of PR #44. No self-review or automated check is counted as independent review. P1.03 remains gated until that review is recorded and the acceptance record is updated. Phase 2 remains not accepted; Phase 3 training remains unauthorized.
 
 
-## 12. Independent review and final P1.02 acceptance — 2026-12-28
+## 12. Independent review and proposed P1.02 acceptance — 2026-12-28
 
 ### 12.1 Independent review evidence
 
@@ -225,6 +225,6 @@ The owner baseline report was not committed because it contains machine-specific
 
 ### 12.5 Final decision
 
-**P1.02 — ACCEPTED**, based on merged implementation/evidence PRs, owner validation evidence, and independent APPROVED review evidence for PR #44.
+**P1.02 — ACCEPTANCE EVIDENCE COMPLETE; FORMAL ACCEPTANCE PENDING PR #49 MERGE.** The evidence basis is the merged implementation/evidence PRs, owner validation evidence, and independent APPROVED review evidence for PR #44.
 
-The acceptance record is submitted in a separate documentation-only PR. P1.03 may start only after that PR is merged into `main`.
+The acceptance record is submitted in documentation-only PR #49. P1.03 must not start until PR #49 is reviewed and merged into `main`.
