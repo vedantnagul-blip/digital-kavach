@@ -1,4 +1,5 @@
 """Phase 4 integration regressions for risk aggregation and input routing."""
+
 from __future__ import annotations
 
 import pytest

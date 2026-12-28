@@ -1,4 +1,5 @@
 """Threat-intelligence URL/domain scope regression tests."""
+
 import sqlite3
 from types import SimpleNamespace
 

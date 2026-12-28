@@ -4,6 +4,7 @@
 Checks SQLite availability/integrity and model artifact/metadata presence.
 It never loads joblib files and never reads or prints prediction payloads.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -19,8 +20,13 @@ from config.settings import MODELS, SETTINGS  # noqa: E402
 
 
 def check_database(path: Path) -> dict:
-    result = {"status": "fail", "exists": path.is_file(), "integrity": "not_checked",
-              "required_tables": [], "error": None}
+    result = {
+        "status": "fail",
+        "exists": path.is_file(),
+        "integrity": "not_checked",
+        "required_tables": [],
+        "error": None,
+    }
     if not path.is_file():
         result["error"] = "database file does not exist"
         return result
@@ -28,9 +34,9 @@ def check_database(path: Path) -> dict:
     try:
         with sqlite3.connect(uri, uri=True, timeout=5) as db:
             integrity = db.execute("PRAGMA integrity_check").fetchone()[0]
-            tables = {row[0] for row in db.execute(
-                "SELECT name FROM sqlite_master WHERE type='table'"
-            )}
+            tables = {
+                row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")
+            }
             required = {"prediction_logs", "model_versions"}
             missing = sorted(required - tables)
             result.update(integrity=integrity, required_tables=missing)
@@ -76,9 +82,9 @@ def run_healthcheck(db_path: Path, models_dir: Path) -> dict:
     models = check_models(models_dir)
     return {
         "service": "digital-kavach",
-        "status": "fail" if database["status"] == "fail" else (
-            "warning" if models["status"] == "warning" else "ok"
-        ),
+        "status": "fail"
+        if database["status"] == "fail"
+        else ("warning" if models["status"] == "warning" else "ok"),
         "database": database,
         "models": models,
         "privacy": "No message text, URL, sender, or prediction evidence is collected.",

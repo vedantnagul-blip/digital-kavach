@@ -1,4 +1,5 @@
 """Leakage-control tests for message and URL model training splits."""
+
 import numpy as np
 import pandas as pd
 
@@ -13,15 +14,35 @@ from models.training.train_all import (
 
 
 def test_synthetic_message_variants_are_grouped_by_template_id():
-    frame = pd.DataFrame([
-        {"text": "KYC link scam one", "origin": "synthetic", "language": "hi",
-         "category": "bank_scam", "source": "generated", "template_id": "bank_01"},
-        {"text": "KYC link scam two", "origin": "synthetic", "language": "mr",
-         "category": "other", "source": "generated", "template_id": "bank_01"},
-        {"text": "KYC link scam three", "origin": "synthetic", "language": "hi",
-         "category": "bank_scam", "source": "generated", "template_id": "bank_02"},
-        {"text": "Unique real SMS", "origin": "real", "language": "en", "category": "unknown"},
-    ])
+    frame = pd.DataFrame(
+        [
+            {
+                "text": "KYC link scam one",
+                "origin": "synthetic",
+                "language": "hi",
+                "category": "bank_scam",
+                "source": "generated",
+                "template_id": "bank_01",
+            },
+            {
+                "text": "KYC link scam two",
+                "origin": "synthetic",
+                "language": "mr",
+                "category": "other",
+                "source": "generated",
+                "template_id": "bank_01",
+            },
+            {
+                "text": "KYC link scam three",
+                "origin": "synthetic",
+                "language": "hi",
+                "category": "bank_scam",
+                "source": "generated",
+                "template_id": "bank_02",
+            },
+            {"text": "Unique real SMS", "origin": "real", "language": "en", "category": "unknown"},
+        ]
+    )
     groups = _message_group_keys(frame)
 
     assert groups[0] == groups[1]
@@ -30,16 +51,34 @@ def test_synthetic_message_variants_are_grouped_by_template_id():
 
 
 def test_synthetic_rows_without_template_id_group_by_pattern_id():
-    frame = pd.DataFrame([
-        {"text": "KYC link scam English", "origin": "synthetic", "source": "generated",
-         "pattern_id": "IN-KYC-001"},
-        {"text": "केवाईसी लिंक स्कैम हिंदी", "origin": "synthetic", "source": "generated",
-         "pattern_id": "IN-KYC-001"},
-        {"text": "UPI collect request scam", "origin": "synthetic", "source": "generated",
-         "pattern_id": "IN-UPI-001"},
-        {"text": "Unique legitimate message", "origin": "synthetic", "source": "generated",
-         "pattern_id": ""},
-    ])
+    frame = pd.DataFrame(
+        [
+            {
+                "text": "KYC link scam English",
+                "origin": "synthetic",
+                "source": "generated",
+                "pattern_id": "IN-KYC-001",
+            },
+            {
+                "text": "केवाईसी लिंक स्कैम हिंदी",
+                "origin": "synthetic",
+                "source": "generated",
+                "pattern_id": "IN-KYC-001",
+            },
+            {
+                "text": "UPI collect request scam",
+                "origin": "synthetic",
+                "source": "generated",
+                "pattern_id": "IN-UPI-001",
+            },
+            {
+                "text": "Unique legitimate message",
+                "origin": "synthetic",
+                "source": "generated",
+                "pattern_id": "",
+            },
+        ]
+    )
     groups = _message_group_keys(frame)
 
     assert groups[0] == groups[1]
@@ -48,11 +87,13 @@ def test_synthetic_rows_without_template_id_group_by_pattern_id():
 
 
 def test_synthetic_rows_without_template_id_use_normalized_text_fallback():
-    frame = pd.DataFrame([
-        {"text": "  KYC LINK scam  ", "origin": "synthetic", "source": "legacy"},
-        {"text": "kyc link scam", "origin": "synthetic", "source": "legacy"},
-        {"text": "different template wording", "origin": "synthetic", "source": "legacy"},
-    ])
+    frame = pd.DataFrame(
+        [
+            {"text": "  KYC LINK scam  ", "origin": "synthetic", "source": "legacy"},
+            {"text": "kyc link scam", "origin": "synthetic", "source": "legacy"},
+            {"text": "different template wording", "origin": "synthetic", "source": "legacy"},
+        ]
+    )
     groups = _message_group_keys(frame)
 
     assert groups[0] == groups[1]
@@ -65,14 +106,16 @@ def test_grouped_message_split_has_no_group_leakage():
     for label, prefix in ((0, "legit"), (1, "scam")):
         for i in range(20):
             for variant in range(2):
-                rows.append({
-                    "text": f"{prefix} example category {i} variant {variant}",
-                    "origin": "synthetic",
-                    "language": "en",
-                    "category": f"{prefix}_{i}",
-                    "template_id": f"{prefix}_{i}",
-                    "source": "generated",
-                })
+                rows.append(
+                    {
+                        "text": f"{prefix} example category {i} variant {variant}",
+                        "origin": "synthetic",
+                        "language": "en",
+                        "category": f"{prefix}_{i}",
+                        "template_id": f"{prefix}_{i}",
+                        "source": "generated",
+                    }
+                )
                 labels.append(label)
     frame = pd.DataFrame(rows)
     y = np.asarray(labels, dtype=int)
@@ -110,12 +153,24 @@ def test_grouped_url_split_keeps_domains_disjoint_and_labels_present():
 
 def test_message_model_selection_prefers_f1_within_validation_fpr_guardrail():
     candidates = [
-        {"model": "low_fpr_low_f1", "validation_false_positive_rate": 0.001,
-         "validation_f1": 0.30, "validation_false_negative_rate": 0.70},
-        {"model": "balanced", "validation_false_positive_rate": 0.02,
-         "validation_f1": 0.90, "validation_false_negative_rate": 0.10},
-        {"model": "high_fpr", "validation_false_positive_rate": 0.08,
-         "validation_f1": 0.98, "validation_false_negative_rate": 0.02},
+        {
+            "model": "low_fpr_low_f1",
+            "validation_false_positive_rate": 0.001,
+            "validation_f1": 0.30,
+            "validation_false_negative_rate": 0.70,
+        },
+        {
+            "model": "balanced",
+            "validation_false_positive_rate": 0.02,
+            "validation_f1": 0.90,
+            "validation_false_negative_rate": 0.10,
+        },
+        {
+            "model": "high_fpr",
+            "validation_false_positive_rate": 0.08,
+            "validation_f1": 0.98,
+            "validation_false_negative_rate": 0.02,
+        },
     ]
 
     assert _select_message_candidate(candidates)["model"] == "balanced"
@@ -123,10 +178,18 @@ def test_message_model_selection_prefers_f1_within_validation_fpr_guardrail():
 
 def test_message_model_selection_falls_back_when_no_candidate_meets_fpr_guardrail():
     candidates = [
-        {"model": "lower_f1", "validation_false_positive_rate": 0.08,
-         "validation_f1": 0.70, "validation_false_negative_rate": 0.30},
-        {"model": "higher_f1", "validation_false_positive_rate": 0.12,
-         "validation_f1": 0.85, "validation_false_negative_rate": 0.15},
+        {
+            "model": "lower_f1",
+            "validation_false_positive_rate": 0.08,
+            "validation_f1": 0.70,
+            "validation_false_negative_rate": 0.30,
+        },
+        {
+            "model": "higher_f1",
+            "validation_false_positive_rate": 0.12,
+            "validation_f1": 0.85,
+            "validation_false_negative_rate": 0.15,
+        },
     ]
 
     assert _select_message_candidate(candidates)["model"] == "higher_f1"
@@ -150,15 +213,19 @@ def test_url_feature_cache_rebuilds_when_url_input_changes(tmp_path, monkeypatch
 
 
 def test_message_holdout_removes_exact_text_and_known_pattern_overlap():
-    train = pd.DataFrame([
-        {"text": "KYC message from training", "pattern_id": "IN-KYC-001"},
-        {"text": "Another training message", "pattern_id": "IN-UPI-001"},
-    ])
-    holdout = pd.DataFrame([
-        {"text": "  KYC   message from training ", "pattern_id": ""},
-        {"text": "New wording for known family", "pattern_id": "IN-UPI-001"},
-        {"text": "Independent unseen message", "pattern_id": ""},
-    ])
+    train = pd.DataFrame(
+        [
+            {"text": "KYC message from training", "pattern_id": "IN-KYC-001"},
+            {"text": "Another training message", "pattern_id": "IN-UPI-001"},
+        ]
+    )
+    holdout = pd.DataFrame(
+        [
+            {"text": "  KYC   message from training ", "pattern_id": ""},
+            {"text": "New wording for known family", "pattern_id": "IN-UPI-001"},
+            {"text": "Independent unseen message", "pattern_id": ""},
+        ]
+    )
 
     filtered, removed = _filter_message_holdout_overlap(train, holdout)
 
@@ -170,10 +237,18 @@ def test_url_candidate_selection_obeys_tranco_false_positive_guardrail():
     from models.training.train_all import _select_url_candidate
 
     candidates = [
-        {"model": "high_f1_but_overflags", "validation_f1": 0.99,
-         "validation_false_positive_rate": 0.01, "validation_tranco_control_flag_rate": 0.80},
-        {"model": "lower_f1_balanced", "validation_f1": 0.91,
-         "validation_false_positive_rate": 0.03, "validation_tranco_control_flag_rate": 0.04},
+        {
+            "model": "high_f1_but_overflags",
+            "validation_f1": 0.99,
+            "validation_false_positive_rate": 0.01,
+            "validation_tranco_control_flag_rate": 0.80,
+        },
+        {
+            "model": "lower_f1_balanced",
+            "validation_f1": 0.91,
+            "validation_false_positive_rate": 0.03,
+            "validation_tranco_control_flag_rate": 0.04,
+        },
     ]
 
     assert _select_url_candidate(candidates)["model"] == "lower_f1_balanced"
@@ -183,10 +258,18 @@ def test_url_candidate_selection_reports_best_control_when_guardrail_unmet():
     from models.training.train_all import _select_url_candidate
 
     candidates = [
-        {"model": "higher_f1", "validation_f1": 0.99,
-         "validation_false_positive_rate": 0.01, "validation_tranco_control_flag_rate": 0.70},
-        {"model": "lower_control_flag_rate", "validation_f1": 0.80,
-         "validation_false_positive_rate": 0.04, "validation_tranco_control_flag_rate": 0.25},
+        {
+            "model": "higher_f1",
+            "validation_f1": 0.99,
+            "validation_false_positive_rate": 0.01,
+            "validation_tranco_control_flag_rate": 0.70,
+        },
+        {
+            "model": "lower_control_flag_rate",
+            "validation_f1": 0.80,
+            "validation_false_positive_rate": 0.04,
+            "validation_tranco_control_flag_rate": 0.25,
+        },
     ]
 
     assert _select_url_candidate(candidates)["model"] == "lower_control_flag_rate"

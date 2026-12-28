@@ -1,4 +1,5 @@
 """Source-to-internal label conversion regression tests."""
+
 import pytest
 
 from scripts.clean_data import _phiusiil_internal_label

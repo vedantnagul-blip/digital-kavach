@@ -7,14 +7,16 @@ knowledge base; nothing here converts narrative text into automatic keywords.
 
 No private NCRP complaint records are accessed or assumed to exist.
 """
+
 from __future__ import annotations
+
 from pathlib import Path
 
 import requests
 from bs4 import BeautifulSoup
 
-from config.settings import DATA, SETTINGS
 from config.logging_config import get_logger
+from config.settings import DATA, SETTINGS
 from datasets.downloaders import utcnow
 from datasets.registry import get_source
 from threat_intelligence import FeedResult
@@ -74,8 +76,9 @@ CURATED_ADVISORY_REFERENCES = [
 def _fetch_page(url: str, dest: Path) -> tuple[str, str]:
     """Return (status, error). Never raises for network failures."""
     try:
-        r = requests.get(url, headers={"User-Agent": SETTINGS.user_agent},
-                         timeout=SETTINGS.http_timeout)
+        r = requests.get(
+            url, headers={"User-Agent": SETTINGS.user_agent}, timeout=SETTINGS.http_timeout
+        )
         if r.status_code != 200:
             return f"http_{r.status_code}", f"HTTP {r.status_code}"
         dest.write_bytes(r.content)
@@ -88,27 +91,59 @@ def _fetch_page(url: str, dest: Path) -> tuple[str, str]:
 
 def collect(*, force: bool = False) -> FeedResult:
     spec = get_source("i4c_advisories")
-    out = FeedResult(name="I4C / CERT-In / CyberDost public advisory research",
-                     category="government_advisory", source_url=spec.official_url,
-                     verification_status="mixed", confidence=0.7,
-                     notes="Narrative advisories and curated references only. No private complaint records. No automatic keyword extraction.")
+    out = FeedResult(
+        name="I4C / CERT-In / CyberDost public advisory research",
+        category="government_advisory",
+        source_url=spec.official_url,
+        verification_status="mixed",
+        confidence=0.7,
+        notes="Narrative advisories and curated references only. No private complaint records. No automatic keyword extraction.",
+    )
     targets = [
-        ("i4c_advisories", "https://cybercrime.gov.in/Webform/Advisory.aspx", "i4c_advisories.html"),
-        ("i4c_daily_digest", "https://cybercrime.gov.in/Webform/daily-digest.aspx", "i4c_daily_digest.html"),
-        ("cert_in", "https://www.cert-in.org.in/s2cMainServlet?pageid=PUBVLNOTES02", "certin_advisories.html"),
+        (
+            "i4c_advisories",
+            "https://cybercrime.gov.in/Webform/Advisory.aspx",
+            "i4c_advisories.html",
+        ),
+        (
+            "i4c_daily_digest",
+            "https://cybercrime.gov.in/Webform/daily-digest.aspx",
+            "i4c_daily_digest.html",
+        ),
+        (
+            "cert_in",
+            "https://www.cert-in.org.in/s2cMainServlet?pageid=PUBVLNOTES02",
+            "certin_advisories.html",
+        ),
     ]
     fetch_log = []
     for key, url, fname in targets:
         dest = DATA / "raw" / fname
         status, detail = _fetch_page(url, dest)
-        fetch_log.append({"source": key, "url": url, "status": status, "detail": detail,
-                          "checked_at": utcnow(), "bytes": dest.stat().st_size if dest.exists() else 0})
+        fetch_log.append(
+            {
+                "source": key,
+                "url": url,
+                "status": status,
+                "detail": detail,
+                "checked_at": utcnow(),
+                "bytes": dest.stat().st_size if dest.exists() else 0,
+            }
+        )
         if status != "ok":
             out.errors.append(f"{key}: {detail}")
     out.download = {"fetches": fetch_log}
     for ref in CURATED_ADVISORY_REFERENCES:
-        out.records.append({**ref, "source": ref["publisher"], "category": "government_advisory",
-                            "confidence": 0.7, "collected_at": out.collected_at,
-                            "expires_at": "", "version": "1"})
+        out.records.append(
+            {
+                **ref,
+                "source": ref["publisher"],
+                "category": "government_advisory",
+                "confidence": 0.7,
+                "collected_at": out.collected_at,
+                "expires_at": "",
+                "version": "1",
+            }
+        )
     out.status = "partial" if out.errors else "ok"
     return out.finish()

@@ -4,6 +4,7 @@ The bundled cases are synthetic/curated regression examples, not a representativ
 real-world benchmark. This suite reports binary scam-vs-safe metrics and separately
 enforces the expected three-way verdict for each labelled case.
 """
+
 from __future__ import annotations
 
 import sys
@@ -17,17 +18,46 @@ from detection.risk_engine import RiskEngine
 from models.evaluation.metrics import compute_metrics
 from tests.eval_cases import CASES
 
-
 EXTRA_CASES = [
     # Hinglish scams: multiple behaviours, not isolated keywords.
-    {"type": "message", "value": "SBI se bol raha hoon, aapka account block ho jayega. KYC update karo, link kholo aur OTP share karo.", "expected": "scam", "label": "hinglish_fake_kyc"},
-    {"type": "message", "value": "Aapko cashback mila hai. Paise receive karne ke liye UPI PIN daalo aur collect request approve karo.", "expected": "scam", "label": "hinglish_upi_collect"},
-    {"type": "message", "value": "This is CBI. Aapke khilaf case registered hai. Stay on the video call, do not tell anyone, and transfer the security deposit to clear your name.", "expected": "scam", "label": "hinglish_authority_coercion"},
+    {
+        "type": "message",
+        "value": "SBI se bol raha hoon, aapka account block ho jayega. KYC update karo, link kholo aur OTP share karo.",
+        "expected": "scam",
+        "label": "hinglish_fake_kyc",
+    },
+    {
+        "type": "message",
+        "value": "Aapko cashback mila hai. Paise receive karne ke liye UPI PIN daalo aur collect request approve karo.",
+        "expected": "scam",
+        "label": "hinglish_upi_collect",
+    },
+    {
+        "type": "message",
+        "value": "This is CBI. Aapke khilaf case registered hai. Stay on the video call, do not tell anyone, and transfer the security deposit to clear your name.",
+        "expected": "scam",
+        "label": "hinglish_authority_coercion",
+    },
     # Benign hard negatives: risk vocabulary without a request to disclose/pay.
-    {"type": "message", "value": "Aaj KYC status check kiya; documents complete hain. OTP kisi ko mat dena aur payment ki zaroorat nahi hai.", "expected": "safe", "label": "hinglish_benign_kyc"},
-    {"type": "message", "value": "Your bank app shows a payment received. I will verify the transaction in the official app; no OTP or PIN is needed.", "expected": "safe", "label": "benign_payment_context"},
+    {
+        "type": "message",
+        "value": "Aaj KYC status check kiya; documents complete hain. OTP kisi ko mat dena aur payment ki zaroorat nahi hai.",
+        "expected": "safe",
+        "label": "hinglish_benign_kyc",
+    },
+    {
+        "type": "message",
+        "value": "Your bank app shows a payment received. I will verify the transaction in the official app; no OTP or PIN is needed.",
+        "expected": "safe",
+        "label": "benign_payment_context",
+    },
     # Cross-input handling.
-    {"type": "qr", "value": "upi://pay?pa=localshop@ybl&am=125&cu=INR", "expected": "safe", "label": "upi_qr_payment_intent"},
+    {
+        "type": "qr",
+        "value": "upi://pay?pa=localshop@ybl&am=125&cu=INR",
+        "expected": "safe",
+        "label": "upi_qr_payment_intent",
+    },
 ]
 
 

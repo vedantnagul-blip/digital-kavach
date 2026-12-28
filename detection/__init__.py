@@ -1,6 +1,8 @@
 """Shared detection result types."""
+
 from __future__ import annotations
-from dataclasses import dataclass, field, asdict
+
+from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from datasets.downloaders import utcnow
@@ -10,7 +12,7 @@ from datasets.downloaders import utcnow
 class Signal:
     id: str
     group: str
-    severity: str                 # verified | strong | moderate | weak | info
+    severity: str  # verified | strong | moderate | weak | info
     description: str
     source: str
     confidence: float = 0.5
@@ -31,14 +33,18 @@ class DetectionResult:
     details: dict[str, Any] = field(default_factory=dict)
 
     def as_dict(self) -> dict[str, Any]:
-        return {"input_type": self.input_type, "value": self.value,
-                "signals": [s.as_dict() for s in self.signals], "details": self.details}
+        return {
+            "input_type": self.input_type,
+            "value": self.value,
+            "signals": [s.as_dict() for s in self.signals],
+            "details": self.details,
+        }
 
 
 @dataclass
 class RiskResult:
     risk_score: float
-    verdict: str                        # SAFE | SUSPICIOUS | SCAM
+    verdict: str  # SAFE | SUSPICIOUS | SCAM
     matched_indicators: list[dict[str, Any]]
     explanation: str
     evidence_sources: list[str]

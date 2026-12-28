@@ -1,4 +1,5 @@
 """Numerical safety tests for offline model inference."""
+
 from __future__ import annotations
 
 from models.prediction import predict_proba, predict_proba_features

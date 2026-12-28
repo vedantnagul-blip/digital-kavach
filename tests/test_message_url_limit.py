@@ -7,9 +7,7 @@ from detection.message_detector import MAX_EMBEDDED_URLS, MessageDetector
 class RecordingURLDetector:
     def __init__(self):
         self.calls = []
-        self.domains = SimpleNamespace(
-            brands=SimpleNamespace(official_domains=[])
-        )
+        self.domains = SimpleNamespace(brands=SimpleNamespace(official_domains=[]))
 
     def analyse(self, url):
         self.calls.append(url)

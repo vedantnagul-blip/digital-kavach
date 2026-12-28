@@ -1,5 +1,4 @@
 """Reproducibility and provenance manifest tests."""
-import json
 
 import pytest
 

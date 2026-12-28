@@ -1,18 +1,20 @@
 """Model loading for offline inference. A missing model is not an error:
 the rule/knowledge-base engines still work fully offline."""
+
 from __future__ import annotations
+
 import hashlib
 import json
 import math
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import joblib
 import numpy as np
 
-from config.settings import MODELS
 from config.logging_config import get_logger
+from config.settings import MODELS
 
 log = get_logger("models.prediction")
 _MODEL_NAME = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
@@ -28,6 +30,7 @@ def _model_file(name: str, suffix: str) -> Path:
         raise ValueError("Model path escapes the trusted model directory")
     return path
 
+
 def _sigmoid(value: float) -> float:
     """Numerically stable sigmoid for uncalibrated decision-function margins."""
     if value >= 0:
@@ -35,8 +38,6 @@ def _sigmoid(value: float) -> float:
         return 1.0 / (1.0 + z)
     z = math.exp(value)
     return z / (1.0 + z)
-
-
 
 
 def available_models() -> list[str]:
@@ -56,7 +57,7 @@ def load_model(name: str) -> Any | None:
                 log.warning("model %s failed its metadata SHA-256 integrity check", name)
                 return None
         return joblib.load(path)
-    except Exception as exc:                                  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001
         log.warning("could not load %s: %s", name, exc)
         return None
 
@@ -66,7 +67,7 @@ def load_metadata(name: str) -> dict[str, Any]:
     if not path.exists():
         return {}
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        return cast("dict[str, Any]", json.loads(path.read_text(encoding="utf-8")))
     except (OSError, json.JSONDecodeError):
         return {}
 
@@ -82,20 +83,27 @@ def load_score_calibrator(name: str) -> dict[str, float] | None:
         digest = hashlib.sha256(model_path.read_bytes()).hexdigest()
         intercept = float(document["intercept"])
         coefficient = float(document["coefficient"])
-        if (document.get("schema_version") != 1
-                or document.get("model_sha256") != digest
-                or not math.isfinite(intercept) or not math.isfinite(coefficient)):
+        if (
+            document.get("schema_version") != 1
+            or document.get("model_sha256") != digest
+            or not math.isfinite(intercept)
+            or not math.isfinite(coefficient)
+        ):
             return None
         return {"intercept": intercept, "coefficient": coefficient}
     except (OSError, ValueError, TypeError, KeyError, json.JSONDecodeError):
         return None
 
 
-def _apply_score_calibrator(scores: list[float], calibrator: dict[str, float] | None) -> list[float]:
+def _apply_score_calibrator(
+    scores: list[float], calibrator: dict[str, float] | None
+) -> list[float]:
     if calibrator is None:
         return scores
-    return [_sigmoid(calibrator["intercept"] + calibrator["coefficient"] * float(score))
-            for score in scores]
+    return [
+        _sigmoid(calibrator["intercept"] + calibrator["coefficient"] * float(score))
+        for score in scores
+    ]
 
 
 def _positive_class_index(model: Any, probability_columns: int) -> int:
@@ -127,8 +135,9 @@ def _positive_decision_scores(model: Any, values: Any) -> list[float]:
     raise ValueError("Decision-function output shape does not match classes_")
 
 
-def predict_proba(model: Any, values: list[str],
-                  calibrator: dict[str, float] | None = None) -> list[float]:
+def predict_proba(
+    model: Any, values: list[str], calibrator: dict[str, float] | None = None
+) -> list[float]:
     """Return a positive-class score; uncalibrated margins are not probabilities."""
     if model is None or not values:
         return [0.0] * len(values)
@@ -144,7 +153,7 @@ def predict_proba(model: Any, values: list[str],
             return _apply_score_calibrator(scores, calibrator)
         if hasattr(model, "decision_function"):
             return _apply_score_calibrator(_positive_decision_scores(model, values), calibrator)
-    except Exception as exc:                                  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001
         log.warning("prediction failed: %s", exc)
     return [0.0] * len(values)
 
@@ -165,6 +174,6 @@ def predict_proba_features(model: Any, X: Any) -> list[float]:
             return scores
         if hasattr(model, "decision_function"):
             return _positive_decision_scores(model, X)
-    except Exception as exc:                                  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001
         log.warning("tabular prediction failed: %s", exc)
     return [0.0] * len(X)

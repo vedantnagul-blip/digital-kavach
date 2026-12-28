@@ -1,4 +1,5 @@
 """Security regression tests for optional ML dependencies without upstream fixes."""
+
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -11,7 +12,9 @@ def test_vulnerable_lightgbm_is_not_installed_by_project_requirements():
         for line in requirements.splitlines()
         if line.strip() and not line.lstrip().startswith("#")
     ]
-    assert not any(line.split(";", 1)[0].strip().startswith("lightgbm") for line in active_requirements)
+    assert not any(
+        line.split(";", 1)[0].strip().startswith("lightgbm") for line in active_requirements
+    )
 
 
 def test_training_pipeline_does_not_import_or_execute_lightgbm():

@@ -3,10 +3,10 @@
 These are user-provided examples, not independent benchmark data. Risky examples
 must never be silently classified SAFE; benign controls must remain SAFE.
 """
+
 import pytest
 
 from detection.risk_engine import RiskEngine
-
 
 CASES = [
     (

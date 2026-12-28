@@ -1,4 +1,5 @@
 """Metric tests for score-aware model evaluation."""
+
 import numpy as np
 import pytest
 from sklearn.metrics import average_precision_score

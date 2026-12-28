@@ -4,6 +4,7 @@ These tests ensure the repository never silently upgrades a quarantined
 source into an acquired/approved dataset and keeps the governance contracts
 parseable. They do not certify legal rights or dataset quality.
 """
+
 import json
 from pathlib import Path
 
@@ -46,8 +47,14 @@ def test_source_catalog_fails_closed_for_restricted_sources():
         for source_id, item in by_id.items()
         if source_id not in {"phiusiil_uci_967", "uci_sms_spam_228"}
     )
-    assert by_id["phiusiil_uci_967"]["acquisition_status"] == "acquired_unvalidated_external_review_pending"
-    assert by_id["uci_sms_spam_228"]["acquisition_status"] == "acquired_unvalidated_external_review_pending"
+    assert (
+        by_id["phiusiil_uci_967"]["acquisition_status"]
+        == "acquired_unvalidated_external_review_pending"
+    )
+    assert (
+        by_id["uci_sms_spam_228"]["acquisition_status"]
+        == "acquired_unvalidated_external_review_pending"
+    )
 
 
 def test_source_catalog_does_not_treat_reputation_or_advisories_as_labels():

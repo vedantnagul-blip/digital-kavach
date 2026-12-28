@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import create_engine, select
@@ -20,11 +20,15 @@ def session(tmp_path):
 
 
 def test_retention_preview_does_not_delete_rows(session):
-    now = datetime.now(timezone.utc)
-    session.add_all([
-        PredictionLog(input_type="message", verdict="SAFE", created_at=now - timedelta(days=120)),
-        PredictionLog(input_type="url", verdict="SCAM", created_at=now - timedelta(days=10)),
-    ])
+    now = datetime.now(UTC)
+    session.add_all(
+        [
+            PredictionLog(
+                input_type="message", verdict="SAFE", created_at=now - timedelta(days=120)
+            ),
+            PredictionLog(input_type="url", verdict="SCAM", created_at=now - timedelta(days=10)),
+        ]
+    )
     session.commit()
 
     count = prune_prediction_logs(session, older_than_days=90, apply=False, now=now)
@@ -34,11 +38,15 @@ def test_retention_preview_does_not_delete_rows(session):
 
 
 def test_retention_apply_deletes_only_expired_rows(session):
-    now = datetime.now(timezone.utc)
-    session.add_all([
-        PredictionLog(input_type="message", verdict="SAFE", created_at=now - timedelta(days=120)),
-        PredictionLog(input_type="url", verdict="SCAM", created_at=now - timedelta(days=10)),
-    ])
+    now = datetime.now(UTC)
+    session.add_all(
+        [
+            PredictionLog(
+                input_type="message", verdict="SAFE", created_at=now - timedelta(days=120)
+            ),
+            PredictionLog(input_type="url", verdict="SCAM", created_at=now - timedelta(days=10)),
+        ]
+    )
     session.commit()
 
     count = prune_prediction_logs(session, older_than_days=90, apply=True, now=now)
@@ -52,7 +60,7 @@ def test_retention_apply_deletes_only_expired_rows(session):
 @pytest.mark.parametrize("days", [0, -1, 3651, True, 1.5])
 def test_retention_rejects_invalid_period(session, days):
     with pytest.raises((TypeError, ValueError)):
-        prune_prediction_logs(session, older_than_days=days, now=datetime.now(timezone.utc))
+        prune_prediction_logs(session, older_than_days=days, now=datetime.now(UTC))
 
 
 def test_retention_requires_timezone_aware_clock(session):

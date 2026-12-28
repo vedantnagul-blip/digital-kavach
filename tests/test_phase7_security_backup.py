@@ -48,7 +48,7 @@ def test_backup_does_not_leave_temporary_file_after_failure(tmp_path: Path):
 
 
 def test_scan_input_limits_reject_oversized_payloads():
-    from detection.risk_engine import RiskEngine, MAX_MESSAGE_CHARS, MAX_URL_CHARS, MAX_QR_CHARS
+    from detection.risk_engine import MAX_MESSAGE_CHARS, MAX_QR_CHARS, MAX_URL_CHARS, RiskEngine
 
     engine = RiskEngine(log_predictions=False)
     with pytest.raises(ValueError, match="Message"):
@@ -69,12 +69,13 @@ def test_scan_rejects_non_string_values():
 
 @pytest.mark.parametrize("name", ["../outside", "folder/model", "..", "model.joblib", ""])
 def test_model_loader_rejects_path_traversal_names(name):
-    from models.prediction import load_model, load_metadata
+    from models.prediction import load_metadata, load_model
 
     with pytest.raises(ValueError, match="Invalid model name"):
         load_model(name)
     with pytest.raises(ValueError, match="Invalid model name"):
         load_metadata(name)
+
 
 def test_restore_database_recreates_verified_database(tmp_path: Path):
     from scripts.restore_database import restore_database
@@ -92,7 +93,10 @@ def test_restore_database_recreates_verified_database(tmp_path: Path):
     assert report["integrity"] == "ok"
     assert report["table_count"] == 1
     with sqlite3.connect(restored) as con:
-        assert con.execute("SELECT value FROM records ORDER BY id").fetchall() == [("one",), ("two",)]
+        assert con.execute("SELECT value FROM records ORDER BY id").fetchall() == [
+            ("one",),
+            ("two",),
+        ]
 
 
 def test_restore_refuses_missing_or_same_path(tmp_path: Path):

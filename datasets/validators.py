@@ -1,10 +1,12 @@
 """Phase 4 - source response / file validation and label consistency checks."""
+
 from __future__ import annotations
-import csv
+
 import json
-from dataclasses import dataclass, field, asdict
+from collections.abc import Iterable
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 import pandas as pd
 
@@ -28,9 +30,16 @@ class ValidationReport:
         return asdict(self)
 
 
-def validate_csv(path: Path, source: str, *, expected_columns: Iterable[str] = (),
-                  label_column: str | None = None, allowed_labels: Iterable[Any] = (),
-                  min_rows: int = 1, encoding: str = "utf-8-sig") -> ValidationReport:
+def validate_csv(
+    path: Path,
+    source: str,
+    *,
+    expected_columns: Iterable[str] = (),
+    label_column: str | None = None,
+    allowed_labels: Iterable[Any] = (),
+    min_rows: int = 1,
+    encoding: str = "utf-8-sig",
+) -> ValidationReport:
     path = Path(path)
     rep = ValidationReport(source=source, path=str(path), fmt="csv")
     if not path.exists():
@@ -55,7 +64,7 @@ def validate_csv(path: Path, source: str, *, expected_columns: Iterable[str] = (
         if rep.rows < min_rows:
             rep.errors.append(f"only {rep.rows} rows (minimum {min_rows})")
         rep.ok = not rep.errors
-    except Exception as exc:                                   # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001
         rep.errors.append(f"{type(exc).__name__}: {exc}")
     return rep
 
@@ -69,9 +78,14 @@ def _conflicts(frame: pd.DataFrame, label_column: str) -> int:
     return int((grp > 1).sum())
 
 
-def validate_delimited(path: Path, source: str, sep: str = "\t",
-                        expected_fields: int = 2, min_rows: int = 1,
-                        encoding: str = "utf-8") -> ValidationReport:
+def validate_delimited(
+    path: Path,
+    source: str,
+    sep: str = "\t",
+    expected_fields: int = 2,
+    min_rows: int = 1,
+    encoding: str = "utf-8",
+) -> ValidationReport:
     path = Path(path)
     rep = ValidationReport(source=source, path=str(path), fmt="tsv")
     if not path.exists():
@@ -94,16 +108,21 @@ def validate_delimited(path: Path, source: str, sep: str = "\t",
     return rep
 
 
-def validate_text_feed(path: Path, source: str, *, prefix: str = "",
-                       min_rows: int = 1) -> ValidationReport:
+def validate_text_feed(
+    path: Path, source: str, *, prefix: str = "", min_rows: int = 1
+) -> ValidationReport:
     path = Path(path)
     rep = ValidationReport(source=source, path=str(path), fmt="txt")
     if not path.exists():
         rep.errors.append("file missing")
         return rep
-    lines = [l.strip() for l in path.read_text(encoding="utf-8", errors="replace").splitlines() if l.strip()]
+    lines = [
+        line.strip()
+        for line in path.read_text(encoding="utf-8", errors="replace").splitlines()
+        if line.strip()
+    ]
     rep.rows = len(lines)
-    bad = sum(1 for l in lines if prefix and not l.startswith(prefix))
+    bad = sum(1 for line in lines if prefix and not line.startswith(prefix))
     rep.invalid_labels = bad
     rep.columns = ["url"]
     if bad:
@@ -123,8 +142,12 @@ def validate_json(path: Path, source: str, *, min_rows: int = 1) -> ValidationRe
     try:
         obj = json.loads(path.read_text(encoding="utf-8"))
         rep.rows = len(obj) if isinstance(obj, (list, dict)) else 1
-        rep.columns = list(obj[0].keys()) if isinstance(obj, list) and obj and isinstance(obj[0], dict) else []
+        rep.columns = (
+            list(obj[0].keys())
+            if isinstance(obj, list) and obj and isinstance(obj[0], dict)
+            else []
+        )
         rep.ok = rep.rows >= min_rows
-    except Exception as exc:                                   # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001
         rep.errors.append(f"{type(exc).__name__}: {exc}")
     return rep

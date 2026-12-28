@@ -1,5 +1,7 @@
 """Normalisation helpers. Deterministic and offline (no DNS, no page fetches)."""
+
 from __future__ import annotations
+
 import ipaddress
 import re
 import unicodedata
@@ -28,12 +30,12 @@ def normalize_url(url: str) -> str:
     if not s:
         return ""
     if "://" not in s:
-        s = "http://" + s            # scheme default for comparison only; NOT a safety signal
+        s = "http://" + s  # scheme default for comparison only; NOT a safety signal
     try:
         p = urlsplit(s)
         host = (p.hostname or "").lower().rstrip(".")
         if host.startswith("xn--"):
-            pass                     # keep punycode: it is itself a feature
+            pass  # keep punycode: it is itself a feature
         port = f":{p.port}" if p.port else ""
         netloc = host + port
         path = p.path or "/"
@@ -54,7 +56,7 @@ def registered_domain(url_or_host: str) -> str:
     try:
         e = _EXTRACT(s)
         return f"{e.domain}.{e.suffix}".lower() if e.suffix else s.lower()
-    except Exception:                                        # noqa: BLE001
+    except Exception:  # noqa: BLE001
         return s.lower()
 
 

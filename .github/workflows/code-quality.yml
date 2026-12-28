@@ -1,0 +1,35 @@
+name: Code quality and static analysis
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install quality tools
+        run: python -m pip install --upgrade pip && python -m pip install ruff==0.17.8 mypy==2.5.0 bandit==1.9.4
+      - name: Lint (ruff)
+        run: ruff check .
+      - name: Format check (ruff)
+        run: ruff format --check .
+      - name: Type check (mypy)
+        run: mypy
+      - name: Security static analysis (bandit)
+        run: bandit -c pyproject.toml -r app.py main.py config database datasets detection features models scripts threat_intelligence

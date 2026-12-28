@@ -1,11 +1,12 @@
 import json
 import sys
 from pathlib import Path
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from features.domain_features import analyse_brand, fold_homoglyphs, levenshtein
+from datasets.preprocessing import domain_parts, normalize_url, registered_domain
 from detection.domain_detector import DomainDetector
-from datasets.preprocessing import normalize_url, registered_domain, domain_parts
+from features.domain_features import analyse_brand, fold_homoglyphs, levenshtein
 
 KB = Path(__file__).resolve().parents[1] / "knowledge_base/brand_domains.json"
 OFFICIAL = json.loads(KB.read_text(encoding="utf-8"))["records"]
@@ -52,6 +53,7 @@ def test_domain_detector_unknown_domain_is_not_suspicious():
     r = d.analyse("completely-unknown-xyz.example")
     assert not [s for s in r.signals if s.weight > 0]
 
+
 def test_hdfc_brand_plus_lure_domain_is_flagged():
     matches = analyse_brand("https://hdfcbanksecure-login.example/verify", OFFICIAL)
     assert any(m.kind == "brand_plus_keyword" and m.brand == "HDFC Bank" for m in matches)
@@ -65,7 +67,6 @@ def test_legitimate_official_hdfc_subdomain_is_not_typosquat():
     matches = analyse_brand("https://netbanking.hdfcbank.com/login", OFFICIAL)
     assert any(m.kind == "official" for m in matches)
     assert not any(m.kind in ("homoglyph", "typosquat", "deceptive_subdomain") for m in matches)
-
 
 
 def test_cyrillic_homoglyph_brand_is_detected():

@@ -8,8 +8,10 @@ for the evidence trail and citation URLs.
 This registry is metadata only: it never claims that a dataset was downloaded.
 Actual collection results are written by scripts/collect_data.py.
 """
+
 from __future__ import annotations
-from dataclasses import dataclass, field, asdict
+
+from dataclasses import asdict, dataclass
 from typing import Any
 
 
@@ -17,19 +19,21 @@ from typing import Any
 class SourceSpec:
     name: str
     official_url: str
-    category: str                      # training | threat_feed | reputation | government | sms
+    category: str  # training | threat_feed | reputation | government | sms
     purpose: str
     download_url: str
     access_requirement: str
     file_format: str
-    verified_record_count: str          # "not verified" when not confirmed by publisher
+    verified_record_count: str  # "not verified" when not confirmed by publisher
     label_definitions: str
     licence: str
     usage_restrictions: str
     update_frequency: str
     data_quality_limitations: str
     enabled_by_default: bool = True
-    verification_status: str = "verified_metadata"   # verified_metadata | publisher_confirmed | unverified
+    verification_status: str = (
+        "verified_metadata"  # verified_metadata | publisher_confirmed | unverified
+    )
     evidence_urls: tuple[str, ...] = ()
     notes: str = ""
 
@@ -57,9 +61,12 @@ SOURCES: dict[str, SourceSpec] = {
             "CRITICAL LEAKAGE: locally measured URLSimilarityIndex == 100 for 100% of legitimate rows "
             "and IsHTTPS == 1 for 100% of legitimate rows; 425+ repeated URLs; many page/HTML-derived "
             "features are unavailable at inference. Legitimate class is popular homepages. "
-            "No timestamp column -> a time-separated split is not possible on this dataset."),
-        evidence_urls=("https://archive-beta.ics.uci.edu/dataset/967/phiusiil+phishing+url+dataset",
-                       "https://doi.org/10.1016/j.cose.2023.103545"),
+            "No timestamp column -> a time-separated split is not possible on this dataset."
+        ),
+        evidence_urls=(
+            "https://archive-beta.ics.uci.edu/dataset/967/phiusiil+phishing+url+dataset",
+            "https://doi.org/10.1016/j.cose.2023.103545",
+        ),
     ),
     "legitphish": SourceSpec(
         name="LegitPhish",
@@ -77,8 +84,10 @@ SOURCES: dict[str, SourceSpec] = {
         data_quality_limitations="Mostly Latin-script/English URLs; binary labels with no ambiguous class; legitimate URLs drawn from Wikipedia/Stack Overflow-style sources.",
         verification_status="verified_metadata",
         enabled_by_default=False,
-        evidence_urls=("https://pmc.ncbi.nlm.nih.gov/articles/PMC12538017/",
-                       "https://doi.org/10.1016/j.dib.2025.111972"),
+        evidence_urls=(
+            "https://pmc.ncbi.nlm.nih.gov/articles/PMC12538017/",
+            "https://doi.org/10.1016/j.dib.2025.111972",
+        ),
         notes="Metadata verified from the peer-reviewed data article. Bulk download NOT performed.",
     ),
     "sms_spam_collection": SourceSpec(
@@ -111,7 +120,10 @@ SOURCES: dict[str, SourceSpec] = {
         usage_restrictions="Rate limits (HTTP 509 when exceeded); automation restrictions in archived OpenDNS terms; verify current terms before commercial redistribution.",
         update_frequency="Hourly, on the hour (publisher).",
         data_quality_limitations="Only URLs already reported and verified by the community. New phishing pages are absent. 'online' describes the feed snapshot, not a guarantee. No claim that unlisted URLs are safe.",
-        evidence_urls=("https://www.phishtank.com/developer_info.php", "https://phishtank.com/api_info.php"),
+        evidence_urls=(
+            "https://www.phishtank.com/developer_info.php",
+            "https://phishtank.com/api_info.php",
+        ),
     ),
     "urlhaus": SourceSpec(
         name="URLhaus (abuse.ch / Spamhaus)",
@@ -147,8 +159,10 @@ SOURCES: dict[str, SourceSpec] = {
         update_frequency="Every 12 hours for the community feed (publisher's comparison table and GitHub README).",
         data_quality_limitations="Fully automated with no human validation (publisher statement); small feed window; no brand/verification metadata in the free tier.",
         enabled_by_default=False,
-        evidence_urls=("https://openphish.com/phishing_feeds.html",
-                       "https://github.com/openphish/public_feed"),
+        evidence_urls=(
+            "https://openphish.com/phishing_feeds.html",
+            "https://github.com/openphish/public_feed",
+        ),
         notes="Quarantined for Digital Kavach product development, detection and training until written permission covers the exact purpose. A historical research fetch does not grant future rights. Disabled by default.",
     ),
     "tranco": SourceSpec(
@@ -183,9 +197,11 @@ SOURCES: dict[str, SourceSpec] = {
         data_quality_limitations="Narrative advisories, not structured records. Cannot be converted automatically into thousands of keyword rules.",
         enabled_by_default=False,
         verification_status="unverified",
-        evidence_urls=("https://cybercrime.gov.in/Webform/Advisory.aspx",
-                       "https://cybercrime.gov.in/Webform/daily-digest.aspx",
-                       "https://cybercrime.gov.in/pdf/Advisories/ADVISORYTAU-ADV-003DigitalArrest06.03.2025.pdf"),
+        evidence_urls=(
+            "https://cybercrime.gov.in/Webform/Advisory.aspx",
+            "https://cybercrime.gov.in/Webform/daily-digest.aspx",
+            "https://cybercrime.gov.in/pdf/Advisories/ADVISORYTAU-ADV-003DigitalArrest06.03.2025.pdf",
+        ),
         notes="Verified example: I4C advisory dated 6 March 2025 describes a four-stage digital-arrest pattern (impersonation, intimidation, digital confinement, monetary extortion).",
     ),
     "cert_in": SourceSpec(

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Restore a verified SQLite backup atomically into a destination database."""
+
 from __future__ import annotations
 
 import argparse
@@ -38,7 +39,9 @@ def restore_database(backup: Path, destination: Path) -> dict[str, object]:
         temporary.unlink()
     try:
         # SQLite backup API gives a consistent copy even if the source is in WAL mode.
-        with closing(sqlite3.connect(f"file:{backup.resolve().as_posix()}?mode=ro", uri=True)) as src:
+        with closing(
+            sqlite3.connect(f"file:{backup.resolve().as_posix()}?mode=ro", uri=True)
+        ) as src:
             with closing(sqlite3.connect(temporary)) as dst:
                 src.backup(dst)
                 dst.commit()

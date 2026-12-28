@@ -1,5 +1,7 @@
 """Central configuration. All values come from the environment; no secrets in code."""
+
 from __future__ import annotations
+
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -30,7 +32,11 @@ load_env()
 
 @dataclass(frozen=True)
 class Settings:
-    db_path: Path = field(default_factory=lambda: Path(os.environ.get("DK_DB_PATH", "data/processed/digital_kavach.db")))
+    db_path: Path = field(
+        default_factory=lambda: Path(
+            os.environ.get("DK_DB_PATH", "data/processed/digital_kavach.db")
+        )
+    )
     http_timeout: int = int(os.environ.get("DK_HTTP_TIMEOUT", "30"))
     http_retries: int = int(os.environ.get("DK_HTTP_RETRIES", "2"))
     max_download_mb: int = int(os.environ.get("DK_MAX_DOWNLOAD_MB", "200"))
@@ -47,6 +53,13 @@ class Settings:
 
 
 SETTINGS = Settings()
-for _d in (DATA / "raw", DATA / "processed", DATA / "external", DATA / "synthetic",
-           DATA_REPORTS, MODELS, REPORTS):
+for _d in (
+    DATA / "raw",
+    DATA / "processed",
+    DATA / "external",
+    DATA / "synthetic",
+    DATA_REPORTS,
+    MODELS,
+    REPORTS,
+):
     _d.mkdir(parents=True, exist_ok=True)
