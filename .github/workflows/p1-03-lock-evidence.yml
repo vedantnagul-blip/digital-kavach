@@ -1,5 +1,9 @@
 name: P1.03 dependency lock evidence
 
+concurrency:
+  group: p1-03-lock-evidence-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: ["phase1/03-lock-evidence-2026-12-28"]
@@ -70,8 +74,6 @@ jobs:
             --output-file reports/phase1/runtime-dependency-licenses.json
           pip-licenses --python .p103-dev-venv/bin/python --format=json --with-urls \
             --output-file reports/phase1/development-dependency-licenses.json
-          cp reports/phase1/requirements.lock reports/phase1/
-          cp reports/phase1/requirements-dev.lock reports/phase1/
           cp reports-tooling-versions.txt reports/phase1/
       - name: Audit locked runtime and development dependency closure
         shell: bash
