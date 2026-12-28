@@ -44,7 +44,7 @@ Unknown or malformed inputs must not be interpreted as proof of safety. A low ri
 py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
-pip install -r requirements.txt
+python -m pip install --require-hashes --index-url https://pypi.org/simple -r requirements.lock
 Copy-Item .env.example .env
 python main.py status
 ```
