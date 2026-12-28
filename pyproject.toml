@@ -3,7 +3,7 @@ name = "digital-kavach"
 version = "0.1.0"
 description = "Offline-first scam and phishing detection system"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.11.5"
 
 [tool.ruff]
 target-version = "py311"
