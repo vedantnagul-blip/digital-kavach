@@ -125,3 +125,44 @@ Phase 2 remains NOT ACCEPTED and Phase 3 training remains unauthorized. No train
 ## 9. Final disposition
 
 P1.02 has established the tested Python/OS matrix, aligned the README support statement with that evidence, and routed dependency locking to P1.03. It is not marked ACCEPTED because owner-local Windows evidence and PR-head CI/review are still outstanding. Preserve this status until those requirements are satisfied; do not infer acceptance from green hosted CI.
+
+
+## 10. Owner Windows and post-merge regression evidence addendum — 2026-12-28
+
+This addendum preserves the original audit findings and records subsequent evidence without rewriting the historical audit baseline.
+
+### Owner-controlled Windows baseline
+
+The owner ran `scripts/phase1_windows_baseline.ps1 -RunTests` in the clean Windows checkout. The generated local report was retained on the owner's machine; its raw contents are not committed because it contains machine-specific paths/identity details.
+
+- Windows build reported by the script: `Microsoft Windows NT 10.0.26300.0`.
+- Python 3.12.10; pip 26.3.1; pytest 9.2.0.
+- `python main.py --help`: exit 0.
+- `python -m pip check`: exit 0; no broken requirements.
+- Full test suite at baseline: **405 passed, 10 skipped**.
+- No datasets downloaded and no models trained.
+- Baseline report SHA-256: `B87C30AD0410B00765A7C658AD83D95947067881135D06B9FA3AC4AF7B89170A`.
+
+The owner also ran a message scan. It completed using rules/evidence only; specialist model outputs were unavailable in the clean clone. This is not model-runtime validation and the resulting SAFE verdict must not be interpreted as proof that the message is safe.
+
+### Fresh SQLite status regression and remediation
+
+The first owner `python main.py status` on a clean database failed with `sqlite3.OperationalError: no such table: datasets`. Manual invocation of the existing `Repository().init()` created the expected 12 tables and allowed status to complete.
+
+PR #44 added schema initialization to `cmd_status` and a subprocess regression test using a fresh temporary database through `DK_DB_PATH`. PR #44 was merged at `b28b105bff68fd689062fd0c637cf43bcb7e5e75`.
+
+PR-head checks for `d772e2b3c57ae978913df36bb3a4b36e840fa269`:
+- Python tests run 52316594151 — SUCCESS.
+- Python tests run 52316594110 — SUCCESS.
+- Phase 1 static dependency audit run 52316594053 — SUCCESS.
+- Phase 2 controlled UCI evidence run 52316594089 — SUCCESS (not Phase 2 acceptance).
+
+Merge-commit checks:
+- Python tests run 52316961351 — SUCCESS.
+- Python tests run 52316961329 — SUCCESS.
+- Source ZIP build run 52316961394 — SUCCESS.
+- Phase 2 controlled UCI evidence run 52316961338 — SUCCESS (not Phase 2 acceptance).
+
+### Updated disposition
+
+The owner-local Windows baseline and PR #44 CI evidence are now collected. The fresh-database status defect is fixed in main. However, PR #44 has no independent review submission in its discussion timeline. Therefore **P1.02 remains IN_PROGRESS / NOT ACCEPTED** until the required independent review is recorded and the owner confirms the merged fresh-database regression on the local checkout (the automated regression test passed in PR CI). Dependency locking and inventory remain P1.03 scope; P1.03 must not start before P1.02 acceptance.
