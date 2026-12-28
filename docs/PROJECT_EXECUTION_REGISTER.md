@@ -12,7 +12,7 @@ This register tracks the 100 exact sub-phases in the supplied prompt pack. Exist
 
 | Phase | Scope | Current status |
 |---|---|---|
-| 1 | Engineering foundation | IN_PROGRESS — P1.03 dependency inventory and supply-chain baseline; P1.02 acceptance documentation pending merge |
+| 1 | Engineering foundation | IN_PROGRESS — P1.02 final acceptance documentation pending merge; P1.03 remains NOT_STARTED |
 | 2 | Dataset governance and technical validation | BLOCKED — Phase 1 acceptance prerequisite; five external gates pending |
 | 3 | Machine-learning foundation | BLOCKED — Phase 2 technical and governance acceptance required; no training authorized |
 | 4 | Advanced fraud intelligence | BLOCKED — prior phase acceptance required |
