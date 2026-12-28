@@ -81,7 +81,7 @@ A local browser-based scanner is available without replacing the Python detectio
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
+python -m pip install --require-hashes --index-url https://pypi.org/simple -r requirements.lock
 streamlit run app.py
 ```
 
@@ -98,7 +98,7 @@ The audit baseline is `main` commit `e208071bdea3fdccc126dbd025a5c61b8f1d3115` (
 Install development/test dependencies before running the test suite:
 
 ```powershell
-python -m pip install -r requirements-dev.txt
+python -m pip install --require-hashes --index-url https://pypi.org/simple -r requirements-dev.lock
 python -m pytest -q tests
 python scripts/audit_datasets.py
 ```
