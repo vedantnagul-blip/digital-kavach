@@ -7,6 +7,8 @@ concurrency:
 on:
   push:
     branches: ["phase1/03-lock-evidence-2026-12-28"]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
