@@ -60,11 +60,11 @@ jobs:
           .p103-dev-venv/bin/python -m pytest -q tests
       - name: Generate CycloneDX SBOM from runtime lock environment
         run: |
-          cyclonedx-py environment --python .p103-runtime-venv/bin/python \
+          cyclonedx-py environment .p103-runtime-venv/bin/python \
             --output-format JSON --output-file reports/phase1/dependency-sbom.cdx.json
       - name: Generate runtime and development license/source inventories
         run: |
-          pip-licenses --python .p103-runtime-venv/bin/python --format=json --with-urls \
+          pip-licenses --python .p103-runtime-venv/bin/python --format=json --with-urls --with-license-file --with-notice-file --no-license-path \
             --output-file reports/phase1/runtime-dependency-licenses.json
           pip-licenses --python .p103-dev-venv/bin/python --format=json --with-urls \
             --output-file reports/phase1/development-dependency-licenses.json
