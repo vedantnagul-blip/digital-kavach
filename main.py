@@ -52,6 +52,10 @@ def cmd_status(args: argparse.Namespace) -> int:
     from database.repository import Repository, ThreatIndex
     from models.prediction import available_models, load_model, load_metadata
     from config.settings import MODELS
+
+    # A fresh checkout may contain an empty SQLite file but no schema. Make
+    # status self-initializing and safe to run before any collection/update.
+    Repository().init()
     idx = ThreatIndex.load()
     model_names = ("url_model", "message_model", "brand_model", "category_model")
     runtime_models = {}
