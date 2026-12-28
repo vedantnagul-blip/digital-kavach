@@ -15,8 +15,8 @@ The repository baseline is the Python project. The inventory is based on tracked
 
 | Item | Observed state on baseline main | Assessment |
 |---|---|---|
-| `requirements.txt` | Present; 16 direct requirements using lower bounds/ranges | Not a reproducible resolution |
-| `requirements-dev.txt` | Absent | Test tooling is mixed into runtime requirements |
+| `requirements.txt` | Present; 10 direct runtime requirements using lower bounds/ranges | Not a reproducible resolution |
+| `requirements-dev.txt` | Present; includes runtime requirements and pytest | Development/test input separated from runtime |
 | `pyproject.toml` / `setup.cfg` / `setup.py` | Absent | No standard project build/dependency metadata |
 | `Pipfile` / `Pipfile.lock` | Absent | Not used |
 | `poetry.lock` | Absent | Not used |
@@ -31,7 +31,7 @@ The only tracked Python dependency declaration found at the baseline is `require
 
 ## 3. Declared direct dependencies
 
-The following 16 distributions are declared in `requirements.txt`:
+The following 10 runtime distributions are declared in `requirements.txt`; `pytest` is declared separately in `requirements-dev.txt`:
 
 | Distribution | Declared constraint | Initial role / review note |
 |---|---|---|
@@ -41,18 +41,12 @@ The following 16 distributions are declared in `requirements.txt`:
 | requests | `>=2.31` | HTTP client for explicitly invoked collection/update operations |
 | beautifulsoup4 | `>=4.12` | HTML parsing in collection/intelligence code; confirm runtime scope |
 | tldextract | `>=5.1` | Domain parsing |
-| dnspython | `>=2.4` | No direct static import root found in the existing graph; manual review required |
-| python-whois | `>=0.8` | No direct static import root found in the existing graph; manual review required |
 | joblib | `>=1.3` | Model artifact serialization/loading |
-| pydantic | `>=2.0` | No direct static import root found in the existing graph; manual review required |
 | SQLAlchemy | `>=2.0` | Database ORM/runtime |
 | matplotlib | `>=3.7` | Reporting/visualization |
-| seaborn | `>=0.12` | No direct static import root found in the existing graph; manual review required |
-| pytest | `>=7.4` | Test-only candidate; currently mixed into runtime requirements |
-| imbalanced-learn | `>=0.11` | No direct static import root found in the existing graph; manual review required |
 | streamlit | `>=1.35,<2.0` | Local UI; pulls a substantial transitive dependency tree |
 
-The static graph review dated 2026-12-26 recorded 13 external import roots and flagged `dnspython`, `python-whois`, `pydantic`, `seaborn`, and `imbalanced-learn` as declared-but-not-statically-observed. This is a manual-review queue, not proof of unused dependencies. Optional imports, command-specific paths, transitive imports and dynamic loading must be inspected before removing or moving any package.
+The P1.03 static AST import graph reviewed all tracked Python files on the audited branch: 14 external import roots, zero parse errors, and three dynamic-import sites. The dynamic sites are the import-smoke list and re imports in the Phase 2 governance script; none targets the five candidate distributions. No tracked Python module imports dns (dnspython), whois (python-whois), pydantic, seaborn, or imblearn (imbalanced-learn). These five direct requirements were therefore removed from the runtime declaration. This is a source-backed direct-import review, not proof that a dependency is never used by an external operator or plugin. Any future optional integration must declare its dependency in a separately reviewed optional extra.
 
 Import aliases must be mapped to distribution names: `bs4` → `beautifulsoup4`; `sklearn` → `scikit-learn`; `sqlalchemy` → `SQLAlchemy`.
 
@@ -94,15 +88,15 @@ The policy script currently treats the exception as expired only when `today > e
 |---|---|---|---|---|---|
 | DEP-001 | No committed fully resolved lockfile or package hashes | High | P1.03 dependency owner | Deterministic lock generated from declared input; hashes; clean install verification on supported Python/OS matrix | Before P1.03 acceptance |
 | DEP-002 | Transitive dependency versions and closure are not pinned | High | P1.03 dependency owner | Lockfile and CycloneDX SBOM tied to same resolution | Before P1.03 acceptance |
-| DEP-003 | No complete distribution license inventory | High | P1.03 dependency owner + legal reviewer | License report for direct/transitive packages, source URLs and review disposition for restrictive/unknown licenses | Before P1.03 acceptance |
-| DEP-004 | Effective package index/source is not declared | Medium | Build/release owner | Documented approved index policy and CI enforcement; no credentials in repository | Before P1.03 acceptance |
-| DEP-005 | Five requirements lack direct static import evidence | Medium | Component owners | Manual source/runtime/optional-path review; remove only with passing regression evidence | Before any removal |
-| DEP-006 | Test dependency pytest is mixed into runtime requirements | Medium | Python maintainer | Separate runtime and development/test input files without breaking documented install workflow | Before lock finalization |
+| DEP-003 | License metadata completeness and legal obligation review | High | P1.03 dependency owner + legal reviewer | Locked runtime/dev license inventories generated with source URLs and license texts; pydeck 0.9.4 reports Apache License 2.0 and LICENSE.txt. setuptools 79.0.1 is a venv bootstrap package outside the lock with UNKNOWN metadata. Owner/legal review of obligations remains required before release. | Inventory complete; legal disposition pending |
+| DEP-004 | Effective package index/source was environment-dependent | Medium | Build/release owner | Lock-generation command records https://pypi.org/simple in the pip-compile header; every clean lock install passes the same explicit --index-url; no extra index, VCS or direct URL requirements are present | Closed for current locks |
+| DEP-005 | Five direct requirements had no tracked-source imports | Medium | Python maintainer | Closed for current tracked code by AST review of 126 modules and absence from both final lockfiles; re-add only with a feature owner and tests | Closed |
+| DEP-006 | Test dependency pytest was mixed into runtime requirements | Medium | Python maintainer | pytest moved to requirements-dev.txt and requirements-dev.lock; README and Python test workflows use development lock | Closed for current CI workflows |
 | DEP-007 | Pillow CVE temporary exception | High | Security owner | Fresh advisory check and resolved-version evidence; upgrade to fixed version if available or retain exact, reviewed, expiring exception | Existing expiry 2027-01-09 |
 | DEP-008 | Existing pip-audit checks requirements but do not establish a committed, pinned environment | High | CI owner | Audit the locked resolution and preserve raw output + SBOM | Before P1.03 acceptance |
-| DEP-009 | Exception expiry boundary may be ambiguous | Medium | Security owner | Define UTC expiry semantics and add boundary tests | Before next exception review |
+| DEP-009 | Exception expiry boundary may be ambiguous | Medium | Security owner | UTC expiry date is inclusive through that calendar day; regression tests merged in PR #53 | Closed by PR #53; re-test on final branch |
 
-No package is removed or upgraded solely on the basis of a missing static import. No vulnerability finding is suppressed by this inventory.
+The five packages above were removed from the direct runtime requirements only after the full tracked-source AST graph showed no import roots or matching dynamic import sites. pytest was moved to requirements-dev.txt; CI test installation is updated to use the development input. No vulnerability finding is suppressed by this inventory.
 
 ## 7. Planned implementation and verification
 
@@ -119,13 +113,43 @@ Remaining P1.03 work:
 9. Add regression tests for dependency-policy behavior, including stale/expired exceptions and audit execution failures.
 10. Re-run tests, import smoke, lock reproducibility, SBOM/license and vulnerability checks on the final PR commit.
 
+
+
+## 7A. P1.03 source-level dependency triage — 2026-12-28
+
+The CI static import graph artifact `phase1-static-import-graph` (run 52331389825) contains dependency_graph.json and import_graph.json. The AST pass covered 126 tracked Python modules, reported 14 external import roots, zero parse errors, and three dynamic-import sites. None of the dynamic sites references the five candidate dependencies above.
+
+The following direct requirements were removed from the runtime declaration after this source-level review: dnspython, python-whois, pydantic, seaborn, and imbalanced-learn. Their absence from the tracked import graph does not prove they are not useful to an untracked local plugin; they must be added back only with a concrete importing feature and tests. pytest was moved to requirements-dev.txt and the test CI install step now uses that file. Runtime installation remains `pip install -r requirements.txt`.
+
+The lock generation job is being updated to produce separate runtime and development hash locks, install both with `--require-hashes`, run the test suite from the development lock, and inventory the runtime environment. The generated artifacts are not yet accepted as committed lock evidence until CI succeeds and the lock files are checked into the repository.
+
+
+
+## 7B. Baseline SBOM and license metadata findings — 2026-12-28
+
+The existing CI supply-chain run (run 52331389710) generated a CycloneDX SBOM containing 97 components for an installed environment with 63 distributions. The baseline SBOM included license metadata for 96 components; pydeck 0.9.4 had no license declaration in the SBOM metadata. All 97 components had at least one external reference. This is an unresolved metadata/review item, not proof that pydeck is unlicensed. The transitive license/source inventory must be re-generated from the final hash-locked runtime environment and pydeck's authoritative upstream licence evidence must be checked before the license gate is closed.
+
+The same run's raw pip-audit report identified one finding only: Pillow 13.0.0, CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9, with no fix version listed in that report. The exact-version exception policy accepted it as temporary risk acceptance; CI explicitly did not report a clean vulnerability result. The raw report and SBOM artifact are retained in GitHub Actions artifact 18064962353 (90-day retention).
+
+
+
+## 7C. Hash-locked supply-chain evidence — 2026-12-28
+
+The dedicated P1.03 CI workflow completed successfully (run 52333768685). It generated and committed requirements.lock (51 resolved runtime distributions) and requirements-dev.lock (55 resolved development distributions). Every pinned requirement block contains SHA-256 hashes. Runtime and development locks installed in separate clean Python 3.11 virtual environments with --require-hashes; both passed pip check, and the complete tests suite passed from the development lock. Runtime lock regeneration produced byte-identical output during the CI reproducibility check.
+
+The CycloneDX SBOM was generated from the clean runtime environment with license-text gathering and reproducible output. pip-licenses generated runtime and development inventories including URLs, license metadata and bundled license texts. The runtime inventory contains 52 environment records and development 56; the extra setuptools 79.0.1 record is present because venv bootstraps it and it is not a member of either project lock. All inventory records include a URL and license text. The project dependency pydeck 0.9.4 reports Apache License 2.0 and ships LICENSE.txt.
+
+The locked pip-audit report covers 54 resolved dependencies and contains one finding: Pillow 13.0.0, CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9, with no fix version listed. The audit exit code is 1; the policy accepted only the already documented exact-version Pillow exception, expiring 2027-01-09. This is a recorded temporary risk acceptance, not a clean audit. Tooling versions used in the evidence run are recorded in reports-tooling-versions.txt (pip-tools 7.7.0, pip-audit 2.10.1, cyclonedx-bom 9.0.2, pip-licenses 6.0.2).
+
+The locks are generated with Python 3.11 and have passed a clean Ubuntu/Python 3.11 installation and test run. The repository CI workflows have now been changed to install from the committed hash locks on the supported Python/OS matrix; those cross-platform lock-install checks must pass before P1.03 can be accepted.
+
 ## 8. Current disposition
 
 **Initial repository inventory: COMPLETE.**  
-**Dependency usage review: PARTIAL.**  
-**Resolved lockfile and hashes: NOT COMPLETE.**  
-**Full transitive license/source inventory: NOT COMPLETE.**  
-**Fresh locked-environment vulnerability report: NOT COMPLETE.**  
+**Dependency usage review: source-level direct dependency triage COMPLETE; optional/plugin reachability remains limited by repository evidence.**  
+**Resolved lockfile and hashes: COMPLETE for the Python 3.11 baseline.** Committed runtime and development locks contain 51 and 55 pinned distributions respectively; every requirement block has SHA-256 hashes. CI generated the locks twice for the runtime input, installed both locks with --require-hashes, ran pip check, and ran the complete test suite successfully on Ubuntu/Python 3.11. Cross-platform matrix validation is still pending.  
+**Full transitive license/source inventory: GENERATED.** The locked runtime inventory contains 52 environment entries and the development inventory 56; each entry includes a project URL and license text. The additional entry beyond each lock is setuptools 79.0.1, bootstrapped into the virtual environment and not present in either project lock. Its license metadata is UNKNOWN and remains a toolchain metadata note, not an application dependency. Pydeck 0.9.4 is reported as Apache License 2.0 with a bundled LICENSE.txt.  
+**Fresh locked-environment vulnerability report: COMPLETE.** pip-audit against the hash-locked development closure reported one finding only: Pillow 13.0.0, CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9, with no fix version listed. The exact-version, expiring exception policy accepted this as a temporary risk acceptance; the audit exit code remained 1. This is not a zero-vulnerability result.  
 **P1.03 acceptance: NOT ACCEPTED.**
 
 P1.03 must remain IN_PROGRESS until all acceptance criteria have reproducible evidence. The existing Pillow exception remains visible and must not be described as remediation.
