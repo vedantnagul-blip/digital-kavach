@@ -85,7 +85,7 @@ jobs:
           mkdir -p reports/phase1
           python scripts/phase1_runtime_import_smoke.py | tee reports/phase1/runtime_import_smoke.json
       - name: Install audit tools
-        run: python -m pip install pip-audit cyclonedx-bom
+        run: python -m pip install pip-audit==2.10.1 cyclonedx-bom==9.0.2
       - name: Generate CycloneDX dependency SBOM
         run: cyclonedx-py environment --output-format JSON --output-file reports/phase1/dependency-sbom.cdx.json
       - name: Audit declared dependencies for known vulnerabilities
