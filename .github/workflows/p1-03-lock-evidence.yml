@@ -21,6 +21,9 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
       - name: Set up Python 3.11 lock resolver
         uses: actions/setup-python@v5
         with:
@@ -83,7 +86,9 @@ jobs:
             --exceptions config/security/pip_audit_exceptions.json \
             --audit-exit-code "$audit_status"
       - name: Commit generated lockfiles to the dedicated P1.03 branch
-        if: github.event_name == 'push' && github.ref == 'refs/heads/phase1/03-lock-evidence-2026-12-28'
+        if: (github.event_name == 'push' && github.ref == 'refs/heads/phase1/03-lock-evidence-2026-12-28') || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+        env:
+          TARGET_BRANCH: ${{ github.event.pull_request.head.ref || github.ref_name }}
         run: |
           cp reports/phase1/requirements.lock requirements.lock
           cp reports/phase1/requirements-dev.lock requirements-dev.lock
@@ -92,7 +97,7 @@ jobs:
           git add requirements.lock requirements-dev.lock
           if ! git diff --cached --quiet; then
             git commit -m "chore(deps): add hash-pinned P1.03 lockfiles"
-            git push origin "HEAD:$GITHUB_REF_NAME"
+            git push origin "HEAD:$TARGET_BRANCH"
           fi
       - name: Preserve complete raw evidence
         if: always()
