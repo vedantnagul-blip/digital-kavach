@@ -88,10 +88,10 @@ The policy script currently treats the exception as expired only when `today > e
 |---|---|---|---|---|---|
 | DEP-001 | No committed fully resolved lockfile or package hashes | High | P1.03 dependency owner | Deterministic lock generated from declared input; hashes; clean install verification on supported Python/OS matrix | Before P1.03 acceptance |
 | DEP-002 | Transitive dependency versions and closure are not pinned | High | P1.03 dependency owner | Lockfile and CycloneDX SBOM tied to same resolution | Before P1.03 acceptance |
-| DEP-003 | No complete distribution license inventory; baseline SBOM lacked a license declaration for pydeck 0.9.4 | High | P1.03 dependency owner + legal reviewer | Final locked runtime license report with URLs and license/NOTICE texts; authoritative pydeck licence verification; documented legal disposition for unknown/restrictive terms | Before P1.03 acceptance |
-| DEP-004 | Effective package index/source was environment-dependent | Medium | Build/release owner | CI now resolves and installs explicitly from https://pypi.org/simple; generated lock must retain the index declaration and be checked into source control | Lock PR completion |
-| DEP-005 | Five direct requirements had no tracked-source imports | Medium | Python maintainer | Closed for current tracked code by AST review of 126 modules and removal from runtime requirements; re-add only with a feature owner and tests | Reassess when optional integration is added |
-| DEP-006 | Test dependency pytest was mixed into runtime requirements | Medium | Python maintainer | Moved to requirements-dev.txt; README and CI install updated; final development lock and test run still pending | Before P1.03 acceptance |
+| DEP-003 | License metadata completeness and legal obligation review | High | P1.03 dependency owner + legal reviewer | Locked runtime/dev license inventories generated with source URLs and license texts; pydeck 0.9.4 reports Apache License 2.0 and LICENSE.txt. setuptools 79.0.1 is a venv bootstrap package outside the lock with UNKNOWN metadata. Owner/legal review of obligations remains required before release. | Inventory complete; legal disposition pending |
+| DEP-004 | Effective package index/source was environment-dependent | Medium | Build/release owner | Lock-generation command records https://pypi.org/simple in the pip-compile header; every clean lock install passes the same explicit --index-url; no extra index, VCS or direct URL requirements are present | Closed for current locks |
+| DEP-005 | Five direct requirements had no tracked-source imports | Medium | Python maintainer | Closed for current tracked code by AST review of 126 modules and absence from both final lockfiles; re-add only with a feature owner and tests | Closed |
+| DEP-006 | Test dependency pytest was mixed into runtime requirements | Medium | Python maintainer | pytest moved to requirements-dev.txt and requirements-dev.lock; README and Python test workflows use development lock | Closed for current CI workflows |
 | DEP-007 | Pillow CVE temporary exception | High | Security owner | Fresh advisory check and resolved-version evidence; upgrade to fixed version if available or retain exact, reviewed, expiring exception | Existing expiry 2027-01-09 |
 | DEP-008 | Existing pip-audit checks requirements but do not establish a committed, pinned environment | High | CI owner | Audit the locked resolution and preserve raw output + SBOM | Before P1.03 acceptance |
 | DEP-009 | Exception expiry boundary may be ambiguous | Medium | Security owner | UTC expiry date is inclusive through that calendar day; regression tests merged in PR #53 | Closed by PR #53; re-test on final branch |
@@ -131,13 +131,25 @@ The existing CI supply-chain run (run 52331389710) generated a CycloneDX SBOM co
 
 The same run's raw pip-audit report identified one finding only: Pillow 13.0.0, CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9, with no fix version listed in that report. The exact-version exception policy accepted it as temporary risk acceptance; CI explicitly did not report a clean vulnerability result. The raw report and SBOM artifact are retained in GitHub Actions artifact 18064962353 (90-day retention).
 
+
+
+## 7C. Hash-locked supply-chain evidence — 2026-12-28
+
+The dedicated P1.03 CI workflow completed successfully (run 52333768685). It generated and committed requirements.lock (51 resolved runtime distributions) and requirements-dev.lock (55 resolved development distributions). Every pinned requirement block contains SHA-256 hashes. Runtime and development locks installed in separate clean Python 3.11 virtual environments with --require-hashes; both passed pip check, and the complete tests suite passed from the development lock. Runtime lock regeneration produced byte-identical output during the CI reproducibility check.
+
+The CycloneDX SBOM was generated from the clean runtime environment with license-text gathering and reproducible output. pip-licenses generated runtime and development inventories including URLs, license metadata and bundled license texts. The runtime inventory contains 52 environment records and development 56; the extra setuptools 79.0.1 record is present because venv bootstraps it and it is not a member of either project lock. All inventory records include a URL and license text. The project dependency pydeck 0.9.4 reports Apache License 2.0 and ships LICENSE.txt.
+
+The locked pip-audit report covers 54 resolved dependencies and contains one finding: Pillow 13.0.0, CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9, with no fix version listed. The audit exit code is 1; the policy accepted only the already documented exact-version Pillow exception, expiring 2027-01-09. This is a recorded temporary risk acceptance, not a clean audit. Tooling versions used in the evidence run are recorded in reports-tooling-versions.txt (pip-tools 7.7.0, pip-audit 2.10.1, cyclonedx-bom 9.0.2, pip-licenses 6.0.2).
+
+The locks are generated with Python 3.11 and have passed a clean Ubuntu/Python 3.11 installation and test run. The repository CI workflows have now been changed to install from the committed hash locks on the supported Python/OS matrix; those cross-platform lock-install checks must pass before P1.03 can be accepted.
+
 ## 8. Current disposition
 
 **Initial repository inventory: COMPLETE.**  
 **Dependency usage review: source-level direct dependency triage COMPLETE; optional/plugin reachability remains limited by repository evidence.**  
-**Resolved lockfile and hashes: GENERATION IN PROGRESS; clean hash-enforced installation and committed lock remain pending.**  
-**Full transitive license/source inventory: CI generation pending; no license approval is claimed.**  
-**Fresh locked-environment vulnerability report: CI generation pending; baseline unlocked audit still reports the acknowledged Pillow exception.**  
+**Resolved lockfile and hashes: COMPLETE for the Python 3.11 baseline.** Committed runtime and development locks contain 51 and 55 pinned distributions respectively; every requirement block has SHA-256 hashes. CI generated the locks twice for the runtime input, installed both locks with --require-hashes, ran pip check, and ran the complete test suite successfully on Ubuntu/Python 3.11. Cross-platform matrix validation is still pending.  
+**Full transitive license/source inventory: GENERATED.** The locked runtime inventory contains 52 environment entries and the development inventory 56; each entry includes a project URL and license text. The additional entry beyond each lock is setuptools 79.0.1, bootstrapped into the virtual environment and not present in either project lock. Its license metadata is UNKNOWN and remains a toolchain metadata note, not an application dependency. Pydeck 0.9.4 is reported as Apache License 2.0 with a bundled LICENSE.txt.  
+**Fresh locked-environment vulnerability report: COMPLETE.** pip-audit against the hash-locked development closure reported one finding only: Pillow 13.0.0, CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9, with no fix version listed. The exact-version, expiring exception policy accepted this as a temporary risk acceptance; the audit exit code remained 1. This is not a zero-vulnerability result.  
 **P1.03 acceptance: NOT ACCEPTED.**
 
 P1.03 must remain IN_PROGRESS until all acceptance criteria have reproducible evidence. The existing Pillow exception remains visible and must not be described as remediation.
