@@ -9,9 +9,9 @@
       "exact_affected_versions": ["13.0.0"],
       "fix_versions_must_be_empty": true,
       "fix_versions": [],
-      "reviewed_on": "2026-12-26",
+      "reviewed_on": "2026-12-28",
       "expires_on": "2027-01-09",
-      "rationale": "The reviewed application does not import or invoke PIL.ImageMath and does not accept image/TIFF uploads. The advisory's crash requires an application to run ImageMath integer division or modulo on attacker-controlled mode-I pixels with a -1 operand. Pillow 13.0.0 is installed transitively by the retained Streamlit UI dependency. The upstream GitHub-reviewed advisory lists no patched PyPI release as of 2026-12-26. This is a narrowly scoped temporary risk acceptance, not a claim that Pillow is patched or that the dependency is vulnerability-free. Remove this exception immediately when a fixed stable release is available; otherwise it expires after 14 days and CI fails closed.",
+      "rationale": "The reviewed application does not import or invoke PIL.ImageMath and does not accept image/TIFF uploads. The advisory's crash requires an application to run ImageMath integer division or modulo on attacker-controlled mode-I pixels with a -1 operand. Pillow 13.0.0 is installed transitively by the retained Streamlit UI dependency. The GitHub-reviewed advisory was rechecked on 2026-12-28 and lists affected versions <=13.0.0 and no patched versions. This is a narrowly scoped temporary risk acceptance, not a claim that Pillow is patched or that the dependency is vulnerability-free. Remove this exception immediately when a fixed stable release is available; otherwise it expires after 14 days and CI fails closed.",
       "review_requirement": "Re-check the upstream advisory and installed dependency before renewal. Do not renew without fresh evidence and an explicit security review."
     }
   ]

@@ -3,7 +3,7 @@
 **Execution branch:** `phase1/03-dependency-supply-chain-2026-12-28`  
 **Baseline:** `main` after P1.02 PR #49 merge (`e2adc0f2ca9c4d18aa2624f01d6e2108ae483941`)  
 **Audit date:** 2026-12-28  
-**Status:** IN PROGRESS — initial repository inventory completed; reproducible lock, full transitive/license evidence and fresh vulnerability report remain open.
+**Status:** FINAL ACCEPTANCE REVIEW — implementation and post-merge CI evidence complete; temporary Pillow risk remains explicitly accepted through 2027-01-09; independent approval of this acceptance PR is required before marking ACCEPTED.
 
 ## 1. Scope and safety
 
@@ -73,14 +73,14 @@ The tracked exception register `config/security/pip_audit_exceptions.json` conta
 - Distribution: `pillow`
 - Advisory: `CVE-2026-137940` / `GHSA-rr9w-vmjp-9cg9`
 - Exact affected version: `13.0.0`
-- Recorded review date: `2026-12-26`
+- Recorded review date: `2026-12-28`
 - Expiry: `2027-01-09`
 - Recorded reason: transitive dependency of Streamlit; application path described as not invoking the affected ImageMath behavior.
 - Policy: exception is exact-version and time-limited; the raw pip-audit report remains preserved; a reported fix version makes the exception stale.
 
-This is an acknowledged vulnerability and temporary risk acceptance, **not** a clean vulnerability result. P1.03 must verify the currently resolved Pillow version and current upstream advisory/fix availability using fresh audit evidence. Do not extend or silently delete the exception to make CI green.
+This is an acknowledged vulnerability and temporary risk acceptance, **not** a clean vulnerability result. The final locked runtime resolution remains `pillow==13.0.0` (SHA-256 hashes are recorded in `requirements.lock`). A fresh review of the GitHub-reviewed upstream advisory on 2026-12-28 confirms affected versions `<=13.0.0` and **Patched versions: None**. The advisory describes a local availability crash requiring ImageMath integer division/modulo on crafted mode-I image data; the repository's reviewed application path does not import/invoke `PIL.ImageMath` and does not accept image/TIFF uploads. This reduces the reachable attack surface but does not remove the vulnerable code from the installed package. The exact-version exception is therefore retained as a time-limited, explicitly disclosed risk acceptance through 2027-01-09. Risk owner: repository owner/maintainer (`vedantnagul-blip`). Recheck the upstream advisory and installed lock at least before expiry and immediately when a fixed release is announced. Upgrade and regenerate both locks as soon as a fixed stable release is available. Do not extend or silently delete the exception to make CI green. Source: GitHub-reviewed GHSA-rr9w-vmjp-9cg9 / CVE-2026-137940 (published 2026-12-21, reviewed 2026-12-22; no patched version listed at review time).
 
-The policy script currently treats the exception as expired only when `today > expires_on`; the intended interpretation of the expiry date (valid through end-of-day UTC or expired at start of date) requires explicit policy clarification and a regression test before relying on the boundary.
+The expiry boundary semantics are covered by regression tests merged in PR #53: the exception remains valid through the stated expiry calendar date and fails closed after that date. This does not authorize renewal.
 
 ## 6. Initial risk register
 
@@ -141,15 +141,48 @@ The CycloneDX SBOM was generated from the clean runtime environment with license
 
 The locked pip-audit report covers 54 resolved dependencies and contains one finding: Pillow 13.0.0, CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9, with no fix version listed. The audit exit code is 1; the policy accepted only the already documented exact-version Pillow exception, expiring 2027-01-09. This is a recorded temporary risk acceptance, not a clean audit. Tooling versions used in the evidence run are recorded in reports-tooling-versions.txt (pip-tools 7.7.0, pip-audit 2.10.1, cyclonedx-bom 9.0.2, pip-licenses 6.0.2).
 
-The locks are generated with Python 3.11 and have passed a clean Ubuntu/Python 3.11 installation and test run. The repository CI workflows have now been changed to install from the committed hash locks on the supported Python/OS matrix; those cross-platform lock-install checks must pass before P1.03 can be accepted.
+The locks are generated with Python 3.11 and have passed a clean Ubuntu/Python 3.11 installation and test run. The repository CI workflows install from the committed hash locks on the supported Python/OS matrix; post-merge matrix checks passed in run 52336480811.
 
-## 8. Current disposition
+
+
+## 7D. Final post-merge verification and Pillow risk review — 2026-12-28
+
+### Merged implementation and CI evidence
+
+PR #52 (hash-pinned dependency and supply-chain implementation) was independently approved and merged. Merge commit: `6b2df81b9d4e59f4188365d92afe3977849b28f2`.
+
+Post-merge GitHub Actions run 52336480811 on `main` completed successfully. Verified jobs include Python 3.11 and 3.13 tests, Ubuntu and Windows test matrix coverage for Python 3.11/3.12, and the runtime import/supply-chain policy workflow. The post-merge run published Windows baseline artifacts for Python 3.11 and 3.12 and a `phase1-runtime-supply-chain` artifact. The committed `requirements.lock` and `requirements-dev.lock` are consumed by CI with `--require-hashes`; the OS/Python matrix therefore validates the committed lockfiles rather than unconstrained requirements inputs.
+
+### Pillow advisory recheck
+
+On 2026-12-28, the GitHub-reviewed advisory `GHSA-rr9w-vmjp-9cg9` was rechecked. It lists Pillow versions `<=13.0.0` as affected and explicitly lists **no patched versions**. The committed runtime lock resolves `pillow==13.0.0`. The issue is a moderate-severity local availability failure in ImageMath integer division/modulo for crafted mode-I image input. The application-path review found no `PIL.ImageMath` invocation and no image/TIFF upload feature, but package presence remains a residual risk; this is not remediation and the pip-audit finding must remain visible.
+
+Risk disposition: retain only the existing exact-version exception through 2027-01-09; risk owner is repository owner/maintainer (`vedantnagul-blip`). Recheck before expiry and immediately on upstream release. Upgrade to a fixed stable version and regenerate both hash locks when available. The exception must fail closed after expiry; no automatic renewal is permitted.
+
+### Remaining license/governance limitation
+
+The SBOM and license inventories were generated from the locked environments. The project dependency pydeck 0.9.4 is identified as Apache License 2.0 with a bundled `LICENSE.txt`. The venv-seeded setuptools 79.0.1 metadata remains UNKNOWN and is not a member of either project lock. Legal review of license obligations has not been evidenced by a legal reviewer in this repository. This report records the generated inventory, not legal approval.
+
+## 8. Final disposition for this acceptance PR
+
+- Dependency source triage: COMPLETE for tracked repository sources.
+- Hash-pinned runtime and development locks: COMPLETE; 51 and 55 resolved distributions respectively, with SHA-256 hashes.
+- Clean lock installation, pip checks, lock reproducibility and full tests: COMPLETE on the dedicated lock-evidence workflow.
+- Post-merge cross-platform CI: PASS on Ubuntu/Windows and Python 3.11/3.12; Python 3.11/3.13 test workflow PASS (run 52336480811).
+- SBOM and package/license inventories: GENERATED; legal obligations review remains unverified.
+- Vulnerability audit: NOT CLEAN; Pillow 13.0.0 / CVE-2026-137940 remains the sole recorded finding under an exact-version temporary exception through 2027-01-09.
+- Independent approval of implementation PR #52: COMPLETE.
+- Final P1.03 acceptance PR independent review and merge: PENDING.
+
+**P1.03 status: IN_PROGRESS — FINAL ACCEPTANCE REVIEW. Do not mark ACCEPTED until the final acceptance PR receives the required independent approval, required checks pass, and the legal/license disposition is explicitly resolved or formally recorded as an accepted limitation by the authorized reviewer.**
+
+## 9. Historical pre-lock disposition (superseded by section 8)
 
 **Initial repository inventory: COMPLETE.**  
 **Dependency usage review: source-level direct dependency triage COMPLETE; optional/plugin reachability remains limited by repository evidence.**  
-**Resolved lockfile and hashes: COMPLETE for the Python 3.11 baseline.** Committed runtime and development locks contain 51 and 55 pinned distributions respectively; every requirement block has SHA-256 hashes. CI generated the locks twice for the runtime input, installed both locks with --require-hashes, ran pip check, and ran the complete test suite successfully on Ubuntu/Python 3.11. Cross-platform matrix validation is still pending.  
+**Resolved lockfile and hashes: COMPLETE for the Python 3.11 baseline.** Committed runtime and development locks contain 51 and 55 pinned distributions respectively; every requirement block has SHA-256 hashes. CI generated the locks twice for the runtime input, installed both locks with --require-hashes, ran pip check, and ran the complete test suite successfully on Ubuntu/Python 3.11. Cross-platform matrix validation subsequently passed after PR #52 merge; see section 7D.  
 **Full transitive license/source inventory: GENERATED.** The locked runtime inventory contains 52 environment entries and the development inventory 56; each entry includes a project URL and license text. The additional entry beyond each lock is setuptools 79.0.1, bootstrapped into the virtual environment and not present in either project lock. Its license metadata is UNKNOWN and remains a toolchain metadata note, not an application dependency. Pydeck 0.9.4 is reported as Apache License 2.0 with a bundled LICENSE.txt.  
 **Fresh locked-environment vulnerability report: COMPLETE.** pip-audit against the hash-locked development closure reported one finding only: Pillow 13.0.0, CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9, with no fix version listed. The exact-version, expiring exception policy accepted this as a temporary risk acceptance; the audit exit code remained 1. This is not a zero-vulnerability result.  
-**P1.03 acceptance: NOT ACCEPTED.**
+**Historical status at time of original implementation PR: NOT ACCEPTED (superseded by section 8's final acceptance review).**
 
 P1.03 must remain IN_PROGRESS until all acceptance criteria have reproducible evidence. The existing Pillow exception remains visible and must not be described as remediation.
