@@ -40,3 +40,9 @@ python3 -m unittest -v tests/test_secret_hygiene.py tests/test_input_validation.
 2. Authorized written legal/license disposition for `P1.03` is not recorded in this repository.
 3. Third-party tools (`ruff`, `mypy`, `bandit`, `pytest`) are configured in `pyproject.toml` and CI workflows; run them in GitHub Actions or a dev environment with those packages installed.
 4. **Phase 2** remains `PHASE2_NOT_ACCEPTED`; **Phase 3** model training remains prohibited until Phase 2 gates are cleared.
+
+## New-branch verification addendum — 2026-12-28
+
+On `arena/d8a8e13d-digital-kavach` at baseline `24ce898fa0690c4b28e91684ebf983e39064ab74`, the separate unhashed environment passed **427 tests (10 skipped)**, the focused 11 tests, Ruff, mypy, Bandit (exit 0 with parser warnings), hygiene, compileall, import smoke, and `pip check`. The hash-locked install failed on Python `3.11.2` because `soupsieve==4.1.6` requires Python `>=3.11.5`; this is not represented as a passing locked installation. Separate locked no-dependency/no-pip audits found the known Pillow finding and returned the explicit temporary-risk-acceptance policy message.
+
+Fresh advisory/package checks identified no verified patched stable Pillow release, so no upgrade or exception change was made. PR #56 is merged but has no reviews on that PR. P1.03 remains **NOT ACCEPTED** pending the authorized legal/license disposition and independent review; P1.04–P1.10 have not been formally accepted through this revalidation. See [the revalidation and authorization request](P1.03_REVALIDATION_AND_AUTHORIZATION_REQUEST_2026-12-28.md) for the complete evidence and pending checklist. Phase 2 and Phase 3 gates are unchanged.

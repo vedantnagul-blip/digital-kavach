@@ -186,3 +186,11 @@ The SBOM and license inventories were generated from the locked environments. Th
 **Historical status at time of original implementation PR: NOT ACCEPTED (superseded by section 8's final acceptance review).**
 
 P1.03 must remain IN_PROGRESS until all acceptance criteria have reproducible evidence. The existing Pillow exception remains visible and must not be described as remediation.
+
+## 10. New-branch revalidation addendum — 2026-12-28
+
+On `arena/d8a8e13d-digital-kavach`, inspected at baseline `24ce898fa0690c4b28e91684ebf983e39064ab74`, the GitHub advisory still lists Pillow `<=13.0.0` as affected with `first_patched_version: null`; PyPI reported `13.0.0` as its current version. No verified compatible patched stable release was identified, so no upgrade or exception change was made.
+
+The separate unhashed environment passed **427 tests (10 skipped)**, Ruff, mypy, Bandit (exit 0 with parser warnings), hygiene, compileall, import smoke, and `pip check`. The hash-locked installation failed on Python `3.11.2` because `soupsieve==4.1.6` requires Python `>=3.11.5`; clean locked installation is therefore not claimed. Separate `--no-deps --disable-pip` audits of both locks found only the known Pillow finding and produced the expected temporary-risk-acceptance policy message; they do not prove a clean locked install.
+
+See [P1.03 revalidation and authorization request](P1.03_REVALIDATION_AND_AUTHORIZATION_REQUEST_2026-12-28.md) for commands, environment-specific audit results, lock hashes, and the pending human-decision checklist. P1.03 remains **NOT ACCEPTED**; the authorized legal/license disposition and independent review remain required. This addendum does not authorize P1.04–P1.10, Phase 2, or Phase 3.
