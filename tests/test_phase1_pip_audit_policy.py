@@ -158,3 +158,25 @@ def test_reviewed_pillow_exception_scope_is_guarded_across_runtime_sources():
         "The temporary Pillow exception is invalid if runtime code reaches "
         f"the vulnerable ImageMath path or adds upload handling: {forbidden}"
     )
+
+
+def test_exception_expiry_date_is_inclusive_through_utc_day():
+    passed, message = evaluate_report(
+        _report([("pillow", "13.0.0", [_pillow_vuln()])]),
+        1,
+        _exceptions(),
+        today=date(2027, 1, 9),
+    )
+    assert passed
+    assert "TEMPORARY RISK ACCEPTANCE" in message
+
+
+def test_exception_expired_from_following_utc_day():
+    passed, message = evaluate_report(
+        _report([("pillow", "13.0.0", [_pillow_vuln()])]),
+        1,
+        _exceptions(),
+        today=date(2027, 1, 10),
+    )
+    assert not passed
+    assert "exception expired" in message
