@@ -139,12 +139,12 @@ jobs:
           .p103-lock-venv/bin/python -m pip check
       - name: Generate CycloneDX SBOM from locked environment
         run: |
-          .p103-lock-venv/bin/cyclonedx-py environment \
+          cyclonedx-py environment --python .p103-lock-venv/bin/python \
             --output-format JSON \
             --output-file reports/phase1/dependency-sbom.cdx.json
       - name: Generate direct and transitive license/source inventory
         run: |
-          .p103-lock-venv/bin/pip-licenses --format=json --with-urls \
+          pip-licenses --python .p103-lock-venv/bin/python --format=json --with-urls \
             --output-file reports/phase1/dependency-licenses.json
           .p103-lock-venv/bin/python -m pip freeze --all \
             > reports/phase1/installed-distributions.txt
@@ -152,7 +152,7 @@ jobs:
         shell: bash
         run: |
           set +e
-          .p103-lock-venv/bin/pip-audit \
+          pip-audit --path "$(.p103-lock-venv/bin/python -c 'import site; print(site.getsitepackages()[0])')" \
             --requirement reports/phase1/requirements-py311.lock \
             --format json \
             --output reports/phase1/pip-audit-locked.json
