@@ -166,3 +166,23 @@ Merge-commit checks:
 ### Updated disposition
 
 The owner-local Windows baseline and PR #44 CI evidence are now collected. The fresh-database status defect is fixed in main. However, PR #44 has no independent review submission in its discussion timeline. Therefore **P1.02 remains IN_PROGRESS / NOT ACCEPTED** until the required independent review is recorded and the owner confirms the merged fresh-database regression on the local checkout (the automated regression test passed in PR CI). Dependency locking and inventory remain P1.03 scope; P1.03 must not start before P1.02 acceptance.
+
+
+## 11. Owner post-merge regression revalidation — 2026-12-28
+
+The owner subsequently updated the Windows checkout to the latest `main` (including PR #45) and executed:
+
+```powershell
+git switch main
+git pull origin main
+python -m pytest -q tests/test_status_command.py
+python main.py status
+```
+
+Observed results supplied from the owner terminal:
+- `git pull origin main` fast-forwarded local `main` to the PR #45 evidence commit.
+- Focused regression: **1 passed in 3.60 seconds**.
+- `python main.py status`: completed successfully (exit 0) and emitted JSON showing all 12 SQLite tables with zero rows.
+- Model artifacts remain absent; model metadata is not schema-compatible or runtime-ready. This status output is not model-runtime validation.
+
+This closes the owner-local fresh-database regression requirement. PR #44 and PR #45 are merged. The current PR #44 review timeline was rechecked on 2026-12-28 and returned no submitted reviews. Therefore P1.02 remains **IN_PROGRESS / NOT ACCEPTED** pending a genuine independent GitHub review of PR #44. No self-review or automated check is counted as independent review. P1.03 remains gated until that review is recorded and the acceptance record is updated. Phase 2 remains not accepted; Phase 3 training remains unauthorized.
