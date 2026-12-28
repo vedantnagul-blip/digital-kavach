@@ -1,6 +1,8 @@
 """Duplicate removal with explicit conflicting-label handling."""
+
 from __future__ import annotations
-from dataclasses import dataclass, asdict
+
+from dataclasses import asdict, dataclass
 from typing import Any
 
 import pandas as pd
@@ -21,7 +23,9 @@ class DedupStats:
         return asdict(self)
 
 
-def dedupe_urls(frame: pd.DataFrame, url_col: str = "url", label_col: str = "label") -> tuple[pd.DataFrame, DedupStats]:
+def dedupe_urls(
+    frame: pd.DataFrame, url_col: str = "url", label_col: str = "label"
+) -> tuple[pd.DataFrame, DedupStats]:
     st = DedupStats(input_rows=len(frame))
     df = frame.copy()
     df["_key"] = df[url_col].map(dedup_key_url)
@@ -32,7 +36,7 @@ def dedupe_urls(frame: pd.DataFrame, url_col: str = "url", label_col: str = "lab
         conflict_keys = set(nun[nun > 1].index)
         st.conflicting_label_groups = len(conflict_keys)
         st.conflicting_rows_removed = int(df["_key"].isin(conflict_keys).sum())
-        df = df[~df["_key"].isin(conflict_keys)]      # never silently pick a label
+        df = df[~df["_key"].isin(conflict_keys)]  # never silently pick a label
     before = len(df)
     df = df.drop_duplicates(subset="_key", keep="first")
     st.exact_duplicates_removed = before - len(df)
@@ -40,7 +44,9 @@ def dedupe_urls(frame: pd.DataFrame, url_col: str = "url", label_col: str = "lab
     return df.drop(columns="_key").reset_index(drop=True), st
 
 
-def dedupe_messages(frame: pd.DataFrame, text_col: str = "text", label_col: str = "label") -> tuple[pd.DataFrame, DedupStats]:
+def dedupe_messages(
+    frame: pd.DataFrame, text_col: str = "text", label_col: str = "label"
+) -> tuple[pd.DataFrame, DedupStats]:
     st = DedupStats(input_rows=len(frame))
     df = frame.copy()
     df["_key"] = df[text_col].map(dedup_key_message)

@@ -8,7 +8,9 @@ Examples:
   python main.py batch --input data/synthetic/indian_holdout_eval.csv --column text
   python main.py status
 """
+
 from __future__ import annotations
+
 import argparse
 import json
 import sys
@@ -20,6 +22,7 @@ sys.path.insert(0, str(ROOT))
 
 def _engine(log_predictions: bool = True):
     from detection.risk_engine import RiskEngine
+
     return RiskEngine(log_predictions=log_predictions)
 
 
@@ -32,6 +35,7 @@ def cmd_scan(args: argparse.Namespace) -> int:
 
 def cmd_batch(args: argparse.Namespace) -> int:
     import csv
+
     p = Path(args.input)
     if not p.exists():
         print(json.dumps({"error": f"input file not found: {p}"}), file=sys.stderr)
@@ -42,16 +46,23 @@ def cmd_batch(args: argparse.Namespace) -> int:
         for row in csv.DictReader(f):
             value = row.get(args.column, "")
             r = e.scan(value, args.type)
-            out.append({"input": value[:120], "verdict": r.verdict, "score": r.risk_score,
-                        "confidence": r.confidence, "indicators": [i["id"] for i in r.matched_indicators]})
+            out.append(
+                {
+                    "input": value[:120],
+                    "verdict": r.verdict,
+                    "score": r.risk_score,
+                    "confidence": r.confidence,
+                    "indicators": [i["id"] for i in r.matched_indicators],
+                }
+            )
     print(json.dumps(out, ensure_ascii=False, indent=2))
     return 0
 
 
 def cmd_status(args: argparse.Namespace) -> int:
-    from database.repository import Repository, ThreatIndex
-    from models.prediction import available_models, load_model, load_metadata
     from config.settings import MODELS
+    from database.repository import Repository, ThreatIndex
+    from models.prediction import available_models, load_metadata, load_model
 
     # A fresh checkout may contain an empty SQLite file but no schema. Make
     # status self-initializing and safe to run before any collection/update.
@@ -64,11 +75,14 @@ def cmd_status(args: argparse.Namespace) -> int:
         artifact_loaded = load_model(model_name) is not None
         if model_name == "url_model":
             from features.url_features import ML_FEATURES
+
             schema_ok = list(metadata.get("feature_set", [])) == list(ML_FEATURES)
         elif model_name == "message_model":
             schema_ok = metadata.get("feature_schema_version") == "message-kb-taxonomy-v1"
         elif model_name == "brand_model":
-            schema_ok = metadata.get("training_policy_version") == "curated-official-domain-negatives-v1"
+            schema_ok = (
+                metadata.get("training_policy_version") == "curated-official-domain-negatives-v1"
+            )
         else:
             schema_ok = metadata.get("feature_schema_version") == "category-kb-taxonomy-v1"
         runtime_models[model_name] = {
@@ -98,6 +112,7 @@ def cmd_status(args: argparse.Namespace) -> int:
 
 def _run_script(module: str, extra: list[str]) -> int:
     import runpy
+
     sys.argv = [module] + extra
     try:
         runpy.run_path(str(ROOT / "scripts" / f"{module}.py"), run_name="__main__")
@@ -135,15 +150,25 @@ def main() -> int:
     st = sub.add_parser("status", help="show offline database and model status")
     st.set_defaults(func=cmd_status)
 
-    for name, script in [("collect", "collect_data"), ("clean", "clean_data"),
-                         ("train", "train_models"), ("evaluate", "evaluate_models"),
-                         ("update", "update_intelligence"), ("report", "generate_reports")]:
+    for name, script in [
+        ("collect", "collect_data"),
+        ("clean", "clean_data"),
+        ("train", "train_models"),
+        ("evaluate", "evaluate_models"),
+        ("update", "update_intelligence"),
+        ("report", "generate_reports"),
+    ]:
         p = sub.add_parser(name, help=f"run scripts/{script}.py")
         p.add_argument("extra", nargs="*", help="arguments passed to the script")
         if name == "train":
-            p.add_argument("--task", choices=["all", "url", "message", "brand", "category"], default=None)
-            p.set_defaults(func=lambda a, s=script: _run_script(
-                s, (["--task", a.task] if a.task else []) + a.extra))
+            p.add_argument(
+                "--task", choices=["all", "url", "message", "brand", "category"], default=None
+            )
+            p.set_defaults(
+                func=lambda a, s=script: _run_script(
+                    s, (["--task", a.task] if a.task else []) + a.extra
+                )
+            )
         else:
             p.set_defaults(func=lambda a, s=script: _run_script(s, a.extra))
     args = ap.parse_args()

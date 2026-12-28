@@ -1,5 +1,7 @@
 """Shared evaluation helpers. All numbers come from executed predictions."""
+
 from __future__ import annotations
+
 import os
 import tempfile
 from pathlib import Path
@@ -9,8 +11,14 @@ os.environ.setdefault("MPLCONFIGDIR", str(Path(tempfile.gettempdir()) / "digital
 from typing import Any
 
 import numpy as np
-from sklearn.metrics import (accuracy_score, average_precision_score, confusion_matrix, f1_score,
-                             precision_score, recall_score)
+from sklearn.metrics import (
+    accuracy_score,
+    average_precision_score,
+    confusion_matrix,
+    f1_score,
+    precision_score,
+    recall_score,
+)
 
 
 def compute_metrics(y_true: Any, y_pred: Any, y_score: Any | None = None) -> dict[str, Any]:
@@ -36,7 +44,10 @@ def compute_metrics(y_true: Any, y_pred: Any, y_score: Any | None = None) -> dic
         "f1": round(float(f1_score(y_true, y_pred, zero_division=0)), 4),
         "false_positive_rate": round(fp / denom_neg, 4) if denom_neg else 0.0,
         "false_negative_rate": round(fn / denom_pos, 4) if denom_pos else 0.0,
-        "tn": tn, "fp": fp, "fn": fn, "tp": tp,
+        "tn": tn,
+        "fp": fp,
+        "fn": fn,
+        "tp": tp,
         "support": int(len(y_true)),
         "confusion_matrix": cm.tolist(),
     }
@@ -52,8 +63,10 @@ def compute_metrics(y_true: Any, y_pred: Any, y_score: Any | None = None) -> dic
 
 def plot_confusion_matrix(cm: list[list[int]], path: Path, title: str) -> str:
     import matplotlib
+
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+
     fig, ax = plt.subplots(figsize=(4.2, 3.4))
     arr = np.array(cm)
     ax.imshow(arr, cmap="Blues")
@@ -63,8 +76,15 @@ def plot_confusion_matrix(cm: list[list[int]], path: Path, title: str) -> str:
     ax.set_xticks([0, 1], ["legit/safe", "phish/scam"])
     ax.set_yticks([0, 1], ["legit/safe", "phish/scam"])
     for (i, j), v in np.ndenumerate(arr):
-        ax.text(j, i, str(v), ha="center", va="center",
-                color="white" if v > arr.max() / 2 else "black", fontsize=11)
+        ax.text(
+            j,
+            i,
+            str(v),
+            ha="center",
+            va="center",
+            color="white" if v > arr.max() / 2 else "black",
+            fontsize=11,
+        )
     fig.tight_layout()
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path, dpi=120)

@@ -1,4 +1,5 @@
 """Regression tests for positive-class score selection in URL evaluation."""
+
 import numpy as np
 import pytest
 
@@ -30,6 +31,7 @@ def test_positive_scores_reject_classifier_without_internal_positive_label():
     with pytest.raises(ValueError, match="positive class label 1"):
         _positive_scores(MissingPositiveClassEstimator(), np.zeros((1, 1)))
 
+
 class ReversedDecisionEstimator:
     # Binary margins point toward classes_[1], which is legitimate label 0.
     classes_ = np.array([1, 0])
@@ -42,6 +44,7 @@ def test_decision_scores_are_oriented_toward_internal_phishing_label_one():
     scores = _positive_scores(ReversedDecisionEstimator(), np.zeros((2, 1)))
 
     assert scores.tolist() == pytest.approx([2.0, -2.0])
+
 
 def test_url_candidate_selection_rejects_empty_candidate_set():
     from models.training.train_all import _select_url_candidate

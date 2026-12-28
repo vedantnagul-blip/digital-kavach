@@ -1,4 +1,5 @@
 """Dataset cleaning label compatibility tests."""
+
 import pandas as pd
 import pytest
 
@@ -27,19 +28,22 @@ def test_unknown_synthetic_label_is_rejected_instead_of_becoming_safe():
         _with_binary_labels(frame, "test")
 
 
-
 def test_synthetic_holdout_removes_shared_template_families_and_exact_text():
     from scripts.clean_data import _remove_holdout_overlap
 
-    train = pd.DataFrame([
-        {"text": "Training variant one", "template_id": "family_a"},
-        {"text": "Training exact duplicate", "template_id": "family_b"},
-    ])
-    holdout = pd.DataFrame([
-        {"text": "Different wording from same family", "template_id": "family_a"},
-        {"text": "Training exact duplicate", "template_id": "family_c"},
-        {"text": "Independent holdout example", "template_id": "family_d"},
-    ])
+    train = pd.DataFrame(
+        [
+            {"text": "Training variant one", "template_id": "family_a"},
+            {"text": "Training exact duplicate", "template_id": "family_b"},
+        ]
+    )
+    holdout = pd.DataFrame(
+        [
+            {"text": "Different wording from same family", "template_id": "family_a"},
+            {"text": "Training exact duplicate", "template_id": "family_c"},
+            {"text": "Independent holdout example", "template_id": "family_d"},
+        ]
+    )
 
     remaining, stats = _remove_holdout_overlap(train, holdout)
 
@@ -49,15 +53,16 @@ def test_synthetic_holdout_removes_shared_template_families_and_exact_text():
     assert stats["holdout_exact_text_rows_removed"] == 1
 
 
-
 def test_blank_template_ids_fall_back_to_exact_text_overlap():
     from scripts.clean_data import _remove_holdout_overlap
 
     train = pd.DataFrame([{"text": "Training message", "template_id": ""}])
-    holdout = pd.DataFrame([
-        {"text": "Training message", "template_id": ""},
-        {"text": "Independent wording", "template_id": ""},
-    ])
+    holdout = pd.DataFrame(
+        [
+            {"text": "Training message", "template_id": ""},
+            {"text": "Independent wording", "template_id": ""},
+        ]
+    )
 
     remaining, stats = _remove_holdout_overlap(train, holdout)
 
@@ -69,13 +74,13 @@ def test_blank_template_ids_fall_back_to_exact_text_overlap():
 def test_tranco_control_partitions_are_disjoint_and_exclude_known_domains():
     from scripts.clean_data import _split_tranco_controls
 
-    frame = pd.DataFrame({
-        "rank": list(range(1, 21)),
-        "domain": [f"site{i}.example" for i in range(1, 21)],
-    })
-    train, validation, holdout = _split_tranco_controls(
-        frame, excluded_domains={"site20.example"}
+    frame = pd.DataFrame(
+        {
+            "rank": list(range(1, 21)),
+            "domain": [f"site{i}.example" for i in range(1, 21)],
+        }
     )
+    train, validation, holdout = _split_tranco_controls(frame, excluded_domains={"site20.example"})
 
     train_domains = set(train["domain_group"])
     validation_domains = set(validation["domain_group"])

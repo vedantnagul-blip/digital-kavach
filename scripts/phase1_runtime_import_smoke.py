@@ -4,6 +4,7 @@
 This intentionally imports production libraries without invoking CLI entrypoints,
 network collection, training, database migrations, or model deserialization.
 """
+
 from __future__ import annotations
 
 import importlib
@@ -34,6 +35,7 @@ MODULES = (
     "models.prediction",
 )
 
+
 def main() -> int:
     failures: list[dict[str, str]] = []
     imported: list[str] = []
@@ -53,11 +55,12 @@ def main() -> int:
         "limitations": [
             "This checks import-time compatibility for the listed core modules only.",
             "It does not prove every conditional, optional, plugin, CLI or platform-specific path.",
-            "It does not instantiate models, connect to databases, or perform network access."
-        ]
+            "It does not instantiate models, connect to databases, or perform network access.",
+        ],
     }
     print(json.dumps(report, indent=2))
     return 1 if failures else 0
+
 
 if __name__ == "__main__":
     raise SystemExit(main())

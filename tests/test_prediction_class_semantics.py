@@ -1,4 +1,5 @@
 """Regression tests for safe positive-class inference semantics."""
+
 import numpy as np
 import pytest
 

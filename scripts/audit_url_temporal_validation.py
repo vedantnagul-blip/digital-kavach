@@ -5,15 +5,15 @@ This is a gate, not a data generator. It rejects missing timestamps, weak
 provenance, unreviewed labels, exact URL leakage and registered-domain leakage.
 It never fetches submitted URLs or prints them.
 """
+
 from __future__ import annotations
 
 import argparse
 import csv
-import hashlib
 import json
 import sys
 from collections import Counter, defaultdict
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
@@ -25,9 +25,18 @@ except ImportError as exc:  # pragma: no cover - dependency message
     raise SystemExit("Install project requirements first; tldextract is required.") from exc
 
 REQUIRED = {
-    "url", "label", "observed_at_utc", "source", "source_snapshot_id", "source_snapshot_sha256",
-    "source_revision", "source_record_id", "label_method", "reviewer_id",
-    "review_status", "split",
+    "url",
+    "label",
+    "observed_at_utc",
+    "source",
+    "source_snapshot_id",
+    "source_snapshot_sha256",
+    "source_revision",
+    "source_record_id",
+    "label_method",
+    "reviewer_id",
+    "review_status",
+    "split",
 }
 SPLITS = ("train", "validation", "test")
 LABELS = {"phishing", "benign"}
@@ -44,7 +53,7 @@ def parse_utc(value: str) -> datetime:
         raise ValueError("timestamp must include a UTC offset")
     if parsed.utcoffset().total_seconds() != 0:
         raise ValueError("timestamp must be UTC")
-    return parsed.astimezone(timezone.utc)
+    return parsed.astimezone(UTC)
 
 
 def canonical_url(value: str) -> tuple[str, str]:
@@ -57,8 +66,10 @@ def canonical_url(value: str) -> tuple[str, str]:
     host = parsed.hostname.encode("idna").decode("ascii").lower().rstrip(".")
     port = parsed.port
     netloc = host
-    if port and not ((parsed.scheme.lower() == "http" and port == 80)
-                     or (parsed.scheme.lower() == "https" and port == 443)):
+    if port and not (
+        (parsed.scheme.lower() == "http" and port == 80)
+        or (parsed.scheme.lower() == "https" and port == 443)
+    ):
         netloc += f":{port}"
     path = parsed.path or "/"
     normalized = urlunsplit((parsed.scheme.lower(), netloc, path, parsed.query, ""))
@@ -69,8 +80,7 @@ def canonical_url(value: str) -> tuple[str, str]:
     return normalized, domain.lower()
 
 
-def audit(path: Path, validation_from: datetime, test_from: datetime,
-          min_per_class: int) -> dict:
+def audit(path: Path, validation_from: datetime, test_from: datetime, min_per_class: int) -> dict:
     errors: list[str] = []
     row_count = 0
     split_counts: Counter[str] = Counter()
@@ -87,9 +97,12 @@ def audit(path: Path, validation_from: datetime, test_from: datetime,
 
     if not path.is_file():
         return {
-            "status": "blocked", "rows": 0, "missing_columns": [],
+            "status": "blocked",
+            "rows": 0,
+            "missing_columns": [],
             "errors": ["Benchmark CSV does not exist; no independent benchmark can be approved."],
-            "split_counts": {}, "label_counts": {},
+            "split_counts": {},
+            "label_counts": {},
             "limitations": "No dataset was evaluated; no performance or accuracy claim.",
         }
 
@@ -99,9 +112,12 @@ def audit(path: Path, validation_from: datetime, test_from: datetime,
         missing = sorted(REQUIRED - columns)
         if missing:
             return {
-                "status": "blocked", "rows": 0, "missing_columns": missing,
+                "status": "blocked",
+                "rows": 0,
+                "missing_columns": missing,
                 "errors": ["Required URL benchmark provenance columns are missing."],
-                "split_counts": {}, "label_counts": {},
+                "split_counts": {},
+                "label_counts": {},
                 "limitations": "Schema gate only; no performance or accuracy claim.",
             }
 
@@ -130,12 +146,16 @@ def audit(path: Path, validation_from: datetime, test_from: datetime,
             if split not in SPLITS:
                 row_errors.append("split must be train, validation or test")
             if not all((source, snapshot, snapshot_sha256, revision, record_id, method)):
-                row_errors.append("source, snapshot ID/hash, revision, record ID and label method are required")
+                row_errors.append(
+                    "source, snapshot ID/hash, revision, record ID and label method are required"
+                )
             if snapshot_sha256 and (
                 len(snapshot_sha256) != 64
                 or any(char not in "0123456789abcdef" for char in snapshot_sha256)
             ):
-                row_errors.append("source_snapshot_sha256 must be a 64-character hexadecimal SHA-256")
+                row_errors.append(
+                    "source_snapshot_sha256 must be a 64-character hexadecimal SHA-256"
+                )
             elif snapshot_sha256:
                 snapshot_key = (source, snapshot)
                 previous_hash = snapshot_hashes.setdefault(snapshot_key, snapshot_sha256)
@@ -147,9 +167,12 @@ def audit(path: Path, validation_from: datetime, test_from: datetime,
             if label == "benign" and method != "independent_manual_verification":
                 row_errors.append("benign URLs require independent_manual_verification")
             if label == "phishing" and method not in {
-                "verified_threat_feed", "independent_manual_verification"
+                "verified_threat_feed",
+                "independent_manual_verification",
             }:
-                row_errors.append("phishing URLs require verified_threat_feed or independent manual review")
+                row_errors.append(
+                    "phishing URLs require verified_threat_feed or independent manual review"
+                )
 
             if split in SPLITS:
                 split_counts[split] += 1
@@ -182,7 +205,9 @@ def audit(path: Path, validation_from: datetime, test_from: datetime,
     cross_split_url_rows = sum(1 for splits in url_splits.values() if len(splits) > 1)
     cross_split_domains = sum(1 for splits in domain_splits.values() if len(splits) > 1)
     if duplicate_url_rows:
-        errors.append(f"{duplicate_url_rows} duplicate canonical URL rows found (within or across splits)")
+        errors.append(
+            f"{duplicate_url_rows} duplicate canonical URL rows found (within or across splits)"
+        )
     if cross_split_url_rows:
         errors.append(f"{cross_split_url_rows} canonical URLs occur across multiple splits")
     if cross_split_domains:
@@ -196,7 +221,8 @@ def audit(path: Path, validation_from: datetime, test_from: datetime,
         split: {
             "min_observed_at_utc": min(values).isoformat() if values else None,
             "max_observed_at_utc": max(values).isoformat() if values else None,
-        } for split, values in split_dates.items()
+        }
+        for split, values in split_dates.items()
     }
     return {
         "status": "candidate_for_manual_signoff" if not errors else "blocked",
@@ -223,8 +249,12 @@ def audit(path: Path, validation_from: datetime, test_from: datetime,
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("csv_path", type=Path)
-    parser.add_argument("--validation-from", required=True, help="UTC ISO-8601 cutoff, e.g. 2026-10-01T00:00:00Z")
-    parser.add_argument("--test-from", required=True, help="UTC ISO-8601 cutoff after validation_from")
+    parser.add_argument(
+        "--validation-from", required=True, help="UTC ISO-8601 cutoff, e.g. 2026-10-01T00:00:00Z"
+    )
+    parser.add_argument(
+        "--test-from", required=True, help="UTC ISO-8601 cutoff after validation_from"
+    )
     parser.add_argument("--min-per-class", type=int, default=30)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()

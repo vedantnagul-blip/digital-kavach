@@ -1,15 +1,22 @@
 from __future__ import annotations
 
 import csv
-from datetime import datetime, timezone
 
 from scripts.audit_url_temporal_validation import audit, parse_utc
 
-
 FIELDS = [
-    "url", "label", "observed_at_utc", "source", "source_snapshot_id", "source_snapshot_sha256",
-    "source_revision", "source_record_id", "label_method", "reviewer_id",
-    "review_status", "split",
+    "url",
+    "label",
+    "observed_at_utc",
+    "source",
+    "source_snapshot_id",
+    "source_snapshot_sha256",
+    "source_revision",
+    "source_record_id",
+    "label_method",
+    "reviewer_id",
+    "review_status",
+    "split",
 ]
 
 
@@ -31,20 +38,27 @@ def _rows():
     for split, stamp in windows:
         for label, host in (("phishing", "phish-example"), ("benign", "legit-example")):
             index += 1
-            rows.append({
-                "url": f"https://{host}-{split}-{index}.com/path",
-                "label": label,
-                "observed_at_utc": stamp,
-                "source": "independent-source",
-                "source_snapshot_id": f"snapshot-{split}",
-                "source_snapshot_sha256": ("a" if split == "train" else "b" if split == "validation" else "c") * 64,
-                "source_revision": "commit-abc123",
-                "source_record_id": f"record-{index}",
-                "label_method": "verified_threat_feed" if label == "phishing" else "independent_manual_verification",
-                "reviewer_id": "reviewer-1",
-                "review_status": "approved",
-                "split": split,
-            })
+            rows.append(
+                {
+                    "url": f"https://{host}-{split}-{index}.com/path",
+                    "label": label,
+                    "observed_at_utc": stamp,
+                    "source": "independent-source",
+                    "source_snapshot_id": f"snapshot-{split}",
+                    "source_snapshot_sha256": (
+                        "a" if split == "train" else "b" if split == "validation" else "c"
+                    )
+                    * 64,
+                    "source_revision": "commit-abc123",
+                    "source_record_id": f"record-{index}",
+                    "label_method": "verified_threat_feed"
+                    if label == "phishing"
+                    else "independent_manual_verification",
+                    "reviewer_id": "reviewer-1",
+                    "review_status": "approved",
+                    "split": split,
+                }
+            )
     return rows
 
 
@@ -129,8 +143,9 @@ def test_temporal_audit_rejects_conflicting_hash_for_same_snapshot(tmp_path):
     rows = _rows()
     rows[1]["source_snapshot_sha256"] = "d" * 64
     _write_csv(path, rows)
-    report = audit(path, parse_utc("2026-09-01T00:00:00Z"),
-                   parse_utc("2026-10-01T00:00:00Z"), min_per_class=1)
+    report = audit(
+        path, parse_utc("2026-09-01T00:00:00Z"), parse_utc("2026-10-01T00:00:00Z"), min_per_class=1
+    )
     assert report["status"] == "blocked"
     assert report["conflicting_source_snapshot_hash_count"] == 1
 
@@ -140,8 +155,9 @@ def test_temporal_audit_rejects_malformed_snapshot_hash(tmp_path):
     rows = _rows()
     rows[0]["source_snapshot_sha256"] = "not-a-sha256"
     _write_csv(path, rows)
-    report = audit(path, parse_utc("2026-09-01T00:00:00Z"),
-                   parse_utc("2026-10-01T00:00:00Z"), min_per_class=1)
+    report = audit(
+        path, parse_utc("2026-09-01T00:00:00Z"), parse_utc("2026-10-01T00:00:00Z"), min_per_class=1
+    )
     assert report["status"] == "blocked"
     assert any("64-character hexadecimal SHA-256" in error for error in report["errors"])
 

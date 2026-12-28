@@ -4,16 +4,17 @@ Every table keeps provenance, timestamps, confidence, verification status and a
 version. Categories stay separate: verified phishing / malware / suspicious
 unverified are never merged into one undifferentiated label.
 """
-from __future__ import annotations
-from datetime import datetime, timezone
-from typing import Any
 
-from sqlalchemy import Float, Integer, String, Text, func
+from __future__ import annotations
+
+from datetime import UTC, datetime
+
+from sqlalchemy import Float, Integer, String, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 class Base(DeclarativeBase):
@@ -51,13 +52,13 @@ class Dataset(Base):
 class DatasetRecord(Base, ProvenanceMixin):
     __tablename__ = "dataset_records"
     dataset_id: Mapped[str] = mapped_column(String(160), index=True)
-    record_type: Mapped[str] = mapped_column(String(40), default="url")   # url | message | domain
+    record_type: Mapped[str] = mapped_column(String(40), default="url")  # url | message | domain
     content: Mapped[str] = mapped_column(Text, default="")
     normalized_content: Mapped[str] = mapped_column(Text, default="", index=True)
     label: Mapped[str] = mapped_column(String(40), default="")
     language: Mapped[str] = mapped_column(String(20), default="")
-    split: Mapped[str] = mapped_column(String(20), default="")            # train | test | holdout
-    origin: Mapped[str] = mapped_column(String(40), default="real")       # real | synthetic
+    split: Mapped[str] = mapped_column(String(20), default="")  # train | test | holdout
+    origin: Mapped[str] = mapped_column(String(40), default="real")  # real | synthetic
 
 
 class ThreatIndicator(Base, ProvenanceMixin):
@@ -159,6 +160,17 @@ class UpdateHistory(Base):
     created_at: Mapped[datetime] = mapped_column(default=_now)
 
 
-ALL_TABLES = [Dataset, DatasetRecord, ThreatIndicator, VerifiedDomain, PhishingURL,
-              MalwareURL, BrandDomain, ScamPattern, ScamMessage, ModelVersion,
-              PredictionLog, UpdateHistory]
+ALL_TABLES = [
+    Dataset,
+    DatasetRecord,
+    ThreatIndicator,
+    VerifiedDomain,
+    PhishingURL,
+    MalwareURL,
+    BrandDomain,
+    ScamPattern,
+    ScamMessage,
+    ModelVersion,
+    PredictionLog,
+    UpdateHistory,
+]

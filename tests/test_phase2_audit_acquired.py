@@ -1,10 +1,11 @@
 """Offline regression tests for Phase 2 quality and leakage primitives."""
+
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-import phase2_audit_acquired as audit
+import phase2_audit_acquired as audit  # noqa: E402
 
 
 def test_message_normalization_is_deterministic_and_casefolded():

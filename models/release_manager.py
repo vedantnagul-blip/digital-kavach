@@ -1,11 +1,12 @@
 """Hash-verified model release archiving and rollback primitives."""
+
 from __future__ import annotations
 
 import hashlib
 import json
 import re
 import shutil
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 _RELEASE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
@@ -13,7 +14,9 @@ _RELEASE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 
 def _validate_release_id(value: str) -> str:
     if not isinstance(value, str) or not _RELEASE_ID.fullmatch(value) or value in {".", ".."}:
-        raise ValueError("Invalid release ID; use 1-64 letters, digits, dots, underscores or hyphens.")
+        raise ValueError(
+            "Invalid release ID; use 1-64 letters, digits, dots, underscores or hyphens."
+        )
     return value
 
 
@@ -37,8 +40,11 @@ def archive_current_models(models_dir: Path, releases_dir: Path, release_id: str
     release_dir.mkdir(parents=True)
     files = {}
     for artifact in artifacts:
-        for source in (artifact, artifact.with_name(artifact.stem + ".metadata.json"),
-                       artifact.with_name(artifact.stem + ".calibration.json")):
+        for source in (
+            artifact,
+            artifact.with_name(artifact.stem + ".metadata.json"),
+            artifact.with_name(artifact.stem + ".calibration.json"),
+        ):
             if source.is_file():
                 destination = release_dir / source.name
                 shutil.copy2(source, destination)
@@ -46,7 +52,7 @@ def archive_current_models(models_dir: Path, releases_dir: Path, release_id: str
     manifest = {
         "schema_version": 1,
         "release_id": release_id,
-        "created_at": datetime.now(timezone.utc).isoformat(),
+        "created_at": datetime.now(UTC).isoformat(),
         "files": files,
     }
     (release_dir / "manifest.json").write_text(
@@ -55,11 +61,14 @@ def archive_current_models(models_dir: Path, releases_dir: Path, release_id: str
     return manifest
 
 
-def restore_model_release(models_dir: Path, releases_dir: Path, release_id: str,
-                          snapshots_dir: Path) -> dict:
+def restore_model_release(
+    models_dir: Path, releases_dir: Path, release_id: str, snapshots_dir: Path
+) -> dict:
     release_id = _validate_release_id(release_id)
     models_dir, releases_dir, snapshots_dir = (
-        models_dir.resolve(), releases_dir.resolve(), snapshots_dir.resolve()
+        models_dir.resolve(),
+        releases_dir.resolve(),
+        snapshots_dir.resolve(),
     )
     release_dir = (releases_dir / release_id).resolve()
     if release_dir.parent != releases_dir or not release_dir.is_dir():
@@ -79,8 +88,8 @@ def restore_model_release(models_dir: Path, releases_dir: Path, release_id: str,
             raise ValueError(f"Model release integrity check failed for {name}.")
 
     # Preserve the currently active set before changing anything.
-    snapshot_id = datetime.now(timezone.utc).strftime("pre-rollback-%Y%m%dT%H%M%S%fZ")
-    snapshot = archive_current_models(models_dir, snapshots_dir, snapshot_id)
+    snapshot_id = datetime.now(UTC).strftime("pre-rollback-%Y%m%dT%H%M%S%fZ")
+    archive_current_models(models_dir, snapshots_dir, snapshot_id)
     models_dir.mkdir(parents=True, exist_ok=True)
     staged = []
     try:
@@ -96,5 +105,8 @@ def restore_model_release(models_dir: Path, releases_dir: Path, release_id: str,
     finally:
         for temporary, _ in staged:
             temporary.unlink(missing_ok=True)
-    return {"release_id": release_id, "restored_files": sorted(files),
-            "pre_rollback_snapshot": snapshot_id}
+    return {
+        "release_id": release_id,
+        "restored_files": sorted(files),
+        "pre_rollback_snapshot": snapshot_id,
+    }

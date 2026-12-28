@@ -2,11 +2,15 @@
 Offline and feed-agnostic. URL evidence remains URL-scoped; explicit domain
 evidence remains domain-scoped. Absence from a feed is not a safety signal.
 """
+
 from __future__ import annotations
-from datetime import datetime, timezone
+
 import hashlib
-from typing import Any, Iterable
+from collections.abc import Iterable
+from datetime import UTC, datetime
+from typing import Any
 from urllib.parse import urlsplit
+
 from datasets.preprocessing import normalize_url, registered_domain
 
 URL_CATEGORIES = {"verified_phishing", "malware_urls", "suspicious_unverified"}
@@ -14,8 +18,10 @@ DOMAIN_CATEGORIES = {"verified_phishing_domain", "malware_domain"}
 ALLOWED_STATUSES = {"verified", "unverified", "expired", "publisher_listed"}
 _STATUS_RANK = {"unverified": 0, "publisher_listed": 1, "verified": 2, "expired": -1}
 
+
 class IndicatorValidationError(ValueError):
     """Raised when a feed record cannot safely be normalized."""
+
 
 def _parse_time(value: Any, field: str, *, optional: bool = True) -> datetime | None:
     if value in (None, "") and optional:
@@ -28,7 +34,8 @@ def _parse_time(value: Any, field: str, *, optional: bool = True) -> datetime | 
         raise IndicatorValidationError(f"{field} is not a valid ISO-8601 timestamp") from exc
     if parsed.tzinfo is None:
         raise IndicatorValidationError(f"{field} must include a timezone")
-    return parsed.astimezone(timezone.utc)
+    return parsed.astimezone(UTC)
+
 
 def _host_from_domain(value: str) -> str:
     raw = value.strip().rstrip(".").lower()
@@ -48,16 +55,24 @@ def _host_from_domain(value: str) -> str:
     if not host or "." not in host or len(host) > 253:
         raise IndicatorValidationError("domain hostname is incomplete")
     labels = host.split(".")
-    if any(not label or len(label) > 63 or label.startswith("-") or label.endswith("-")
-           or not all(c.isalnum() or c == "-" for c in label) for label in labels):
+    if any(
+        not label
+        or len(label) > 63
+        or label.startswith("-")
+        or label.endswith("-")
+        or not all(c.isalnum() or c == "-" for c in label)
+        for label in labels
+    ):
         raise IndicatorValidationError("domain hostname contains invalid labels")
     result = registered_domain(host)
     if not result or "." not in result:
         raise IndicatorValidationError("domain has no recognizable registered-domain suffix")
     return result
 
-def normalize_indicator(record: dict[str, Any], *, source: str | None = None,
-                        now: datetime | None = None) -> dict[str, Any]:
+
+def normalize_indicator(
+    record: dict[str, Any], *, source: str | None = None, now: datetime | None = None
+) -> dict[str, Any]:
     """Validate and normalize one explicit URL or domain indicator."""
     if not isinstance(record, dict):
         raise IndicatorValidationError("record must be an object")
@@ -78,9 +93,13 @@ def normalize_indicator(record: dict[str, Any], *, source: str | None = None,
         try:
             parsed = urlsplit(raw_value)
             if parsed.scheme.lower() not in {"http", "https"} or not parsed.hostname:
-                raise IndicatorValidationError("URL indicator must use HTTP or HTTPS and include a host")
+                raise IndicatorValidationError(
+                    "URL indicator must use HTTP or HTTPS and include a host"
+                )
             if parsed.username is not None or parsed.password is not None:
-                raise IndicatorValidationError("URL credentials are not accepted in threat indicators")
+                raise IndicatorValidationError(
+                    "URL credentials are not accepted in threat indicators"
+                )
             _ = parsed.port
         except ValueError as exc:
             raise IndicatorValidationError("URL indicator is malformed") from exc
@@ -102,23 +121,31 @@ def normalize_indicator(record: dict[str, Any], *, source: str | None = None,
     collected = _parse_time(record.get("collected_at"), "collected_at")
     verified = _parse_time(record.get("verified_at"), "verified_at")
     expires = _parse_time(record.get("expires_at"), "expires_at")
-    current = now or datetime.now(timezone.utc)
+    current = now or datetime.now(UTC)
     if current.tzinfo is None:
         raise ValueError("now must be timezone-aware")
-    expired = expires is not None and expires <= current.astimezone(timezone.utc)
+    expired = expires is not None and expires <= current.astimezone(UTC)
     if expired:
         status = "expired"
     key = f"{kind}:{value}"
     indicator_id = hashlib.sha256(key.encode("utf-8")).hexdigest()[:24]
     return {
-        "id": f"ti-{indicator_id}", "indicator_type": kind, "value": value,
-        "normalized_value": value, "domain": domain, "category": category,
-        "source": source_name, "confidence": confidence,
-        "verification_status": status, "evidence_url": str(record.get("evidence_url", "")).strip(),
-        "collected_at": (collected or current).astimezone(timezone.utc).isoformat(),
+        "id": f"ti-{indicator_id}",
+        "indicator_type": kind,
+        "value": value,
+        "normalized_value": value,
+        "domain": domain,
+        "category": category,
+        "source": source_name,
+        "confidence": confidence,
+        "verification_status": status,
+        "evidence_url": str(record.get("evidence_url", "")).strip(),
+        "collected_at": (collected or current).astimezone(UTC).isoformat(),
         "verified_at": verified.isoformat() if verified else "",
-        "expires_at": expires.isoformat() if expires else "", "expired": expired,
+        "expires_at": expires.isoformat() if expires else "",
+        "expired": expired,
     }
+
 
 def deduplicate_indicators(records: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
     """Deduplicate only identical (type, normalized value) indicators."""
@@ -133,11 +160,15 @@ def deduplicate_indicators(records: Iterable[dict[str, Any]]) -> list[dict[str, 
             continue
         prior["confidence"] = max(float(prior["confidence"]), float(item["confidence"]))
         prior["sources"] = sorted(set(prior["sources"] + [item["source"]]))
-        if _STATUS_RANK.get(item["verification_status"], 0) > _STATUS_RANK.get(prior["verification_status"], 0):
+        if _STATUS_RANK.get(item["verification_status"], 0) > _STATUS_RANK.get(
+            prior["verification_status"], 0
+        ):
             prior["verification_status"] = item["verification_status"]
         if item.get("verified_at") and item["verified_at"] > prior.get("verified_at", ""):
             prior["verified_at"] = item["verified_at"]
-        if item.get("expires_at") and (not prior.get("expires_at") or item["expires_at"] > prior["expires_at"]):
+        if item.get("expires_at") and (
+            not prior.get("expires_at") or item["expires_at"] > prior["expires_at"]
+        ):
             prior["expires_at"] = item["expires_at"]
         if item.get("evidence_url") and item["evidence_url"] not in prior.get("evidence_urls", []):
             prior.setdefault("evidence_urls", []).append(item["evidence_url"])
@@ -145,9 +176,14 @@ def deduplicate_indicators(records: Iterable[dict[str, Any]]) -> list[dict[str, 
             prior["expired"] = False
     return list(merged.values())
 
-def normalize_feed(records: Iterable[dict[str, Any]], *, source: str,
-                   max_invalid_fraction: float = 0.10,
-                   now: datetime | None = None) -> dict[str, Any]:
+
+def normalize_feed(
+    records: Iterable[dict[str, Any]],
+    *,
+    source: str,
+    max_invalid_fraction: float = 0.10,
+    now: datetime | None = None,
+) -> dict[str, Any]:
     """Normalize a feed as a batch; reject empty or excessively malformed feeds."""
     if not 0.0 <= max_invalid_fraction < 1.0:
         raise ValueError("max_invalid_fraction must be in [0, 1)")
@@ -161,14 +197,24 @@ def normalize_feed(records: Iterable[dict[str, Any]], *, source: str,
         raise IndicatorValidationError("feed is empty; refusing to replace existing intelligence")
     invalid_fraction = len(errors) / total
     if not accepted or invalid_fraction > max_invalid_fraction:
-        raise IndicatorValidationError(f"feed quality gate rejected batch: {len(errors)}/{total} invalid records")
+        raise IndicatorValidationError(
+            f"feed quality gate rejected batch: {len(errors)}/{total} invalid records"
+        )
     deduplicated = deduplicate_indicators(accepted)
-    return {"source": source, "input_count": total, "accepted_count": len(accepted),
-            "invalid_count": len(errors), "deduplicated_count": len(accepted) - len(deduplicated),
-            "records": deduplicated, "errors": errors}
+    return {
+        "source": source,
+        "input_count": total,
+        "accepted_count": len(accepted),
+        "invalid_count": len(errors),
+        "deduplicated_count": len(accepted) - len(deduplicated),
+        "records": deduplicated,
+        "errors": errors,
+    }
 
-def feed_replacement_allowed(previous_count: int, new_count: int, *,
-                             minimum_retention_ratio: float = 0.20) -> bool:
+
+def feed_replacement_allowed(
+    previous_count: int, new_count: int, *, minimum_retention_ratio: float = 0.20
+) -> bool:
     """Guard against accidental near-empty replacement of a populated feed."""
     if previous_count < 0 or new_count < 0:
         raise ValueError("record counts cannot be negative")

@@ -2,6 +2,7 @@
 
 Run from the repository root with: streamlit run app.py
 """
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -16,6 +17,7 @@ ROOT = Path(__file__).resolve().parent
 def get_engine():
     """Reuse the in-process detector; disable raw-input prediction logging in the UI."""
     from detection.risk_engine import RiskEngine
+
     return RiskEngine(log_predictions=False)
 
 
@@ -38,29 +40,35 @@ def get_runtime_status() -> dict[str, Any]:
     models = []
     for name in available_models():
         metadata = load_metadata(name)
-        models.append({
-            "name": name,
-            "metadata_present": bool(metadata),
-            "trained_at": metadata.get("trained_at") or metadata.get("created_at") or "Not recorded",
-            "dataset_hashes": len(metadata.get("dataset_sha256", {})),
-            "path": str(MODELS / f"{name}.joblib"),
-        })
+        models.append(
+            {
+                "name": name,
+                "metadata_present": bool(metadata),
+                "trained_at": metadata.get("trained_at")
+                or metadata.get("created_at")
+                or "Not recorded",
+                "dataset_hashes": len(metadata.get("dataset_sha256", {})),
+                "path": str(MODELS / f"{name}.joblib"),
+            }
+        )
     try:
         database_counts = Repository().counts()
         database_status = "Available"
     except Exception as exc:  # noqa: BLE001 - status page must remain usable without DB
         database_counts = {}
         database_status = f"Unavailable ({type(exc).__name__})"
-    return {"models": models, "database_counts": database_counts,
-            "database_status": database_status}
+    return {
+        "models": models,
+        "database_counts": database_counts,
+        "database_status": database_status,
+    }
 
 
 def render_result(result: dict[str, Any]) -> None:
     verdict = str(result.get("verdict", "UNVERIFIED")).upper()
     score = float(result.get("risk_score", 0.0))
     confidence = float(result.get("confidence", 0.0))
-    colors = {"SCAM": "🔴", "SUSPICIOUS": "🟠", "SAFE": "🟢",
-              "UNVERIFIED": "⚪"}
+    colors = {"SCAM": "🔴", "SUSPICIOUS": "🟠", "SAFE": "🟢", "UNVERIFIED": "⚪"}
     st.subheader(f"{colors.get(verdict, '⚪')} {verdict}")
     c1, c2, c3 = st.columns(3)
     c1.metric("Risk score", f"{score:.1f} / 100")
@@ -81,36 +89,47 @@ def render_result(result: dict[str, Any]) -> None:
     else:
         st.caption("No indicators were matched. This is not proof that the content is safe.")
     with st.expander("Technical details"):
-        st.json({
-            "model_version": result.get("model_version", "none"),
-            "evidence_sources": result.get("evidence_sources", []),
-            "sender_authenticity": result.get("sender_authenticity", "not_assessed"),
-            "timestamp": result.get("timestamp"),
-        })
+        st.json(
+            {
+                "model_version": result.get("model_version", "none"),
+                "evidence_sources": result.get("evidence_sources", []),
+                "sender_authenticity": result.get("sender_authenticity", "not_assessed"),
+                "timestamp": result.get("timestamp"),
+            }
+        )
 
 
 def main() -> None:
-    st.set_page_config(page_title="Digital Kavach", page_icon="🛡️",
-                       layout="wide", initial_sidebar_state="expanded")
-    st.markdown("""
+    st.set_page_config(
+        page_title="Digital Kavach", page_icon="🛡️", layout="wide", initial_sidebar_state="expanded"
+    )
+    st.markdown(
+        """
     <style>
       .block-container {padding-top: 2rem; padding-bottom: 3rem; max-width: 1250px;}
       [data-testid="stMetric"] {background: rgba(128,128,128,.08); padding: 14px; border-radius: 12px;}
       .dk-subtitle {color: var(--text-color); opacity: .72; margin-top: -12px;}
     </style>
-    """, unsafe_allow_html=True)
+    """,
+        unsafe_allow_html=True,
+    )
     st.title("🛡️ Digital Kavach")
-    st.markdown('<p class="dk-subtitle">Offline-first scam and phishing analysis • Local Python engine • No paid AI API</p>',
-                unsafe_allow_html=True)
+    st.markdown(
+        '<p class="dk-subtitle">Offline-first scam and phishing analysis • Local Python engine • No paid AI API</p>',
+        unsafe_allow_html=True,
+    )
 
     with st.sidebar:
         st.header("Scanner")
-        scan_type = st.selectbox("Analysis type", ["auto", "message", "url", "qr"],
-                                 format_func=lambda x: x.upper())
+        scan_type = st.selectbox(
+            "Analysis type", ["auto", "message", "url", "qr"], format_func=lambda x: x.upper()
+        )
         st.caption("Auto detects a plain URL or analyses other content as a message.")
         sender = st.text_input("Sender (optional)", placeholder="e.g. BANK or unknown number")
         st.divider()
-        st.caption("Privacy: this UI disables prediction-log writes. Submitted content is processed locally by the detector.")
+        st.caption(
+            "Privacy: this UI disables prediction-log writes. Submitted content is processed locally by the detector."
+        )
 
     scan_tab, status_tab, about_tab = st.tabs(["🔍 Scan", "📊 System status", "ℹ️ About"])
     with scan_tab:
@@ -125,7 +144,9 @@ def main() -> None:
         with left:
             scan_clicked = st.button("Analyse safely", type="primary", use_container_width=True)
         with right:
-            st.caption("Submitted URLs are analysed by the local engine; the UI does not open them.")
+            st.caption(
+                "Submitted URLs are analysed by the local engine; the UI does not open them."
+            )
         if scan_clicked:
             if not value.strip():
                 st.warning("Enter a message, URL or QR payload first.")
@@ -137,7 +158,9 @@ def main() -> None:
                 except (TypeError, ValueError) as exc:
                     st.error(str(exc))
                 except Exception as exc:  # noqa: BLE001
-                    st.error(f"Analysis could not complete ({type(exc).__name__}). Treat the input as unverified.")
+                    st.error(
+                        f"Analysis could not complete ({type(exc).__name__}). Treat the input as unverified."
+                    )
         previous = st.session_state.get("dk_last_result")
         if previous:
             st.divider()
@@ -154,14 +177,21 @@ def main() -> None:
             b.metric("Prediction logging", "Disabled in this UI")
             st.write(f"**Database:** {status['database_status']}")
             if status["database_counts"]:
-                st.dataframe([{"table": key, "records": value}
-                              for key, value in status["database_counts"].items()],
-                             use_container_width=True, hide_index=True)
+                st.dataframe(
+                    [
+                        {"table": key, "records": value}
+                        for key, value in status["database_counts"].items()
+                    ],
+                    use_container_width=True,
+                    hide_index=True,
+                )
             st.markdown("**Model artifacts found**")
             if status["models"]:
                 st.dataframe(status["models"], use_container_width=True, hide_index=True)
             else:
-                st.info("No saved .joblib model artifacts found. Rule and knowledge-base detection remains available.")
+                st.info(
+                    "No saved .joblib model artifacts found. Rule and knowledge-base detection remains available."
+                )
         except Exception as exc:  # noqa: BLE001
             st.warning(f"Some status information is unavailable ({type(exc).__name__}).")
 

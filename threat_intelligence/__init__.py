@@ -7,8 +7,10 @@ Separation of evidence classes is deliberate and must not be collapsed:
   popularity_baseline    - popularity rank, NOT a safety certificate
   government_advisory    - narrative advisory metadata, NOT labelled records
 """
+
 from __future__ import annotations
-from dataclasses import dataclass, field, asdict
+
+from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from datasets.downloaders import utcnow
@@ -18,7 +20,7 @@ from datasets.downloaders import utcnow
 class FeedResult:
     name: str
     category: str
-    status: str = "pending"      # ok | failed | disabled | partial
+    status: str = "pending"  # ok | failed | disabled | partial
     records: list[dict[str, Any]] = field(default_factory=list)
     record_count: int = 0
     source_url: str = ""
@@ -35,7 +37,7 @@ class FeedResult:
         d["record_count"] = len(self.records)
         return d
 
-    def finish(self) -> "FeedResult":
+    def finish(self) -> FeedResult:
         self.record_count = len(self.records)
         if self.records and self.status == "pending":
             self.status = "ok"

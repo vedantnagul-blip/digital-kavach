@@ -1,6 +1,9 @@
 """Shared logging setup."""
+
 from __future__ import annotations
+
 import logging
+
 from .settings import SETTINGS
 
 

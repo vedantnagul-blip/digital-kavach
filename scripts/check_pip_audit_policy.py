@@ -4,12 +4,13 @@ The full, unfiltered pip-audit JSON report is always preserved. This policy only
 accepts the exact Pillow advisory/version reviewed in the exception register;
 all other findings and audit execution errors remain blocking.
 """
+
 from __future__ import annotations
 
 import argparse
 import json
 import sys
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -20,7 +21,7 @@ def evaluate_report(
     exceptions: dict[str, Any],
     today: date | None = None,
 ) -> tuple[bool, str]:
-    today = today or datetime.now(timezone.utc).date()
+    today = today or datetime.now(UTC).date()
     dependencies = report.get("dependencies")
     if not isinstance(dependencies, list):
         return False, "Invalid pip-audit report: dependencies must be a list."
@@ -44,13 +45,15 @@ def evaluate_report(
                     f"Invalid advisory metadata for {package or 'unknown package'}: "
                     "aliases and fix_versions must both be explicit lists."
                 )
-            findings.append((
-                package,
-                version,
-                str(vulnerability["id"]),
-                [str(alias) for alias in aliases],
-                [str(fix) for fix in fix_versions],
-            ))
+            findings.append(
+                (
+                    package,
+                    version,
+                    str(vulnerability["id"]),
+                    [str(alias) for alias in aliases],
+                    [str(fix) for fix in fix_versions],
+                )
+            )
 
     if not findings:
         if audit_exit_code != 0:
@@ -74,15 +77,21 @@ def evaluate_report(
     rejected: list[str] = []
     for package, version, vuln_id, aliases, reported_fix_versions in findings:
         identifiers = {vuln_id, *aliases}
-        match = next((
-            item for item in registered
-            if isinstance(item, dict)
-            and str(item.get("package", "")).lower().replace("_", "-") == package
-            and identifiers.intersection({
-                str(item.get("vulnerability_id", "")),
-                *(str(alias) for alias in item.get("aliases", [])),
-            })
-        ), None)
+        match = next(
+            (
+                item
+                for item in registered
+                if isinstance(item, dict)
+                and str(item.get("package", "")).lower().replace("_", "-") == package
+                and identifiers.intersection(
+                    {
+                        str(item.get("vulnerability_id", "")),
+                        *(str(alias) for alias in item.get("aliases", [])),
+                    }
+                )
+            ),
+            None,
+        )
         label = f"{package} {version} {vuln_id}"
         if match is None:
             rejected.append(label + " (not explicitly allowlisted)")

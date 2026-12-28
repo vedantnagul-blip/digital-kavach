@@ -8,7 +8,6 @@ from types import SimpleNamespace
 
 import pytest
 
-
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -25,8 +24,8 @@ def test_streamlit_app_starts_without_script_exception():
 
 
 def test_streamlit_engine_disables_prediction_logging(monkeypatch):
-    import detection.risk_engine
     import app
+    import detection.risk_engine
 
     calls = []
 
@@ -90,9 +89,9 @@ def test_scan_input_propagates_detector_error_for_safe_ui_handling(monkeypatch):
 
 
 def test_runtime_status_survives_missing_models_and_database(monkeypatch):
+    import app
     import database.repository
     import models.prediction
-    import app
 
     monkeypatch.setattr(models.prediction, "available_models", lambda: [])
     monkeypatch.setattr(

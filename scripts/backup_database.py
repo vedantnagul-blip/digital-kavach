@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Create and verify a consistent SQLite backup using SQLite's backup API."""
+
 from __future__ import annotations
 
 import argparse

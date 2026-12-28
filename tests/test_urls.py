@@ -1,14 +1,14 @@
-import json
 import sys
 from pathlib import Path
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import pandas as pd
 import pytest
 
+from database.repository import ThreatIndex
 from detection.risk_engine import RiskEngine
 from detection.url_detector import URLDetector, analyse_upi_uri
-from database.repository import ThreatIndex
 
 
 @pytest.fixture(scope="module")
@@ -16,20 +16,29 @@ def engine():
     return RiskEngine(log_predictions=False)
 
 
-@pytest.mark.parametrize("url", [
-    "https://www.sbi.co.in/", "https://www.hdfcbank.com/",
-    "https://www.icicibank.com/", "https://www.axisbank.com/",
-])
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://www.sbi.co.in/",
+        "https://www.hdfcbank.com/",
+        "https://www.icicibank.com/",
+        "https://www.axisbank.com/",
+    ],
+)
 def test_official_domains_are_safe(engine, url):
     assert engine.scan_url(url).verdict == "SAFE"
 
 
-@pytest.mark.parametrize("url", [
-    "https://sb1.example/verify", "https://paypa1.example/login",
-    "https://sbi.co.in.login-verify.example/",
-    "https://phonepe-secure.example.net/refund",
-    "https://192.168.1.44/secure-login.example",
-])
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://sb1.example/verify",
+        "https://paypa1.example/login",
+        "https://sbi.co.in.login-verify.example/",
+        "https://phonepe-secure.example.net/refund",
+        "https://192.168.1.44/secure-login.example",
+    ],
+)
 def test_lookalike_domains_are_not_safe(engine, url):
     assert engine.scan_url(url).verdict != "SAFE"
 
@@ -47,10 +56,15 @@ def test_http_alone_is_not_fraud(engine):
 def test_https_does_not_prove_safety():
     # A verified threat match on an HTTPS URL must still be SCAM.
     idx = ThreatIndex()
-    idx.phishing_urls = {"https://secure-login.example/": {
-        "category": "verified_phishing", "source": "test", "confidence": 0.95}}
-    from detection.url_detector import URLDetector
+    idx.phishing_urls = {
+        "https://secure-login.example/": {
+            "category": "verified_phishing",
+            "source": "test",
+            "confidence": 0.95,
+        }
+    }
     from detection.risk_engine import RiskEngine
+
     e = RiskEngine(index=idx, log_predictions=False)
     e.url_detector = URLDetector(idx)
     assert e.scan_url("https://secure-login.example/").verdict == "SCAM"
@@ -87,6 +101,7 @@ def test_offline_operation_no_network(monkeypatch):
 
     def forbidden(*a, **k):
         raise AssertionError("network access attempted during scanning")
+
     monkeypatch.setattr(requests, "get", forbidden)
     monkeypatch.setattr(requests, "post", forbidden)
     e = RiskEngine(log_predictions=False)

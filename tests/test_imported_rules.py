@@ -2,8 +2,16 @@ from detection.imported_rule_engine import match_imported_rules
 
 
 def _rule(rule_id, family, kind, pattern, **extra):
-    return {"id": rule_id, "family": family, "type": kind, "pattern": pattern,
-            "flags": "i", "weight": 60, "description": "test rule", **extra}
+    return {
+        "id": rule_id,
+        "family": family,
+        "type": kind,
+        "pattern": pattern,
+        "flags": "i",
+        "weight": 60,
+        "description": "test rule",
+        **extra,
+    }
 
 
 def test_imported_regex_matches_case_and_unicode_normalization():
@@ -13,16 +21,26 @@ def test_imported_regex_matches_case_and_unicode_normalization():
 
 
 def test_imported_keyword_proximity_requires_both_indicators():
-    rule = _rule("r_test_2", "digital_arrest", "keyword_proximity", "case",
-                 secondaryPattern=r"money\s*laundering", proximityChars=80)
+    rule = _rule(
+        "r_test_2",
+        "digital_arrest",
+        "keyword_proximity",
+        "case",
+        secondaryPattern=r"money\s*laundering",
+        proximityChars=80,
+    )
     assert match_imported_rules("A case about money laundering", [rule])
     assert not match_imported_rules("A case about a parcel", [rule])
 
 
 def test_challan_domain_rule_uses_allowlist_and_message_context():
-    rule = _rule("r_test_3", "fake_challan", "url_domain_rule",
-                 "challan_link_not_in_allowlist",
-                 allowlist=["echallan.gov.in", "parivahan.gov.in"])
+    rule = _rule(
+        "r_test_3",
+        "fake_challan",
+        "url_domain_rule",
+        "challan_link_not_in_allowlist",
+        allowlist=["echallan.gov.in", "parivahan.gov.in"],
+    )
     assert match_imported_rules("E-challan due https://fake.example/pay", [rule])
     assert not match_imported_rules("E-challan due https://echallan.gov.in/pay", [rule])
     assert not match_imported_rules("Visit https://fake.example/pay", [rule])
@@ -39,21 +57,21 @@ def test_url_rule_sensitive_path_and_suspicious_tld():
 
 
 def test_upi_collect_receive_rule_requires_collect_and_receive_context():
-    rule = _rule("r_test_7", "upi_collect_trap", "upi_rule",
-                 "collect_intent_marked_as_receive")
+    rule = _rule("r_test_7", "upi_collect_trap", "upi_rule", "collect_intent_marked_as_receive")
     assert match_imported_rules("Approve UPI collect request to receive refund", [rule])
     assert not match_imported_rules("Your UPI payment was successful", [rule])
 
 
 def test_upi_claimed_brand_and_payee_mismatch():
     rule = _rule("r_test_8", "qr_impersonation", "upi_rule", "claimed_name_mismatch")
-    assert match_imported_rules("HDFC refund: pay using upi://pay?pa=merchant%40ybl&pn=Local%20Shop", [rule])
+    assert match_imported_rules(
+        "HDFC refund: pay using upi://pay?pa=merchant%40ybl&pn=Local%20Shop", [rule]
+    )
     assert not match_imported_rules("HDFC refund: upi://pay?pa=hdfc%40okhdfcbank&pn=HDFC", [rule])
 
 
 def test_utr_structure_rule_requires_non_twelve_digit_reference():
-    rule = _rule("r_test_9", "fake_payment_screenshot", "structure_rule",
-                 "utr_digits_not_12")
+    rule = _rule("r_test_9", "fake_payment_screenshot", "structure_rule", "utr_digits_not_12")
     assert match_imported_rules("UTR: 1234567890", [rule])
     assert not match_imported_rules("UTR: 123456789012", [rule])
 
@@ -96,6 +114,7 @@ def test_legitimate_bank_notice_does_not_match_revalidation_convergence():
 
 def test_repository_import_contains_all_594_source_rules_and_valid_patterns():
     import re
+
     from features.text_features import load_kb
 
     kb = load_kb()

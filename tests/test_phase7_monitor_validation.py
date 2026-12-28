@@ -50,17 +50,36 @@ def test_monitor_snapshot_is_privacy_safe(tmp_path):
 
 def test_validation_audit_accepts_reviewed_four_language_two_split_csv(tmp_path):
     path = tmp_path / "validation.csv"
-    fields = ["text", "label", "language", "origin", "source_id",
-              "source_revision", "license", "reviewer_id", "review_status", "split"]
+    fields = [
+        "text",
+        "label",
+        "language",
+        "origin",
+        "source_id",
+        "source_revision",
+        "license",
+        "reviewer_id",
+        "review_status",
+        "split",
+    ]
     rows = []
     for split in ("calibration", "test"):
         for index, language in enumerate(("en", "hi", "mr", "hinglish")):
             label = "scam" if index % 2 == 0 else "safe"
-            rows.append([
-                f"{split} distinct example {language}", label, language,
-                "public_dataset", f"source-{language}", "revision-1",
-                "CC-BY-4.0", "reviewer-1", "approved", split
-            ])
+            rows.append(
+                [
+                    f"{split} distinct example {language}",
+                    label,
+                    language,
+                    "public_dataset",
+                    f"source-{language}",
+                    "revision-1",
+                    "CC-BY-4.0",
+                    "reviewer-1",
+                    "approved",
+                    split,
+                ]
+            )
     with path.open("w", encoding="utf-8", newline="") as stream:
         writer = csv.writer(stream)
         writer.writerow(fields)
@@ -73,15 +92,35 @@ def test_validation_audit_accepts_reviewed_four_language_two_split_csv(tmp_path)
 
 def test_validation_audit_rejects_synthetic_or_unreviewed_rows(tmp_path):
     path = tmp_path / "validation.csv"
-    fields = ["text", "label", "language", "origin", "source_id",
-              "source_revision", "license", "reviewer_id", "review_status", "split"]
+    fields = [
+        "text",
+        "label",
+        "language",
+        "origin",
+        "source_id",
+        "source_revision",
+        "license",
+        "reviewer_id",
+        "review_status",
+        "split",
+    ]
     rows = []
     for split in ("calibration", "test"):
         for index, language in enumerate(("en", "hi", "mr", "hinglish")):
-            rows.append([
-                f"{split} synthetic {language}", "scam" if index % 2 == 0 else "safe",
-                language, "synthetic", "", "", "", "", "pending", split
-            ])
+            rows.append(
+                [
+                    f"{split} synthetic {language}",
+                    "scam" if index % 2 == 0 else "safe",
+                    language,
+                    "synthetic",
+                    "",
+                    "",
+                    "",
+                    "",
+                    "pending",
+                    split,
+                ]
+            )
     with path.open("w", encoding="utf-8", newline="") as stream:
         writer = csv.writer(stream)
         writer.writerow(fields)

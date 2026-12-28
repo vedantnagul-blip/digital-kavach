@@ -1,4 +1,5 @@
 """Input validation tests for model evaluation metrics."""
+
 import numpy as np
 import pytest
 

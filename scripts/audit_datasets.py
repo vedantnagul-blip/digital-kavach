@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Audit committed message datasets without downloading or modifying source data."""
+
 from __future__ import annotations
 
 import argparse
@@ -16,8 +17,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from datasets.registry import SOURCES  # noqa: E402
 from datasets.preprocessing import normalize_url  # noqa: E402
+from datasets.registry import SOURCES  # noqa: E402
 
 DATA = ROOT / "data"
 REPORT = DATA / "reports" / "dataset_audit.json"
@@ -38,9 +39,14 @@ def audit_csv(path: Path) -> dict[str, Any]:
 
     record_field = "text" if "text" in columns else "url" if "url" in columns else ""
     label_field = "label" if "label" in columns else "label_bin" if "label_bin" in columns else ""
-    missing_columns = [name for name, present in (
-        ("text or url", bool(record_field)), ("label or label_bin", bool(label_field))
-    ) if not present]
+    missing_columns = [
+        name
+        for name, present in (
+            ("text or url", bool(record_field)),
+            ("label or label_bin", bool(label_field)),
+        )
+        if not present
+    ]
     labels = Counter()
     languages = Counter()
     patterns = Counter()
@@ -69,7 +75,9 @@ def audit_csv(path: Path) -> dict[str, Any]:
         if pattern:
             patterns[pattern] += 1
         if record:
-            normalized_record = normalize_url(record) if record_field == "url" else _normalise_text(record)
+            normalized_record = (
+                normalize_url(record) if record_field == "url" else _normalise_text(record)
+            )
             exact_records[normalized_record].add(label)
             record_counts[normalized_record] += 1
         row_key = tuple(sorted((str(k), str(v or "")) for k, v in row.items()))
@@ -99,11 +107,18 @@ def audit_csv(path: Path) -> dict[str, Any]:
         "missing_label_rows": missing_label,
         "invalid_label_rows": invalid_labels,
         "exact_duplicate_rows": duplicate_rows,
-        "duplicate_normalized_record_groups": sum(1 for count in record_counts.values() if count > 1),
-        "duplicate_normalized_record_rows": sum(count - 1 for count in record_counts.values() if count > 1),
+        "duplicate_normalized_record_groups": sum(
+            1 for count in record_counts.values() if count > 1
+        ),
+        "duplicate_normalized_record_rows": sum(
+            count - 1 for count in record_counts.values() if count > 1
+        ),
         "conflicting_exact_record_groups": conflicting_record_groups,
-        "status": "ok" if not (missing_columns or empty_records or missing_label or invalid_labels) else "review_required",
+        "status": "ok"
+        if not (missing_columns or empty_records or missing_label or invalid_labels)
+        else "review_required",
     }
+
 
 def build_audit(data_root: Path = DATA) -> dict[str, Any]:
     """Audit tracked synthetic datasets and identify exact holdout overlap."""
@@ -116,20 +131,31 @@ def build_audit(data_root: Path = DATA) -> dict[str, Any]:
             files.append(candidate)
     datasets = [audit_csv(path) for path in files]
 
-    train_paths = [synthetic_dir / "indian_scam_messages.csv",
-                   synthetic_dir / "indian_hard_negatives.csv"]
+    train_paths = [
+        synthetic_dir / "indian_scam_messages.csv",
+        synthetic_dir / "indian_hard_negatives.csv",
+    ]
     train_paths = [path for path in train_paths if path.exists()]
     holdout_path = synthetic_dir / "indian_holdout_eval.csv"
     overlap: dict[str, Any] = {"checked": False, "exact_text_overlap_rows": None}
     if train_paths and holdout_path.exists():
+
         def texts(path: Path) -> set[str]:
             with path.open("r", encoding="utf-8-sig", newline="") as stream:
-                return {_normalise_text(row.get("text", "")) for row in csv.DictReader(stream)
-                        if _normalise_text(row.get("text", ""))}
+                return {
+                    _normalise_text(row.get("text", ""))
+                    for row in csv.DictReader(stream)
+                    if _normalise_text(row.get("text", ""))
+                }
+
         training_texts = set().union(*(texts(path) for path in train_paths))
         common = training_texts & texts(holdout_path)
-        overlap = {"checked": True, "training_files_checked": [p.name for p in train_paths],
-                   "exact_text_overlap_rows": len(common), "overlap_detected": bool(common)}
+        overlap = {
+            "checked": True,
+            "training_files_checked": [p.name for p in train_paths],
+            "exact_text_overlap_rows": len(common),
+            "overlap_detected": bool(common),
+        }
 
     warnings = [
         "Synthetic Indian-language messages are not independent human-labelled traffic.",
@@ -146,14 +172,20 @@ def build_audit(data_root: Path = DATA) -> dict[str, Any]:
         "warnings": warnings,
         "dataset_count": len(datasets),
         "source_licensing": {
-            key: {"name": spec.name, "licence": spec.licence,
-                  "usage_restrictions": spec.usage_restrictions,
-                  "verification_status": spec.verification_status}
+            key: {
+                "name": spec.name,
+                "licence": spec.licence,
+                "usage_restrictions": spec.usage_restrictions,
+                "verification_status": spec.verification_status,
+            }
             for key, spec in SOURCES.items()
         },
         "total_rows": sum(item["rows"] for item in datasets),
-        "status": ("review_required" if any(item["status"] != "ok" for item in datasets)
-                   or overlap.get("overlap_detected") else "audited_with_limitations"),
+        "status": (
+            "review_required"
+            if any(item["status"] != "ok" for item in datasets) or overlap.get("overlap_detected")
+            else "audited_with_limitations"
+        ),
     }
 
 
@@ -163,7 +195,9 @@ def main() -> int:
     args = parser.parse_args()
     result = build_audit()
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    args.output.write_text(
+        json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
     print(json.dumps(result, indent=2, ensure_ascii=False))
     return 1 if result["status"] == "review_required" else 0
 

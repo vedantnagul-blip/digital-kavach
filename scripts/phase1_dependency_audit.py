@@ -5,11 +5,11 @@ This is static analysis, not a runtime import tracer. Dynamic import targets,
 entry points supplied externally, plugin discovery and conditional runtime
 behavior may not be fully resolvable.
 """
+
 from __future__ import annotations
 
 import ast
 import json
-import re
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -37,9 +37,7 @@ def resolve_relative(current: str, level: int, imported: str | None, *, is_packa
     return ".".join(part for part in [*package, suffix] if part)
 
 
-def is_unresolved_project_import(
-    target: str, modules: set[str], top_levels: set[str]
-) -> bool:
+def is_unresolved_project_import(target: str, modules: set[str], top_levels: set[str]) -> bool:
     """Return whether a project-local dotted target is absent from the tree."""
     root_name = target.split(".")[0]
     if root_name not in top_levels:
@@ -53,7 +51,8 @@ def is_unresolved_project_import(
 
 def main() -> int:
     files = sorted(
-        p for p in ROOT.rglob("*.py")
+        p
+        for p in ROOT.rglob("*.py")
         if not any(part in EXCLUDED for part in p.parts)
         and "reports" not in p.relative_to(ROOT).parts[:1]
     )
@@ -83,7 +82,9 @@ def main() -> int:
             if isinstance(node, ast.Import):
                 targets = [(alias.name, node.lineno) for alias in node.names]
             elif isinstance(node, ast.ImportFrom):
-                target = resolve_relative(current, node.level, node.module, is_package=(path.name == "__init__.py"))
+                target = resolve_relative(
+                    current, node.level, node.module, is_package=(path.name == "__init__.py")
+                )
                 targets = [(target, node.lineno)] if target else []
             else:
                 targets = []
@@ -91,27 +92,37 @@ def main() -> int:
             for target, line in targets:
                 root_name = target.split(".")[0]
                 if target in modules or any(name.startswith(target + ".") for name in modules):
-                    internal_edges.append({
-                        "source": current, "target": target,
-                        "path": str(path.relative_to(ROOT)), "line": line,
-                        "kind": "static_import"
-                    })
+                    internal_edges.append(
+                        {
+                            "source": current,
+                            "target": target,
+                            "path": str(path.relative_to(ROOT)),
+                            "line": line,
+                            "kind": "static_import",
+                        }
+                    )
                 elif is_unresolved_project_import(target, set(modules), top_levels):
                     # Namespace packages and generated modules may be legitimate;
                     # keep unresolved targets visible for manual review.
-                    unresolved.append({
-                        "source": current,
-                        "target": target,
-                        "path": str(path.relative_to(ROOT)),
-                        "line": line,
-                        "reason": "project import target does not resolve to a tracked Python module"
-                    })
+                    unresolved.append(
+                        {
+                            "source": current,
+                            "target": target,
+                            "path": str(path.relative_to(ROOT)),
+                            "line": line,
+                            "reason": "project import target does not resolve to a tracked Python module",
+                        }
+                    )
                 elif root_name in top_levels:
-                    internal_edges.append({
-                        "source": current, "target": root_name,
-                        "path": str(path.relative_to(ROOT)), "line": line,
-                        "kind": "static_import"
-                    })
+                    internal_edges.append(
+                        {
+                            "source": current,
+                            "target": root_name,
+                            "path": str(path.relative_to(ROOT)),
+                            "line": line,
+                            "kind": "static_import",
+                        }
+                    )
                 elif root_name in stdlib:
                     continue
                 else:
@@ -119,20 +130,22 @@ def main() -> int:
 
             if isinstance(node, ast.Call):
                 func = node.func
-                is_dynamic = (
-                    isinstance(func, ast.Name) and func.id == "__import__"
-                ) or (
+                is_dynamic = (isinstance(func, ast.Name) and func.id == "__import__") or (
                     isinstance(func, ast.Attribute)
                     and func.attr == "import_module"
                     and isinstance(func.value, ast.Name)
                     and func.value.id == "importlib"
                 )
                 if is_dynamic:
-                    dynamic.append({
-                        "path": str(path.relative_to(ROOT)),
-                        "line": node.lineno,
-                        "expression": ast.unparse(node) if hasattr(ast, "unparse") else "dynamic import"
-                    })
+                    dynamic.append(
+                        {
+                            "path": str(path.relative_to(ROOT)),
+                            "line": node.lineno,
+                            "expression": ast.unparse(node)
+                            if hasattr(ast, "unparse")
+                            else "dynamic import",
+                        }
+                    )
 
     adjacency: dict[str, set[str]] = defaultdict(set)
     for edge in internal_edges:
@@ -184,16 +197,19 @@ def main() -> int:
             "Dynamic import targets and plugin discovery may not be statically resolvable.",
             "Conditional imports are recorded as edges but runtime reachability is not proven.",
             "A static cycle is a review candidate, not proof that runtime import fails.",
-            "Only Python source files present in this checkout are inspected."
+            "Only Python source files present in this checkout are inspected.",
         ],
         "module_count": len(modules),
-        "modules": [{"module": name, "path": str(path.relative_to(ROOT))} for name, path in sorted(modules.items())],
+        "modules": [
+            {"module": name, "path": str(path.relative_to(ROOT))}
+            for name, path in sorted(modules.items())
+        ],
         "entry_point_candidates": sorted(set(entry_candidates)),
         "internal_import_edges": internal_edges,
         "dynamic_import_sites": dynamic,
         "unresolved_imports": unresolved,
         "parse_errors": parse_errors,
-        "circular_import_components": cycles
+        "circular_import_components": cycles,
     }
     dependency_report = {
         "schema_version": 1,
@@ -205,8 +221,8 @@ def main() -> int:
         "limitations": [
             "Import names are not guaranteed to equal distribution names.",
             "This is not a lockfile or a complete transitive dependency/SBOM audit.",
-            "Optional and platform-conditional imports require manual review."
-        ]
+            "Optional and platform-conditional imports require manual review.",
+        ],
     }
 
     REPORTS.mkdir(parents=True, exist_ok=True)
@@ -235,30 +251,38 @@ def main() -> int:
         "",
         "## Dynamic import sites",
         "",
-        *([f"- {x['path']}:{x['line']} — `{x['expression']}`" for x in dynamic] or ["- None detected by this static pass."]),
+        *(
+            [f"- {x['path']}:{x['line']} — `{x['expression']}`" for x in dynamic]
+            or ["- None detected by this static pass."]
+        ),
         "",
         "## Parse errors",
         "",
         *([f"- {x['path']}: {x['error']}" for x in parse_errors] or ["- None."]),
         "",
-        "Machine-readable details: `reports/phase1/import_graph.json` and `reports/phase1/dependency_graph.json`."
+        "Machine-readable details: `reports/phase1/import_graph.json` and `reports/phase1/dependency_graph.json`.",
     ]
     (ROOT / "docs" / "PHASE_1" / "DEPENDENCY_IMPORT_GRAPH.md").write_text(
         "\n".join(summary) + "\n", encoding="utf-8"
     )
-    print(json.dumps({
-        "module_count": len(modules),
-        "internal_import_edges": len(internal_edges),
-        "external_import_roots": len(external),
-        "dynamic_import_sites": len(dynamic),
-        "parse_errors": len(parse_errors),
-        "circular_import_components": cycles,
-        "reports": [
-            "reports/phase1/import_graph.json",
-            "reports/phase1/dependency_graph.json",
-            "docs/PHASE_1/DEPENDENCY_IMPORT_GRAPH.md"
-        ]
-    }, indent=2))
+    print(
+        json.dumps(
+            {
+                "module_count": len(modules),
+                "internal_import_edges": len(internal_edges),
+                "external_import_roots": len(external),
+                "dynamic_import_sites": len(dynamic),
+                "parse_errors": len(parse_errors),
+                "circular_import_components": cycles,
+                "reports": [
+                    "reports/phase1/import_graph.json",
+                    "reports/phase1/dependency_graph.json",
+                    "docs/PHASE_1/DEPENDENCY_IMPORT_GRAPH.md",
+                ],
+            },
+            indent=2,
+        )
+    )
     return 1 if parse_errors else 0
 
 

@@ -6,6 +6,7 @@ archives into a caller-selected output directory, preserves the original ZIPs,
 computes SHA-256, validates archive safety and parses record counts. It never
 trains a model and never treats acquisition as dataset acceptance.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -15,11 +16,10 @@ import io
 import json
 import os
 import re
-import sys
 import urllib.error
 import urllib.request
 import zipfile
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -51,7 +51,7 @@ SOURCES = {
 
 
 def utc_now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+    return datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
 def sha256_bytes(data: bytes) -> str:
@@ -113,15 +113,25 @@ def parse_archive(source_id: str, archive_bytes: bytes) -> tuple[int, dict]:
         members = safe_members(archive)
         files = [m for m in members if not m.is_dir()]
         if source_id == "uci_sms_spam_228":
-            candidates = [m for m in files if Path(m.filename).name.casefold() == "smsspamcollection"]
+            candidates = [
+                m for m in files if Path(m.filename).name.casefold() == "smsspamcollection"
+            ]
             if len(candidates) != 1:
-                raise ValueError(f"expected exactly one SMSSpamCollection member, found {len(candidates)}")
+                raise ValueError(
+                    f"expected exactly one SMSSpamCollection member, found {len(candidates)}"
+                )
             count = count_sms_records(archive.read(candidates[0]))
             details = {"data_member": candidates[0].filename, "columns": ["label", "message"]}
         else:
-            candidates = [m for m in files if Path(m.filename).name.casefold() == "phiusiil_phishing_url_dataset.csv"]
+            candidates = [
+                m
+                for m in files
+                if Path(m.filename).name.casefold() == "phiusiil_phishing_url_dataset.csv"
+            ]
             if len(candidates) != 1:
-                raise ValueError(f"expected exactly one PhiUSIIL CSV member, found {len(candidates)}")
+                raise ValueError(
+                    f"expected exactly one PhiUSIIL CSV member, found {len(candidates)}"
+                )
             count, columns = count_phiusiil_records(archive.read(candidates[0]))
             details = {"data_member": candidates[0].filename, "columns": columns}
     return count, details
@@ -131,8 +141,12 @@ def download_official(url: str) -> tuple[bytes, dict]:
     parsed = urlparse(url)
     if parsed.scheme != "https" or parsed.hostname != "archive.ics.uci.edu":
         raise ValueError("download URL is not on the HTTPS UCI publisher host")
-    request = urllib.request.Request(url, headers={"User-Agent": "DigitalKavach-Phase2-Acquirer/1.0"})
-    with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
+    request = urllib.request.Request(
+        url, headers={"User-Agent": "DigitalKavach-Phase2-Acquirer/1.0"}
+    )
+    # URL is pinned to https://archive.ics.uci.edu before opening and the post-redirect
+    # URL is re-validated against the same allowlist (B310 justified).
+    with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:  # nosec B310
         final = urlparse(response.geturl())
         if final.scheme != "https" or final.hostname != "archive.ics.uci.edu":
             raise ValueError("redirect left the allowlisted UCI publisher host")
@@ -162,7 +176,7 @@ def download_official(url: str) -> tuple[bytes, dict]:
 
 def acquire_one(source_id: str, root: Path) -> dict:
     spec = SOURCES[source_id]
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     raw_dir = root / "raw" / source_id
     manifest_dir = root / "manifests"
     raw_dir.mkdir(parents=True, exist_ok=True)
@@ -238,10 +252,19 @@ def acquire_one(source_id: str, root: Path) -> dict:
         "attribution": spec["citation"],
     }
     manifest_path = manifest_dir / f"{source_id}.json"
-    manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    return {"source_id": source_id, "status": "acquired_unvalidated", "records": records,
-            "bytes": len(data), "sha256": digest, "archive": str(archive_path),
-            "manifest": str(manifest_path), "validation": manifest["validation"]}
+    manifest_path.write_text(
+        json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    return {
+        "source_id": source_id,
+        "status": "acquired_unvalidated",
+        "records": records,
+        "bytes": len(data),
+        "sha256": digest,
+        "archive": str(archive_path),
+        "manifest": str(manifest_path),
+        "validation": manifest["validation"],
+    }
 
 
 def main() -> int:
@@ -257,18 +280,28 @@ def main() -> int:
         try:
             results.append(acquire_one(source_id, root))
         except (OSError, ValueError, zipfile.BadZipFile, urllib.error.URLError) as exc:
-            failures.append({"source_id": source_id, "status": "failed", "error": f"{type(exc).__name__}: {exc}"})
+            failures.append(
+                {
+                    "source_id": source_id,
+                    "status": "failed",
+                    "error": f"{type(exc).__name__}: {exc}",
+                }
+            )
     report = {
         "schema_version": "1.0.0",
         "generated_at": utc_now(),
         "collector_version": VERSION,
         "results": results,
         "failures": failures,
-        "acceptance_status": "BLOCKED" if failures or len(results) != len(selected) else "ACQUIRED_UNVALIDATED",
+        "acceptance_status": "BLOCKED"
+        if failures or len(results) != len(selected)
+        else "ACQUIRED_UNVALIDATED",
         "notice": "Acquisition evidence only. No dataset is accepted for training; independent review and leakage-safe split evidence remain mandatory.",
     }
     root.mkdir(parents=True, exist_ok=True)
-    (root / "acquisition_report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    (root / "acquisition_report.json").write_text(
+        json.dumps(report, indent=2) + "\n", encoding="utf-8"
+    )
     print(json.dumps(report, indent=2))
     return 1 if failures else 0
 

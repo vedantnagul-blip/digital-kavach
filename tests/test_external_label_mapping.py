@@ -1,4 +1,5 @@
 """Regression tests for external URL evaluation label semantics."""
+
 import numpy as np
 import pytest
 

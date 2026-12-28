@@ -9,16 +9,18 @@ Four evidence classes stay separate:
 Verdicts: SAFE / SUSPICIOUS / SCAM. Model outputs are bounded signals, never
 guaranteed real-world fraud probabilities.
 """
+
 from __future__ import annotations
+
 import re
 from typing import Any
 
 from config.logging_config import get_logger
 from database.repository import Repository, ThreatIndex
 from detection import DetectionResult, RiskResult, Signal
+from detection.evidence_aggregator import EvidenceAggregator
 from detection.message_detector import MessageDetector
 from detection.url_detector import URLDetector, analyse_upi_uri
-from detection.evidence_aggregator import EvidenceAggregator
 
 log = get_logger("detection.risk_engine")
 
@@ -40,6 +42,8 @@ def _validate_scan_input(value: str | None, *, field: str, max_chars: int) -> st
     if len(value) > max_chars:
         raise ValueError(f"{field} exceeds the {max_chars}-character scan limit")
     return value
+
+
 BARE_URL_RE = re.compile(
     r"(?i)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}"
     r"(?::\d{1,5})?(?:[/?#][^\s]*)?$"
@@ -72,8 +76,10 @@ class RiskEngine:
         unverified = self._sum(s, {"threat_intelligence_unverified"})
         verified = max(verified, min(unverified, 45.0) * 0.7)
 
-        domain = self._sum(s, {"domain_reputation", "brand_impersonation", "embedded_url", "url_ml",
-                               "url_structure"})
+        domain = self._sum(
+            s,
+            {"domain_reputation", "brand_impersonation", "embedded_url", "url_ml", "url_structure"},
+        )
         domain = max(0.0, min(100.0, domain))
 
         # The emitted ML signal is the sole scoring input. ml_score in details
@@ -85,16 +91,21 @@ class RiskEngine:
         return {
             "message_content_risk": round(message, 2),
             "domain_reputation_risk": round(domain, 2),
-            "sender_authenticity_risk": 0.0,       # deliberately separate
+            "sender_authenticity_risk": 0.0,  # deliberately separate
             "verified_threat_intelligence": round(verified, 2),
         }
 
     def _combine(self, res: DetectionResult) -> RiskResult:
         if any(signal.id == "ERROR_HANDLED" for signal in res.signals):
-            return self._error_result(res.input_type, res.value, RuntimeError("analysis error handled"))
+            return self._error_result(
+                res.input_type, res.value, RuntimeError("analysis error handled")
+            )
         dims = self._dimensions(res)
-        m, dom, ver = (dims["message_content_risk"], dims["domain_reputation_risk"],
-                       dims["verified_threat_intelligence"])
+        m, dom, ver = (
+            dims["message_content_risk"],
+            dims["domain_reputation_risk"],
+            dims["verified_threat_intelligence"],
+        )
         active = [v for v in (m, dom) if v > 0]
         if len(active) == 2:
             score = 0.55 * dom + 0.45 * m
@@ -105,8 +116,13 @@ class RiskEngine:
         score = max(score, ver)
 
         # Strong, corroborated behavioural evidence can reach SCAM without a feed match.
-        critical = [s for s in res.signals if s.group == "message_behaviour"
-                    and s.id.startswith("pattern_") and s.confidence >= 0.9]
+        critical = [
+            s
+            for s in res.signals
+            if s.group == "message_behaviour"
+            and s.id.startswith("pattern_")
+            and s.confidence >= 0.9
+        ]
         groups = set(res.details.get("indicator_groups", []))
         if len(critical) >= 1 and len(groups) >= 3:
             score = max(score, 78.0)
@@ -130,50 +146,68 @@ class RiskEngine:
             "bank_impersonation_identity_link",
         }
         has_high_risk_behaviour = any(
-            signal.id in high_risk_behaviour_ids and signal.weight > 0
-            for signal in res.signals
+            signal.id in high_risk_behaviour_ids and signal.weight > 0 for signal in res.signals
         )
         high_risk_context = high_risk_context or has_high_risk_behaviour
         has_legitimate_guard = bool(res.details.get("legitimate_context_guards"))
         corroborating_groups = {
-            "message_behaviour", "ml", "embedded_url", "url_ml",
-            "url_structure", "domain_reputation", "brand_impersonation",
-            "verified_threat_intelligence", "threat_intelligence_unverified",
+            "message_behaviour",
+            "ml",
+            "embedded_url",
+            "url_ml",
+            "url_structure",
+            "domain_reputation",
+            "brand_impersonation",
+            "verified_threat_intelligence",
+            "threat_intelligence_unverified",
         }
-        if (high_risk_context and not has_legitimate_guard
-                and positive_groups.intersection(corroborating_groups)):
+        if (
+            high_risk_context
+            and not has_legitimate_guard
+            and positive_groups.intersection(corroborating_groups)
+        ):
             score = max(score, SAFE_MAX + 0.1)
-            res.details["decision_floor"] = (
-                "suspicious_high_risk_request_with_corrobating_evidence"
-            )
+            res.details["decision_floor"] = "suspicious_high_risk_request_with_corrobating_evidence"
 
         # Domain heuristics are bounded evidence floors, not calibrated probabilities.
         lure_tokens = res.details.get("domain_lure_tokens", res.details.get("lure_tokens", []))
-        fake_gov = bool(res.details.get("domain_fake_government_domain",
-                                        res.details.get("fake_government_domain", False)))
-        brand_impersonation = any(s.group == "brand_impersonation" and s.weight > 0
-                                  for s in res.signals)
+        fake_gov = bool(
+            res.details.get(
+                "domain_fake_government_domain", res.details.get("fake_government_domain", False)
+            )
+        )
+        brand_impersonation = any(
+            s.group == "brand_impersonation" and s.weight > 0 for s in res.signals
+        )
         random_label = any(s.id == "random_mixed_domain_label" for s in res.signals)
-        credential_surface = any(s.id in {"credential_token_in_host", "credential_token_in_path"}
-                                 for s in res.signals)
+        credential_surface = any(
+            s.id in {"credential_token_in_host", "credential_token_in_path"} for s in res.signals
+        )
         if fake_gov:
             score = max(score, 80.0)
-        elif (len(lure_tokens) >= 2 or (brand_impersonation and lure_tokens)
-              or (random_label and credential_surface)):
+        elif (
+            len(lure_tokens) >= 2
+            or (brand_impersonation and lure_tokens)
+            or (random_label and credential_surface)
+        ):
             score = max(score, 35.0)
 
         score = round(max(0.0, min(100.0, score)), 2)
-        positive_allowlist = bool(res.details.get("positive_allowlist")
-                                  or res.details.get("domain_positive_allowlist")
-                                  or any(s.id in {"brand_official_domain", "verified_domain"}
-                                         for s in res.signals))
+        positive_allowlist = bool(
+            res.details.get("positive_allowlist")
+            or res.details.get("domain_positive_allowlist")
+            or any(s.id in {"brand_official_domain", "verified_domain"} for s in res.signals)
+        )
         # Tests and downstream integrations sometimes construct a lightweight
         # RiskEngine via __new__ to exercise _combine directly. Keep this
         # boundary robust even when __init__ was intentionally bypassed.
         aggregator = getattr(self, "evidence_aggregator", None) or EvidenceAggregator()
         aggregation = aggregator.aggregate(
-            risk_score=score, input_type=res.input_type, signals=res.signals,
-            details=res.details, positive_allowlist=positive_allowlist,
+            risk_score=score,
+            input_type=res.input_type,
+            signals=res.signals,
+            details=res.details,
+            positive_allowlist=positive_allowlist,
         )
         score, verdict = aggregation.risk_score, aggregation.verdict
         res.details["evidence_aggregation"] = aggregation.as_dict()
@@ -216,48 +250,62 @@ class RiskEngine:
                 "This is not proof of fraud. Continue normal caution: never share "
                 "an OTP, PIN or password, and open banking links only from the official app."
             )
-        out = RiskResult(risk_score=score, verdict=verdict, matched_indicators=matched,
-                         explanation=expl, evidence_sources=sources, confidence=conf,
-                         recommended_action=recommended_action,
-                         dimensions=dims,
-                         sender_authenticity=res.details.get("sender_authenticity", "not_applicable"),
-                         input_type=res.input_type,
-                         model_version=(getattr(getattr(self, "message_detector", None), "model_version", "none")
-                                        if res.input_type == "message"
-                                        else getattr(getattr(self, "url_detector", None), "model_version", "none")),
-                         model_outputs=aggregation.model_outputs,
-                         evidence_aggregation=aggregation.as_dict())
+        out = RiskResult(
+            risk_score=score,
+            verdict=verdict,
+            matched_indicators=matched,
+            explanation=expl,
+            evidence_sources=sources,
+            confidence=conf,
+            recommended_action=recommended_action,
+            dimensions=dims,
+            sender_authenticity=res.details.get("sender_authenticity", "not_applicable"),
+            input_type=res.input_type,
+            model_version=(
+                getattr(getattr(self, "message_detector", None), "model_version", "none")
+                if res.input_type == "message"
+                else getattr(getattr(self, "url_detector", None), "model_version", "none")
+            ),
+            model_outputs=aggregation.model_outputs,
+            evidence_aggregation=aggregation.as_dict(),
+        )
         if getattr(self, "log_predictions", False):
             try:
-                Repository().log_prediction(res.input_type, verdict, score, conf,
-                                            matched[:20], out.model_version)
-            except Exception as exc:                              # noqa: BLE001
+                Repository().log_prediction(
+                    res.input_type, verdict, score, conf, matched[:20], out.model_version
+                )
+            except Exception as exc:  # noqa: BLE001
                 log.debug("prediction log skipped: %s", exc)
         return out
 
     @staticmethod
-    def _explain(verdict: str, signals: list[Signal], res: DetectionResult,
-                 dims: dict[str, float]) -> str:
+    def _explain(
+        verdict: str, signals: list[Signal], res: DetectionResult, dims: dict[str, float]
+    ) -> str:
         positives = [s for s in signals if s.weight > 0]
         if not positives:
-            return ("No scam indicators were found. This is not a certificate of safety: "
-                    "an unknown link or sender has simply not matched any verified threat, "
-                    "impersonation or behavioural pattern. A model score is only a signal, "
-                    "not proof of fraud.")
+            return (
+                "No scam indicators were found. This is not a certificate of safety: "
+                "an unknown link or sender has simply not matched any verified threat, "
+                "impersonation or behavioural pattern. A model score is only a signal, "
+                "not proof of fraud."
+            )
         parts = [f"Verdict: {verdict}."]
         by_group: dict[str, list[Signal]] = {}
         for s in positives:
             by_group.setdefault(s.group, []).append(s)
-        label = {"verified_threat_intelligence": "Verified threat intelligence",
-                 "threat_intelligence_unverified": "Unverified feed",
-                 "brand_impersonation": "Brand impersonation",
-                 "domain_reputation": "Domain reputation",
-                 "url_structure": "Link structure",
-                 "url_ml": "Offline URL model",
-                 "message_behaviour": "Message behaviour",
-                 "ml": "Offline model",
-                 "embedded_url": "Link inside the message",
-                 "payment_intent": "Payment request"}
+        label = {
+            "verified_threat_intelligence": "Verified threat intelligence",
+            "threat_intelligence_unverified": "Unverified feed",
+            "brand_impersonation": "Brand impersonation",
+            "domain_reputation": "Domain reputation",
+            "url_structure": "Link structure",
+            "url_ml": "Offline URL model",
+            "message_behaviour": "Message behaviour",
+            "ml": "Offline model",
+            "embedded_url": "Link inside the message",
+            "payment_intent": "Payment request",
+        }
         for g, items in by_group.items():
             parts.append(f"{label.get(g, g)}: {items[0].description}")
         guards = res.details.get("legitimate_context_guards", [])
@@ -268,7 +316,9 @@ class RiskEngine:
                 "A high-risk request was corroborated by additional positive evidence "
                 "and is treated as suspicious pending independent verification."
             )
-        parts.append("A model score is only a signal, not proof of fraud. Verify through official channels.")
+        parts.append(
+            "A model score is only a signal, not proof of fraud. Verify through official channels."
+        )
         return " ".join(parts)
 
     # ------------------------------------------------------------ public API
@@ -278,18 +328,30 @@ class RiskEngine:
         return RiskResult(
             risk_score=0.0,
             verdict="UNVERIFIED",
-            matched_indicators=[{
-                "id": "ERROR_HANDLED", "group": "input_error", "severity": "info",
-                "description": f"Analysis could not complete ({type(exc).__name__}). No safety conclusion is available.",
-                "source": "Public API exception boundary", "confidence": 0.0, "weight": 0.0,
-            }],
+            matched_indicators=[
+                {
+                    "id": "ERROR_HANDLED",
+                    "group": "input_error",
+                    "severity": "info",
+                    "description": f"Analysis could not complete ({type(exc).__name__}). No safety conclusion is available.",
+                    "source": "Public API exception boundary",
+                    "confidence": 0.0,
+                    "weight": 0.0,
+                }
+            ],
             explanation="Analysis failed safely. No evidence either way; do not enter credentials or OTP.",
             evidence_sources=["Public API exception boundary"],
             confidence=0.2,
             recommended_action=ACTIONS["UNVERIFIED"],
-            dimensions={"message_content_risk": 0.0, "domain_reputation_risk": 0.0,
-                        "sender_authenticity_risk": 0.0, "verified_threat_intelligence": 0.0},
-            sender_authenticity="not_assessed", input_type=input_type, model_version="none",
+            dimensions={
+                "message_content_risk": 0.0,
+                "domain_reputation_risk": 0.0,
+                "sender_authenticity_risk": 0.0,
+                "verified_threat_intelligence": 0.0,
+            },
+            sender_authenticity="not_assessed",
+            input_type=input_type,
+            model_version="none",
         )
 
     def scan_url(self, url: str) -> RiskResult:
@@ -311,6 +373,7 @@ class RiskEngine:
     def scan_domain(self, domain: str) -> RiskResult:
         try:
             from detection.domain_detector import DomainDetector
+
             return self._combine(DomainDetector(self.index).analyse(domain))
         except Exception as exc:
             log.warning("Domain analysis failed safely (%s)", type(exc).__name__)

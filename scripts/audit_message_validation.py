@@ -4,6 +4,7 @@
 This checks provenance fields, labels, language coverage and exact duplicates.
 It never prints message text and does not claim that a clean file is representative.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -16,12 +17,25 @@ from pathlib import Path
 
 LANGUAGES = {"en", "hi", "mr", "hinglish"}
 LANGUAGE_ALIASES = {
-    "english": "en", "hindi": "hi", "marathi": "mr",
-    "hinglish": "hinglish", "en": "en", "hi": "hi", "mr": "mr",
+    "english": "en",
+    "hindi": "hi",
+    "marathi": "mr",
+    "hinglish": "hinglish",
+    "en": "en",
+    "hi": "hi",
+    "mr": "mr",
 }
 REQUIRED = {
-    "text", "label", "language", "origin", "source_id", "source_revision",
-    "license", "reviewer_id", "review_status", "split",
+    "text",
+    "label",
+    "language",
+    "origin",
+    "source_id",
+    "source_revision",
+    "license",
+    "reviewer_id",
+    "review_status",
+    "split",
 }
 SPACE = re.compile(r"\s+")
 
@@ -49,10 +63,15 @@ def audit_file(path: Path) -> dict:
         missing = sorted(REQUIRED - columns)
         if missing:
             return {
-                "status": "blocked", "rows": 0, "missing_columns": missing,
+                "status": "blocked",
+                "rows": 0,
+                "missing_columns": missing,
                 "errors": ["Required validation provenance/review columns are missing."],
-                "language_counts": {}, "label_counts": {}, "duplicate_text_rows": 0,
-                "reviewer_count": 0, "limitations": "Schema audit only; no accuracy claim.",
+                "language_counts": {},
+                "label_counts": {},
+                "duplicate_text_rows": 0,
+                "reviewer_count": 0,
+                "limitations": "Schema audit only; no accuracy claim.",
             }
 
         for line_number, row in enumerate(reader, start=2):
@@ -83,7 +102,9 @@ def audit_file(path: Path) -> dict:
             if not reviewer or review_status != "approved":
                 row_errors.append("a human reviewer_id and approved review_status are required")
             if split not in {"calibration", "test"}:
-                row_errors.append("split must be calibration or test; keep the test split untouched")
+                row_errors.append(
+                    "split must be calibration or test; keep the test split untouched"
+                )
 
             if text:
                 digest = hashlib.sha256(_norm(text).encode("utf-8")).hexdigest()
@@ -118,11 +139,15 @@ def audit_file(path: Path) -> dict:
     if duplicate_rows:
         errors.append(f"{duplicate_rows} exact normalized duplicate rows require review")
     if split_texts["calibration"] & split_texts["test"]:
-        errors.append("exact normalized text overlap exists between calibration and untouched test splits")
+        errors.append(
+            "exact normalized text overlap exists between calibration and untouched test splits"
+        )
     for split_name in ("calibration", "test"):
         missing_split_languages = sorted(LANGUAGES - set(split_languages[split_name]))
         if missing_split_languages:
-            errors.append(f"{split_name} split missing languages: " + ", ".join(missing_split_languages))
+            errors.append(
+                f"{split_name} split missing languages: " + ", ".join(missing_split_languages)
+            )
         if split_labels[split_name]["scam"] == 0 or split_labels[split_name]["safe"] == 0:
             errors.append(f"{split_name} split must contain both scam and safe labels")
 
@@ -150,14 +175,17 @@ def audit_file(path: Path) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("csv_path", type=Path, help="Human-reviewed public-source validation CSV")
-    parser.add_argument("--output", type=Path,
-                        default=Path("data/reports/message_validation_audit.json"))
+    parser.add_argument(
+        "--output", type=Path, default=Path("data/reports/message_validation_audit.json")
+    )
     args = parser.parse_args()
     if not args.csv_path.is_file():
         parser.error(f"CSV file does not exist: {args.csv_path}")
     report = audit_file(args.csv_path)
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    args.output.write_text(
+        json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
     print(json.dumps(report, indent=2, ensure_ascii=False))
     return 0 if report["status"] == "candidate_for_manual_signoff" else 2
 

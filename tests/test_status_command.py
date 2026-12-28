@@ -1,9 +1,10 @@
 """Regression tests for CLI status on a fresh SQLite database."""
+
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 
 
 def test_status_initializes_fresh_database(tmp_path: Path) -> None:

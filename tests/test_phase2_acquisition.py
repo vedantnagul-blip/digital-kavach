@@ -1,4 +1,5 @@
 """Offline regression tests for Phase 2 UCI acquisition primitives."""
+
 import io
 import sys
 import zipfile
@@ -6,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-import phase2_acquire_uci as acquire
+import phase2_acquire_uci as acquire  # noqa: E402
 
 
 def _zip(files):
@@ -32,7 +33,9 @@ def test_sms_parser_rejects_unknown_labels_and_malformed_rows():
 
 
 def test_phiusiil_parser_requires_url_and_label_and_counts_rows():
-    payload = b"URL,Domain,label\nhttps://example.org,example.org,1\nhttps://bad.invalid,bad.invalid,0\n"
+    payload = (
+        b"URL,Domain,label\nhttps://example.org,example.org,1\nhttps://bad.invalid,bad.invalid,0\n"
+    )
     count, columns = acquire.count_phiusiil_records(payload)
     assert count == 2
     assert columns == ["URL", "Domain", "label"]
@@ -55,10 +58,11 @@ def test_sms_archive_integrity_and_member_validation():
 
 
 def test_phiusiil_archive_integrity_and_member_validation():
-    payload = _zip({
-        "PhiUSIIL_Phishing_URL_Dataset.csv":
-            "URL,Domain,label\nhttps://example.org,example.org,1\n"
-    })
+    payload = _zip(
+        {
+            "PhiUSIIL_Phishing_URL_Dataset.csv": "URL,Domain,label\nhttps://example.org,example.org,1\n"
+        }
+    )
     count, details = acquire.parse_archive("phiusiil_uci_967", payload)
     assert count == 1
     assert "URL" in details["columns"]
@@ -83,5 +87,9 @@ def test_sha256_is_stable_and_lowercase_hex():
 
 
 def test_dataset_semantics_do_not_equate_spam_with_fraud():
-    assert "not equivalent to scam or fraud" in acquire.SOURCES["uci_sms_spam_228"]["label_semantics"]
-    assert "1=legitimate URL, 0=phishing URL" in acquire.SOURCES["phiusiil_uci_967"]["label_semantics"]
+    assert (
+        "not equivalent to scam or fraud" in acquire.SOURCES["uci_sms_spam_228"]["label_semantics"]
+    )
+    assert (
+        "1=legitimate URL, 0=phishing URL" in acquire.SOURCES["phiusiil_uci_967"]["label_semantics"]
+    )
