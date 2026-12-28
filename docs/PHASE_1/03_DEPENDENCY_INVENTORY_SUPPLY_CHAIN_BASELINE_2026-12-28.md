@@ -117,7 +117,7 @@ Remaining P1.03 work:
 
 ## 7A. P1.03 source-level dependency triage — 2026-12-28
 
-The CI static import graph artifact `phase1-static-import-graph` (run 52331389825) contains dependency_graph.json and import_graph.json. The AST pass covered 115 tracked Python modules, reported 14 external import roots, zero parse errors, and three dynamic-import sites. None of the dynamic sites references the five candidate dependencies above.
+The CI static import graph artifact `phase1-static-import-graph` (run 52331389825) contains dependency_graph.json and import_graph.json. The AST pass covered 126 tracked Python modules, reported 14 external import roots, zero parse errors, and three dynamic-import sites. None of the dynamic sites references the five candidate dependencies above.
 
 The following direct requirements were removed from the runtime declaration after this source-level review: dnspython, python-whois, pydantic, seaborn, and imbalanced-learn. Their absence from the tracked import graph does not prove they are not useful to an untracked local plugin; they must be added back only with a concrete importing feature and tests. pytest was moved to requirements-dev.txt and the test CI install step now uses that file. Runtime installation remains `pip install -r requirements.txt`.
 
