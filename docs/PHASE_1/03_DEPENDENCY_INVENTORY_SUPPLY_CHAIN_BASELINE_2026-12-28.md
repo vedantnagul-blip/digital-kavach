@@ -15,8 +15,8 @@ The repository baseline is the Python project. The inventory is based on tracked
 
 | Item | Observed state on baseline main | Assessment |
 |---|---|---|
-| `requirements.txt` | Present; 16 direct requirements using lower bounds/ranges | Not a reproducible resolution |
-| `requirements-dev.txt` | Absent | Test tooling is mixed into runtime requirements |
+| `requirements.txt` | Present; 10 direct runtime requirements using lower bounds/ranges | Not a reproducible resolution |
+| `requirements-dev.txt` | Present; includes runtime requirements and pytest | Development/test input separated from runtime |
 | `pyproject.toml` / `setup.cfg` / `setup.py` | Absent | No standard project build/dependency metadata |
 | `Pipfile` / `Pipfile.lock` | Absent | Not used |
 | `poetry.lock` | Absent | Not used |
@@ -31,7 +31,7 @@ The only tracked Python dependency declaration found at the baseline is `require
 
 ## 3. Declared direct dependencies
 
-The following 16 distributions are declared in `requirements.txt`:
+The following 10 runtime distributions are declared in `requirements.txt`; `pytest` is declared separately in `requirements-dev.txt`:
 
 | Distribution | Declared constraint | Initial role / review note |
 |---|---|---|
@@ -41,18 +41,12 @@ The following 16 distributions are declared in `requirements.txt`:
 | requests | `>=2.31` | HTTP client for explicitly invoked collection/update operations |
 | beautifulsoup4 | `>=4.12` | HTML parsing in collection/intelligence code; confirm runtime scope |
 | tldextract | `>=5.1` | Domain parsing |
-| dnspython | `>=2.4` | No direct static import root found in the existing graph; manual review required |
-| python-whois | `>=0.8` | No direct static import root found in the existing graph; manual review required |
 | joblib | `>=1.3` | Model artifact serialization/loading |
-| pydantic | `>=2.0` | No direct static import root found in the existing graph; manual review required |
 | SQLAlchemy | `>=2.0` | Database ORM/runtime |
 | matplotlib | `>=3.7` | Reporting/visualization |
-| seaborn | `>=0.12` | No direct static import root found in the existing graph; manual review required |
-| pytest | `>=7.4` | Test-only candidate; currently mixed into runtime requirements |
-| imbalanced-learn | `>=0.11` | No direct static import root found in the existing graph; manual review required |
 | streamlit | `>=1.35,<2.0` | Local UI; pulls a substantial transitive dependency tree |
 
-The static graph review dated 2026-12-26 recorded 13 external import roots and flagged `dnspython`, `python-whois`, `pydantic`, `seaborn`, and `imbalanced-learn` as declared-but-not-statically-observed. This is a manual-review queue, not proof of unused dependencies. Optional imports, command-specific paths, transitive imports and dynamic loading must be inspected before removing or moving any package.
+The P1.03 static AST import graph reviewed all tracked Python files on the audited branch: 14 external import roots, zero parse errors, and three dynamic-import sites. The dynamic sites are the import-smoke list and re imports in the Phase 2 governance script; none targets the five candidate distributions. No tracked Python module imports dns (dnspython), whois (python-whois), pydantic, seaborn, or imblearn (imbalanced-learn). These five direct requirements were therefore removed from the runtime declaration. This is a source-backed direct-import review, not proof that a dependency is never used by an external operator or plugin. Any future optional integration must declare its dependency in a separately reviewed optional extra.
 
 Import aliases must be mapped to distribution names: `bs4` → `beautifulsoup4`; `sklearn` → `scikit-learn`; `sqlalchemy` → `SQLAlchemy`.
 
@@ -102,7 +96,7 @@ The policy script currently treats the exception as expired only when `today > e
 | DEP-008 | Existing pip-audit checks requirements but do not establish a committed, pinned environment | High | CI owner | Audit the locked resolution and preserve raw output + SBOM | Before P1.03 acceptance |
 | DEP-009 | Exception expiry boundary may be ambiguous | Medium | Security owner | Define UTC expiry semantics and add boundary tests | Before next exception review |
 
-No package is removed or upgraded solely on the basis of a missing static import. No vulnerability finding is suppressed by this inventory.
+The five packages above were removed from the direct runtime requirements only after the full tracked-source AST graph showed no import roots or matching dynamic import sites. pytest was moved to requirements-dev.txt; CI test installation is updated to use the development input. No vulnerability finding is suppressed by this inventory.
 
 ## 7. Planned implementation and verification
 
@@ -119,13 +113,23 @@ Remaining P1.03 work:
 9. Add regression tests for dependency-policy behavior, including stale/expired exceptions and audit execution failures.
 10. Re-run tests, import smoke, lock reproducibility, SBOM/license and vulnerability checks on the final PR commit.
 
+
+
+## 7A. P1.03 source-level dependency triage — 2026-12-28
+
+The CI static import graph artifact `phase1-static-import-graph` (run 52331389825) contains dependency_graph.json and import_graph.json. The AST pass covered 115 tracked Python modules, reported 14 external import roots, zero parse errors, and three dynamic-import sites. None of the dynamic sites references the five candidate dependencies above.
+
+The following direct requirements were removed from the runtime declaration after this source-level review: dnspython, python-whois, pydantic, seaborn, and imbalanced-learn. Their absence from the tracked import graph does not prove they are not useful to an untracked local plugin; they must be added back only with a concrete importing feature and tests. pytest was moved to requirements-dev.txt and the test CI install step now uses that file. Runtime installation remains `pip install -r requirements.txt`.
+
+The lock generation job is being updated to produce separate runtime and development hash locks, install both with `--require-hashes`, run the test suite from the development lock, and inventory the runtime environment. The generated artifacts are not yet accepted as committed lock evidence until CI succeeds and the lock files are checked into the repository.
+
 ## 8. Current disposition
 
 **Initial repository inventory: COMPLETE.**  
-**Dependency usage review: PARTIAL.**  
-**Resolved lockfile and hashes: NOT COMPLETE.**  
-**Full transitive license/source inventory: NOT COMPLETE.**  
-**Fresh locked-environment vulnerability report: NOT COMPLETE.**  
+**Dependency usage review: source-level direct dependency triage COMPLETE; optional/plugin reachability remains limited by repository evidence.**  
+**Resolved lockfile and hashes: GENERATION IN PROGRESS; clean hash-enforced installation and committed lock remain pending.**  
+**Full transitive license/source inventory: CI generation pending; no license approval is claimed.**  
+**Fresh locked-environment vulnerability report: CI generation pending; baseline unlocked audit still reports the acknowledged Pillow exception.**  
 **P1.03 acceptance: NOT ACCEPTED.**
 
 P1.03 must remain IN_PROGRESS until all acceptance criteria have reproducible evidence. The existing Pillow exception remains visible and must not be described as remediation.
