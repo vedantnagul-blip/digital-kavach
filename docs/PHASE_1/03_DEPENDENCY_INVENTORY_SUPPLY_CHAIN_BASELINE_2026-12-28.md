@@ -123,6 +123,14 @@ The following direct requirements were removed from the runtime declaration afte
 
 The lock generation job is being updated to produce separate runtime and development hash locks, install both with `--require-hashes`, run the test suite from the development lock, and inventory the runtime environment. The generated artifacts are not yet accepted as committed lock evidence until CI succeeds and the lock files are checked into the repository.
 
+
+
+## 7B. Baseline SBOM and license metadata findings — 2026-12-28
+
+The existing CI supply-chain run (run 52331389710) generated a CycloneDX SBOM containing 97 components for an installed environment with 63 distributions. The baseline SBOM included license metadata for 96 components; pydeck 0.9.4 had no license declaration in the SBOM metadata. All 97 components had at least one external reference. This is an unresolved metadata/review item, not proof that pydeck is unlicensed. The transitive license/source inventory must be re-generated from the final hash-locked runtime environment and pydeck's authoritative upstream licence evidence must be checked before the license gate is closed.
+
+The same run's raw pip-audit report identified one finding only: Pillow 13.0.0, CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9, with no fix version listed in that report. The exact-version exception policy accepted it as temporary risk acceptance; CI explicitly did not report a clean vulnerability result. The raw report and SBOM artifact are retained in GitHub Actions artifact 18064962353 (90-day retention).
+
 ## 8. Current disposition
 
 **Initial repository inventory: COMPLETE.**  
