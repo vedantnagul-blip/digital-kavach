@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-22.04, windows-2022]
         # Include the exact oldest supported 3.11 patch release so that
         # Requires-Python regressions in transitive dependencies are caught.
         python-version: ["3.11.2", "3.11", "3.12"]
