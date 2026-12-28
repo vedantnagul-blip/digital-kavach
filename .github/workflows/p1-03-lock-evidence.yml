@@ -7,18 +7,10 @@ concurrency:
 on:
   push:
     branches: ["phase1/03-lock-evidence-2026-12-28"]
-  pull_request:
-    branches: [main]
-    paths:
-      - "requirements.txt"
-      - "requirements-dev.txt"
-      - "requirements.lock"
-      - "requirements-dev.lock"
-      - ".github/workflows/p1-03-lock-evidence.yml"
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   resolve-audit-and-inventory:
@@ -88,6 +80,18 @@ jobs:
             --report reports/phase1/pip-audit-locked.json \
             --exceptions config/security/pip_audit_exceptions.json \
             --audit-exit-code "$audit_status"
+      - name: Commit generated lockfiles to the dedicated P1.03 branch
+        if: github.event_name == 'push' && github.ref == 'refs/heads/phase1/03-lock-evidence-2026-12-28'
+        run: |
+          cp reports/phase1/requirements.lock requirements.lock
+          cp reports/phase1/requirements-dev.lock requirements-dev.lock
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add requirements.lock requirements-dev.lock
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(deps): add hash-pinned P1.03 lockfiles"
+            git push origin "HEAD:$GITHUB_REF_NAME"
+          fi
       - name: Preserve complete raw evidence
         if: always()
         uses: actions/upload-artifact@v4
